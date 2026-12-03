@@ -3,22 +3,19 @@ import 'dart:async';
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/core/events/game_event_bus.dart';
-import 'package:echoes_of_logic/data/repositories/asset_character_animation_repository.dart';
-import 'package:echoes_of_logic/data/repositories/asset_character_image_repository.dart';
-import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
-import 'package:echoes_of_logic/data/services/image_decoder.dart';
 import 'package:echoes_of_logic/features/exploration/domain/development_world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition_repository.dart';
 import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
 import 'package:echoes_of_logic/game/characters/character_animation_resources_loader.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
-import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/character_animation_test_support.dart';
 
 class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
   _StubWorldDefinitionRepository(this.definition);
@@ -43,27 +40,6 @@ class _CompleterLoader implements CharacterAnimationResourcesLoader {
     calls++;
     return _completer.future;
   }
-}
-
-/// Builds real protagonist resources with the same repositories the bundled
-/// loader uses. Asset reads and image decoding need the real event loop, so
-/// widget tests call this through `tester.runAsync`.
-Future<CharacterAnimationResources> _loadProtagonistResources() async {
-  final animationRepo = AssetCharacterAnimationRepository(
-    textSource: const RootBundleAssetTextSource(),
-  );
-  final animationSet = await animationRepo.loadCharacterAnimationSet(
-    'protagonist',
-  );
-  final imageRepo = AssetCharacterImageRepository(
-    byteSource: const RootBundleAssetByteSource(),
-    imageDecoder: const FlutterImageDecoder(),
-  );
-  final imageSet = await imageRepo.loadImageSet(animationSet);
-  return CharacterAnimationResources(
-    animationSet: animationSet,
-    imageSet: imageSet,
-  );
 }
 
 Widget _appWith(
@@ -103,7 +79,7 @@ void main() {
     expect(loader.calls, 1);
     expect(find.byType(GameWidget<EchoesGame>), findsNothing);
 
-    final resources = (await tester.runAsync(_loadProtagonistResources))!;
+    final resources = (await tester.runAsync(loadProtagonistResources))!;
     expect(resources.isDisposed, isFalse);
 
     await _unmount(tester);
@@ -164,7 +140,7 @@ void main() {
     );
     await tester.pump();
 
-    final resources = (await tester.runAsync(_loadProtagonistResources))!;
+    final resources = (await tester.runAsync(loadProtagonistResources))!;
     completer.complete(resources);
     await tester.pump();
     await tester.pump();
@@ -181,7 +157,7 @@ void main() {
   });
 
   test('a game discarded before mounting releases through its own API', () async {
-    final resources = await _loadProtagonistResources();
+    final resources = await loadProtagonistResources();
     final eventBus = GameEventBus();
     addTearDown(eventBus.dispose);
 

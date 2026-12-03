@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/character_animation_test_support.dart';
+
 class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
   _StubWorldDefinitionRepository(this.definition);
 
@@ -45,11 +47,23 @@ void main() {
     final router = createAppRouter();
     addTearDown(router.dispose);
 
+    // The screen mounts twice, so each visit gets resources it owns alone:
+    // reusing one set would hand the second game images the first disposed.
+    final firstResources = (await tester.runAsync(loadProtagonistResources))!;
+    final secondResources = (await tester.runAsync(loadProtagonistResources))!;
+    final protagonistLoader = StubCharacterAnimationResourcesLoader([
+      firstResources,
+      secondResources,
+    ]);
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           worldDefinitionRepositoryProvider.overrideWithValue(
             _StubWorldDefinitionRepository(definition),
+          ),
+          characterAnimationResourcesLoaderProvider.overrideWithValue(
+            protagonistLoader,
           ),
           gameEventBusProvider.overrideWithValue(eventBus),
         ],

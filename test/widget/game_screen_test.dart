@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/character_animation_test_support.dart';
+
 class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
   _StubWorldDefinitionRepository(this.definition);
 
@@ -24,12 +26,18 @@ class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
 void main() {
   testWidgets('hosts the Flame engine and reports readiness', (tester) async {
     final definition = createDevelopmentWorldDefinition();
+    // Real protagonist assets are decoded outside the fake-async zone; the
+    // loader hands them to the screen, which transfers them to the game.
+    final resources = (await tester.runAsync(loadProtagonistResources))!;
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           worldDefinitionRepositoryProvider.overrideWithValue(
             _StubWorldDefinitionRepository(definition),
+          ),
+          characterAnimationResourcesLoaderProvider.overrideWithValue(
+            StubCharacterAnimationResourcesLoader([resources]),
           ),
         ],
         child: const MaterialApp(home: GameScreen()),

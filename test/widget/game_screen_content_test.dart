@@ -7,6 +7,8 @@ import 'package:echoes_of_logic/features/exploration/domain/world_definition.dar
 import 'package:echoes_of_logic/features/exploration/domain/world_definition_repository.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_solid_area.dart';
+import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
+import 'package:echoes_of_logic/game/characters/character_animation_resources_loader.dart';
 import 'package:echoes_of_logic/game/components/player_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
@@ -14,6 +16,8 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/character_animation_test_support.dart';
 
 class _FakeWorldDefinitionRepository implements WorldDefinitionRepository {
   _FakeWorldDefinitionRepository(this._load);
@@ -24,10 +28,26 @@ class _FakeWorldDefinitionRepository implements WorldDefinitionRepository {
   Future<WorldDefinition> loadWorldDefinition() => _load();
 }
 
-Widget _appWith(WorldDefinitionRepository repository) {
+/// Loader that never resolves. The tests that stop at the loading or content
+/// error state must not start a real asset load under the fake-async zone.
+class _PendingCharacterAnimationResourcesLoader
+    implements CharacterAnimationResourcesLoader {
+  @override
+  Future<CharacterAnimationResources> loadProtagonist() =>
+      Completer<CharacterAnimationResources>().future;
+}
+
+Widget _appWith(
+  WorldDefinitionRepository repository, {
+  CharacterAnimationResourcesLoader? protagonistLoader,
+}) {
   return ProviderScope(
     overrides: [
       worldDefinitionRepositoryProvider.overrideWithValue(repository),
+      if (protagonistLoader != null)
+        characterAnimationResourcesLoaderProvider.overrideWithValue(
+          protagonistLoader,
+        ),
     ],
     child: const MaterialApp(home: GameScreen()),
   );
@@ -45,7 +65,12 @@ void main() {
     final completer = Completer<WorldDefinition>();
     final repository = _FakeWorldDefinitionRepository(() => completer.future);
 
-    await tester.pumpWidget(_appWith(repository));
+    await tester.pumpWidget(
+      _appWith(
+        repository,
+        protagonistLoader: _PendingCharacterAnimationResourcesLoader(),
+      ),
+    );
     await tester.pump();
 
     expect(find.text('LOADING WORLD'), findsOneWidget);
@@ -77,7 +102,12 @@ void main() {
       () async => throw failure,
     );
 
-    await tester.pumpWidget(_appWith(repository));
+    await tester.pumpWidget(
+      _appWith(
+        repository,
+        protagonistLoader: _PendingCharacterAnimationResourcesLoader(),
+      ),
+    );
     await tester.pump();
     await tester.pump();
 
@@ -100,8 +130,15 @@ void main() {
       ],
     );
     final repository = _FakeWorldDefinitionRepository(() async => definition);
+    // Decoded outside fake async; the screen transfers these to the game.
+    final resources = (await tester.runAsync(loadProtagonistResources))!;
 
-    await tester.pumpWidget(_appWith(repository));
+    await tester.pumpWidget(
+      _appWith(
+        repository,
+        protagonistLoader: StubCharacterAnimationResourcesLoader([resources]),
+      ),
+    );
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -142,8 +179,15 @@ void main() {
       ],
     );
     final repository = _FakeWorldDefinitionRepository(() async => definition);
+    // Decoded outside fake async; the screen transfers these to the game.
+    final resources = (await tester.runAsync(loadProtagonistResources))!;
 
-    await tester.pumpWidget(_appWith(repository));
+    await tester.pumpWidget(
+      _appWith(
+        repository,
+        protagonistLoader: StubCharacterAnimationResourcesLoader([resources]),
+      ),
+    );
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
