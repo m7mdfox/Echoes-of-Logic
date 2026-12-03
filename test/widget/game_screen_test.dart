@@ -1,4 +1,6 @@
+import 'package:echoes_of_logic/game/components/player_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
+import 'package:echoes_of_logic/game/input/virtual_joystick.dart';
 import 'package:echoes_of_logic/game/world/temporary_background.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
 import 'package:flame/game.dart';
@@ -22,6 +24,14 @@ void main() {
     );
     expect(
       gameWidget.game!.children.whereType<TemporaryBackground>(),
+      hasLength(1),
+    );
+    expect(
+      gameWidget.game!.world.children.whereType<PlayerComponent>(),
+      hasLength(1),
+    );
+    expect(
+      gameWidget.game!.camera.viewport.children.whereType<VirtualJoystick>(),
       hasLength(1),
     );
 

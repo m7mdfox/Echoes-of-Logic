@@ -18,7 +18,6 @@ class TemporaryBackground extends PositionComponent {
   static const Color _ridge = Color(0xFF0A1016);
   static const Color _tower = Color(0xFF070B0F);
   static const Color _star = Color(0x8CE6E2D3);
-  static const Color _grid = Color(0x0FE6E2D3);
 
   static const List<Offset> _starPositions = <Offset>[
     Offset(0.06, 0.16),
@@ -53,7 +52,6 @@ class TemporaryBackground extends PositionComponent {
     _renderStars(canvas, width, height);
     _renderMoon(canvas, width, height);
     _renderRidge(canvas, width, height);
-    _renderGroundGrid(canvas, width, height);
   }
 
   void _renderSky(Canvas canvas, double width, double height) {
@@ -133,20 +131,5 @@ class TemporaryBackground extends PositionComponent {
       Rect.fromLTWH(width * 0.64, height * 0.58, width * 0.024, height * 0.15),
       towerPaint,
     );
-  }
-
-  void _renderGroundGrid(Canvas canvas, double width, double height) {
-    final gridPaint = Paint()
-      ..color = _grid
-      ..strokeWidth = 1;
-    final spacing = math.max<double>(48.0, height / 12);
-    final horizon = height * 0.68;
-
-    for (var x = 0.0; x <= width; x += spacing) {
-      canvas.drawLine(Offset(x, horizon), Offset(x, height), gridPaint);
-    }
-    for (var y = horizon; y <= height; y += spacing) {
-      canvas.drawLine(Offset(0, y), Offset(width, y), gridPaint);
-    }
   }
 }
