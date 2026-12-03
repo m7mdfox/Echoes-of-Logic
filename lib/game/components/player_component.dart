@@ -2,24 +2,45 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../collision/player_collision_resolver.dart';
 import '../movement/player_movement.dart';
 
 /// Temporary player actor with placeholder pixel-art graphics.
 ///
 /// This component owns its transform and drawing only. Movement maths lives in
-/// [PlayerMovement], and input is supplied by the game through a callback so the
-/// component never depends on the joystick or Flutter widgets.
+/// [PlayerMovement], collision resolution is injected as
+/// [PlayerCollisionResolver], and input is supplied by the game through a
+/// callback so the component never depends on the joystick or Flutter widgets.
 class PlayerComponent extends PositionComponent {
   PlayerComponent({
     required PlayerMovement movement,
     required Vector2 Function() readInput,
+    required PlayerCollisionResolver collisionResolver,
+    Vector2? collisionBodySize,
+    Vector2? collisionBodyOffset,
     super.position,
   }) : _movement = movement,
        _readInput = readInput,
+       _collisionResolver = collisionResolver,
+       _collisionBodySize = Vector2.copy(
+         collisionBodySize ?? defaultCollisionBodySize,
+       ),
+       _collisionBodyOffset = Vector2.copy(
+         collisionBodyOffset ?? defaultCollisionBodyOffset,
+       ),
        super(size: Vector2(30, 42), anchor: Anchor.center, priority: 10);
+
+  /// Feet-sized collision body, deliberately independent of the visual size.
+  static Vector2 get defaultCollisionBodySize => Vector2(18, 12);
+
+  /// Offset from the visual center to the collision body center.
+  static Vector2 get defaultCollisionBodyOffset => Vector2(0, 15);
 
   final PlayerMovement _movement;
   final Vector2 Function() _readInput;
+  final PlayerCollisionResolver _collisionResolver;
+  final Vector2 _collisionBodySize;
+  final Vector2 _collisionBodyOffset;
 
   static const Color _cloakColor = Color(0xFF2C5F9E);
   static const Color _cloakOutline = Color(0xFF12283F);
@@ -40,10 +61,30 @@ class PlayerComponent extends PositionComponent {
   final Paint _beltPaint = Paint()..color = _beltColor;
   final Paint _devicePaint = Paint()..color = _deviceColor;
 
+  /// Current world-space collision body, positioned around the feet.
+  Rect get collisionBody {
+    final centerX = position.x + _collisionBodyOffset.x;
+    final centerY = position.y + _collisionBodyOffset.y;
+    return Rect.fromCenter(
+      center: Offset(centerX, centerY),
+      width: _collisionBodySize.x,
+      height: _collisionBodySize.y,
+    );
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
-    position.add(_movement.deltaFor(_readInput(), dt));
+    final desiredDelta = _movement.deltaFor(_readInput(), dt);
+    if (desiredDelta.isZero()) {
+      return;
+    }
+
+    final resolvedDelta = _collisionResolver.resolve(
+      body: collisionBody,
+      delta: desiredDelta,
+    );
+    position.add(resolvedDelta);
   }
 
   @override
