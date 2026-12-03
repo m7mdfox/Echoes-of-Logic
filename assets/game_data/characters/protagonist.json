@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "id": "protagonist",
+  "requirements": {
+    "bodyStates": [
+      { "state": "idle" },
+      { "state": "walk", "facings": ["down", "left", "right", "up"] },
+      { "state": "attack" }
+    ],
+    "reactions": [],
+    "portraits": []
+  },
+  "bodyAnimations": [
+    {
+      "id": "idle",
+      "state": "idle",
+      "atlas": "assets/images/characters/protagonist/animations/body/idle/idle.json",
+      "frames": [
+        "idle 0.ase",
+        "idle 1.ase",
+        "idle 2.ase",
+        "idle 3.ase",
+        "idle 4.ase",
+        "idle 5.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_down",
+      "state": "walk",
+      "facing": "down",
+      "atlas": "assets/images/characters/protagonist/animations/body/walk/walk_down.json",
+      "frames": [
+        "walk_down_1 0.ase",
+        "walk_down_1 1.ase",
+        "walk_down_1 2.ase",
+        "walk_down_1 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_left",
+      "state": "walk",
+      "facing": "left",
+      "atlas": "assets/images/characters/protagonist/animations/body/walk/walk_left.json",
+      "frames": [
+        "walk_left 0.ase",
+        "walk_left 1.ase",
+        "walk_left 2.ase",
+        "walk_left 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_right",
+      "state": "walk",
+      "facing": "right",
+      "atlas": "assets/images/characters/protagonist/animations/body/walk/walk_right.json",
+      "frames": [
+        "walk_right 0.ase",
+        "walk_right 1.ase",
+        "walk_right 2.ase",
+        "walk_right 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_up",
+      "state": "walk",
+      "facing": "up",
+      "atlas": "assets/images/characters/protagonist/animations/body/walk/walk_up.json",
+      "frames": [
+        "walk_up 0.ase",
+        "walk_up 1.ase",
+        "walk_up 2.ase",
+        "walk_up 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "attack",
+      "state": "attack",
+      "atlas": "assets/images/characters/protagonist/animations/body/attack/attack.json",
+      "frames": [
+        "attack 0.ase",
+        "attack 1.ase",
+        "attack 2.ase",
+        "attack 3.ase",
+        "attack 4.ase",
+        "attack 5.ase",
+        "attack 6.ase",
+        "attack 7.ase"
+      ],
+      "loop": false
+    }
+  ],
+  "reactions": [],
+  "portraits": []
+}

@@ -1,0 +1,119 @@
+import 'package:echoes_of_logic/data/repositories/asset_character_animation_repository.dart';
+import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  group('real character animation assets', () {
+    test('loads protagonist manifest and atlases', () async {
+      final repository = AssetCharacterAnimationRepository(
+        textSource: RootBundleAssetTextSource(),
+      );
+
+      final set = await repository.loadCharacterAnimationSet('protagonist');
+
+      expect(set.characterId, 'protagonist');
+      expect(set.bodyAnimations, hasLength(6));
+      expect(set.reactions, isEmpty);
+      expect(set.portraits, isEmpty);
+
+      // Verify specific body animations.
+      final states = set.bodyAnimations.map((a) => a.state.value).toList();
+      expect(states, contains('idle'));
+      expect(states, contains('walk'));
+      expect(states, contains('attack'));
+
+      // Verify walk has 4 facings.
+      final walkFacings = set.bodyAnimations
+          .where((a) => a.state.value == 'walk')
+          .map((a) => a.facing!.value)
+          .toSet();
+      expect(walkFacings, {'down', 'left', 'right', 'up'});
+
+      // Verify atlas count matches unique references.
+      expect(set.atlases, hasLength(6));
+
+      // Verify each atlas loads and has frames.
+      for (final atlas in set.atlases.values) {
+        expect(atlas.frameKeys, isNotEmpty);
+      }
+    });
+
+    test('loads turin manifest and atlases', () async {
+      final repository = AssetCharacterAnimationRepository(
+        textSource: RootBundleAssetTextSource(),
+      );
+
+      final set = await repository.loadCharacterAnimationSet('turin');
+
+      expect(set.characterId, 'turin');
+      expect(set.bodyAnimations, hasLength(8));
+      expect(set.reactions, hasLength(2));
+      expect(set.portraits, hasLength(6));
+
+      // Verify idle has 4 facings.
+      final idleFacings = set.bodyAnimations
+          .where((a) => a.state.value == 'idle')
+          .map((a) => a.facing!.value)
+          .toSet();
+      expect(idleFacings, {'down', 'left', 'right', 'up'});
+
+      // Verify walk has 4 facings.
+      final walkFacings = set.bodyAnimations
+          .where((a) => a.state.value == 'walk')
+          .map((a) => a.facing!.value)
+          .toSet();
+      expect(walkFacings, {'down', 'left', 'right', 'up'});
+
+      // Verify reactions.
+      final reactionIds = set.reactions.map((r) => r.id).toSet();
+      expect(reactionIds, {'charge', 'surprised'});
+
+      // Verify portraits.
+      final portraitIds = set.portraits.map((p) => p.id).toSet();
+      expect(portraitIds, {
+        'angry',
+        'for_real',
+        'happy',
+        'normal',
+        'sad',
+        'worried',
+      });
+
+      // Verify atlas count: 4 idle + 4 walk + 2 reactions + 6 portraits = 16 unique.
+      expect(set.atlases, hasLength(16));
+    });
+
+    test('protagonist has no unreferenced atlases', () async {
+      final repository = AssetCharacterAnimationRepository(
+        textSource: RootBundleAssetTextSource(),
+      );
+      final set = await repository.loadCharacterAnimationSet('protagonist');
+
+      // Each body animation references a unique atlas.
+      final referencedPaths = set.bodyAnimations
+          .map((a) => a.atlasPath)
+          .toSet();
+      expect(set.atlases.keys.toSet(), referencedPaths);
+    });
+
+    test('turin has no unreferenced atlases', () async {
+      final repository = AssetCharacterAnimationRepository(
+        textSource: RootBundleAssetTextSource(),
+      );
+      final set = await repository.loadCharacterAnimationSet('turin');
+
+      final referencedPaths = <String>{};
+      for (final a in set.bodyAnimations) {
+        referencedPaths.add(a.atlasPath);
+      }
+      for (final r in set.reactions) {
+        referencedPaths.add(r.atlasPath);
+      }
+      for (final p in set.portraits) {
+        referencedPaths.add(p.atlasPath);
+      }
+      expect(set.atlases.keys.toSet(), referencedPaths);
+    });
+  });
+}

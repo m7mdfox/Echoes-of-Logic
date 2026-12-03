@@ -29,10 +29,7 @@ String _atlasJson(List<String> frameKeys, {int frameWidth = 16}) =>
               'w': frameWidth,
               'h': frameWidth,
             },
-            'sourceSize': <String, Object?>{
-              'w': frameWidth,
-              'h': frameWidth,
-            },
+            'sourceSize': <String, Object?>{'w': frameWidth, 'h': frameWidth},
             'duration': 100,
           },
       },
@@ -163,8 +160,7 @@ void main() {
       ).loadCharacterAnimationSet('synthetic');
 
       expect(
-        () =>
-            set.atlases['assets/other.json'] = set.atlasFor(_walkAtlasPath),
+        () => set.atlases['assets/other.json'] = set.atlasFor(_walkAtlasPath),
         throwsUnsupportedError,
       );
       expect(
@@ -220,8 +216,9 @@ void main() {
       final assets = _validAssets(manifest: 'not json');
 
       await expectLater(
-        _repository(_FakeAssetTextSource(assets))
-            .loadCharacterAnimationSet('synthetic'),
+        _repository(
+          _FakeAssetTextSource(assets),
+        ).loadCharacterAnimationSet('synthetic'),
         throwsA(
           isA<ContentFailure>()
               .having((failure) => failure.code, 'code', 'malformed_json')
@@ -238,8 +235,9 @@ void main() {
       final assets = _validAssets(walkAtlas: 'not json');
 
       await expectLater(
-        _repository(_FakeAssetTextSource(assets))
-            .loadCharacterAnimationSet('synthetic'),
+        _repository(
+          _FakeAssetTextSource(assets),
+        ).loadCharacterAnimationSet('synthetic'),
         throwsA(
           isA<ContentFailure>()
               .having((failure) => failure.code, 'code', 'malformed_json')
@@ -257,8 +255,7 @@ void main() {
     test(
       'rejects a manifest id that differs from the requested character',
       () async {
-        final assets =
-            _validAssets(manifest: _manifestJson(id: 'other'));
+        final assets = _validAssets(manifest: _manifestJson(id: 'other'));
         final source = _FakeAssetTextSource(assets);
 
         await expectLater(
@@ -357,8 +354,9 @@ void main() {
       );
 
       await expectLater(
-        _repository(_FakeAssetTextSource(assets))
-            .loadCharacterAnimationSet('synthetic'),
+        _repository(
+          _FakeAssetTextSource(assets),
+        ).loadCharacterAnimationSet('synthetic'),
         throwsA(
           isA<ContentFailure>()
               .having(

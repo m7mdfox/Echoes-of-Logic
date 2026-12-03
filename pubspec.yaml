@@ -63,6 +63,15 @@ flutter:
   #   - images/a_dot_ham.jpeg
   assets:
     - assets/maps/development/
+    - assets/game_data/characters/
+    - assets/images/characters/protagonist/animations/body/idle/
+    - assets/images/characters/protagonist/animations/body/walk/
+    - assets/images/characters/protagonist/animations/body/attack/
+    - assets/images/characters/turin/animations/body/idle/
+    - assets/images/characters/turin/animations/body/walk/
+    - assets/images/characters/turin/animations/reactions/charge/
+    - assets/images/characters/turin/animations/reactions/surprised/
+    - assets/images/characters/turin/animations/portraits/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

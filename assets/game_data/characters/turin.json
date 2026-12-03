@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "id": "turin",
+  "requirements": {
+    "bodyStates": [
+      { "state": "idle", "facings": ["down", "left", "right", "up"] },
+      { "state": "walk", "facings": ["down", "left", "right", "up"] }
+    ],
+    "reactions": ["charge", "surprised"],
+    "portraits": ["angry", "for_real", "happy", "normal", "sad", "worried"]
+  },
+  "bodyAnimations": [
+    {
+      "id": "idle_down",
+      "state": "idle",
+      "facing": "down",
+      "atlas": "assets/images/characters/turin/animations/body/idle/idle_down.json",
+      "frames": ["idle_down.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_left",
+      "state": "idle",
+      "facing": "left",
+      "atlas": "assets/images/characters/turin/animations/body/idle/idle_left.json",
+      "frames": ["idle_left.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_right",
+      "state": "idle",
+      "facing": "right",
+      "atlas": "assets/images/characters/turin/animations/body/idle/idle_right.json",
+      "frames": ["idle_right.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_up",
+      "state": "idle",
+      "facing": "up",
+      "atlas": "assets/images/characters/turin/animations/body/idle/idle_up.json",
+      "frames": ["idle_up.ase"],
+      "loop": true
+    },
+    {
+      "id": "walk_down",
+      "state": "walk",
+      "facing": "down",
+      "atlas": "assets/images/characters/turin/animations/body/walk/walk_down.json",
+      "frames": [
+        "walk_down_1 0.ase",
+        "walk_down_1 1.ase",
+        "walk_down_1 2.ase",
+        "walk_down_1 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_left",
+      "state": "walk",
+      "facing": "left",
+      "atlas": "assets/images/characters/turin/animations/body/walk/walk_left.json",
+      "frames": [
+        "walk_left_1 0.ase",
+        "walk_left_1 1.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_right",
+      "state": "walk",
+      "facing": "right",
+      "atlas": "assets/images/characters/turin/animations/body/walk/walk_right.json",
+      "frames": [
+        "walk_right_1 0.ase",
+        "walk_right_1 1.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_up",
+      "state": "walk",
+      "facing": "up",
+      "atlas": "assets/images/characters/turin/animations/body/walk/walk_up.json",
+      "frames": [
+        "walk_up_1 0.ase",
+        "walk_up_1 1.ase",
+        "walk_up_1 2.ase",
+        "walk_up_1 3.ase"
+      ],
+      "loop": true
+    }
+  ],
+  "reactions": [
+    {
+      "id": "charge",
+      "atlas": "assets/images/characters/turin/animations/reactions/charge/charge.json",
+      "frames": [
+        "charge_1 0.ase",
+        "charge_1 1.ase",
+        "charge_1 2.ase",
+        "charge_1 3.ase",
+        "charge_1 4.ase",
+        "charge_1 5.ase",
+        "charge_1 6.ase",
+        "charge_1 7.ase",
+        "charge_1 8.ase",
+        "charge_1 9.ase",
+        "charge_1 10.ase",
+        "charge_1 11.ase",
+        "charge_1 12.ase",
+        "charge_1 13.ase"
+      ]
+    },
+    {
+      "id": "surprised",
+      "atlas": "assets/images/characters/turin/animations/reactions/surprised/surprised.json",
+      "frames": ["suprised.ase"]
+    }
+  ],
+  "portraits": [
+    {
+      "id": "angry",
+      "atlas": "assets/images/characters/turin/animations/portraits/angry.json",
+      "frame": "angry.ase"
+    },
+    {
+      "id": "for_real",
+      "atlas": "assets/images/characters/turin/animations/portraits/for_real.json",
+      "frame": "for_real.ase"
+    },
+    {
+      "id": "happy",
+      "atlas": "assets/images/characters/turin/animations/portraits/happy.json",
+      "frame": "happy.ase"
+    },
+    {
+      "id": "normal",
+      "atlas": "assets/images/characters/turin/animations/portraits/normal.json",
+      "frame": "normal.ase"
+    },
+    {
+      "id": "sad",
+      "atlas": "assets/images/characters/turin/animations/portraits/sad.json",
+      "frame": "sad.ase"
+    },
+    {
+      "id": "worried",
+      "atlas": "assets/images/characters/turin/animations/portraits/worried.json",
+      "frame": "worried.ase"
+    }
+  ]
+}
