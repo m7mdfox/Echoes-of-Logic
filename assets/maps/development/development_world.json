@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "development-world",
+  "bounds": {
+    "width": 1200,
+    "height": 900
+  },
+  "spawn": {
+    "x": 0,
+    "y": 0
+  },
+  "solidAreas": [
+    {
+      "left": -360,
+      "top": -210,
+      "width": 120,
+      "height": 80
+    },
+    {
+      "left": 180,
+      "top": 120,
+      "width": 90,
+      "height": 150
+    },
+    {
+      "left": -90,
+      "top": 240,
+      "width": 180,
+      "height": 60
+    }
+  ]
+}

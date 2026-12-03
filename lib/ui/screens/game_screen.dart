@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_routes.dart';
+import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
+import '../../features/exploration/domain/world_definition.dart';
 import '../../game/echoes_game.dart';
 import '../theme/app_theme.dart';
 
@@ -15,17 +17,56 @@ enum _EngineLifecycle { starting, ready, failed }
 
 /// Hosts the Flame engine inside Flutter and owns the screen-level lifecycle.
 ///
-/// The widget subscribes to engine events for its own lifetime and never
-/// reaches into Flame components. Only the placeholder world shell is rendered
-/// at this phase.
-class GameScreen extends ConsumerStatefulWidget {
+/// The world definition is loaded through the application providers before the
+/// engine is constructed. Loading and content failures are rendered here; the
+/// engine itself is built only from a ready [WorldDefinition]. The widget never
+/// reaches into Flame components.
+class GameScreen extends ConsumerWidget {
   const GameScreen({super.key});
 
   @override
-  ConsumerState<GameScreen> createState() => _GameScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final definition = ref.watch(worldDefinitionProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.voidBlack,
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: definition.when(
+              loading: () => const _WorldLoadingView(),
+              error: (error, stackTrace) => _WorldErrorView(
+                detail: error is AppFailure ? error.message : null,
+              ),
+              data: (world) => _WorldGameView(
+                key: ValueKey<String>(world.id),
+                definition: world,
+              ),
+            ),
+          ),
+          const SafeArea(
+            child: Align(alignment: Alignment.topLeft, child: _BackButton()),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _GameScreenState extends ConsumerState<GameScreen> {
+/// Hosts the engine for one loaded definition and tracks engine lifecycle
+/// events until it is disposed.
+class _WorldGameView extends ConsumerStatefulWidget {
+  const _WorldGameView({super.key, required this.definition});
+
+  /// The definition this view plays; the definition is loaded once by the
+  /// provider, so this state keeps it for the screen's lifetime.
+  final WorldDefinition definition;
+
+  @override
+  ConsumerState<_WorldGameView> createState() => _WorldGameViewState();
+}
+
+class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   late final EchoesGame _game;
   late final StreamSubscription<GameEvent> _eventSubscription;
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
@@ -34,7 +75,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   void initState() {
     super.initState();
     final eventBus = ref.read(gameEventBusProvider);
-    _game = EchoesGame(eventBus: eventBus);
+    _game = EchoesGame(eventBus: eventBus, worldDefinition: widget.definition);
     _eventSubscription = eventBus.events.listen(_onGameEvent);
   }
 
@@ -61,40 +102,118 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.voidBlack,
-      body: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: GameWidget<EchoesGame>(
-              game: _game,
-              loadingBuilder: (context) => const ColoredBox(
-                color: AppColors.voidBlack,
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              errorBuilder: (context, error) => const _EngineErrorView(),
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          child: GameWidget<EchoesGame>(
+            game: _game,
+            loadingBuilder: (context) => const ColoredBox(
+              color: AppColors.voidBlack,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            errorBuilder: (context, error) => const _EngineErrorView(),
+          ),
+        ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _EngineStatusIndicator(lifecycle: _lifecycle),
             ),
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: IconButton(
-                tooltip: 'Back',
+        ),
+      ],
+    );
+  }
+}
+
+class _BackButton extends StatelessWidget {
+  const _BackButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Back',
+      onPressed: () => context.go(AppRoutes.home),
+      icon: const Icon(Icons.arrow_back),
+    );
+  }
+}
+
+class _WorldLoadingView extends StatelessWidget {
+  const _WorldLoadingView();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppColors.voidBlack,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(
+              'LOADING WORLD',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.mist),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WorldErrorView extends StatelessWidget {
+  const _WorldErrorView({this.detail});
+
+  /// Non-sensitive diagnostic text from the content failure, when available.
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ColoredBox(
+      color: AppColors.voidBlack,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 32,
+                color: theme.colorScheme.error,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'WORLD CONTENT FAILED TO LOAD',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+              if (detail != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  detail!,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 16),
+              TextButton(
                 onPressed: () => context.go(AppRoutes.home),
-                icon: const Icon(Icons.arrow_back),
+                child: const Text('RETURN HOME'),
               ),
-            ),
+            ],
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _EngineStatusIndicator(lifecycle: _lifecycle),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

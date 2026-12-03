@@ -1,0 +1,143 @@
+import 'dart:convert';
+
+import 'package:echoes_of_logic/core/errors/app_failure.dart';
+import 'package:echoes_of_logic/data/serialization/json_reader.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_solid_area.dart';
+
+/// Decodes schema version 1 world definition JSON into a [WorldDefinition].
+///
+/// The codec validates only the JSON shape: required fields, value types,
+/// finite numbers, supported schema version and unknown fields. Semantic rules
+/// (positive extents, spawn inside bounds, duplicate solids) are enforced by
+/// the domain constructors, which this codec reuses rather than duplicating.
+///
+/// Every rejection is a [ContentFailure] whose message starts with the JSON
+/// path of the offending value, for example `$.solidAreas[1].width`.
+final class WorldDefinitionJsonCodec {
+  const WorldDefinitionJsonCodec();
+
+  /// The only schema version this codec understands.
+  static const int supportedSchemaVersion = 1;
+
+  static const List<String> _rootFields = <String>[
+    'schemaVersion',
+    'id',
+    'bounds',
+    'spawn',
+    'solidAreas',
+  ];
+  static const List<String> _boundsFields = <String>['width', 'height'];
+  static const List<String> _spawnFields = <String>['x', 'y'];
+  static const List<String> _solidFields = <String>[
+    'left',
+    'top',
+    'width',
+    'height',
+  ];
+
+  /// Decodes [source] into a validated [WorldDefinition].
+  WorldDefinition decode(String source) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(source);
+    } on FormatException catch (error) {
+      throw ContentFailure(
+        '$jsonDocumentRoot: malformed JSON: ${error.message}',
+        code: 'malformed_json',
+      );
+    }
+
+    final root = readJsonObject(decoded, jsonDocumentRoot);
+    rejectUnknownJsonFields(root, _rootFields, jsonDocumentRoot);
+    requireJsonSchemaVersion(root, supported: supportedSchemaVersion);
+
+    final id = readJsonString(root, 'id', jsonDocumentRoot);
+    final bounds = _decodeBounds(
+      readJsonObjectField(root, 'bounds', jsonDocumentRoot),
+    );
+    final spawnPoint = _decodeSpawn(
+      readJsonObjectField(root, 'spawn', jsonDocumentRoot),
+    );
+    final solidAreas = _decodeSolids(
+      readJsonList(root, 'solidAreas', jsonDocumentRoot),
+    );
+
+    return _buildDefinition(
+      id: id,
+      bounds: bounds,
+      spawnPoint: spawnPoint,
+      solidAreas: solidAreas,
+    );
+  }
+
+  WorldBounds _decodeBounds(Map<String, Object?> map) {
+    const path = r'$.bounds';
+    rejectUnknownJsonFields(map, _boundsFields, path);
+    final width = readJsonNumber(map, 'width', path);
+    final height = readJsonNumber(map, 'height', path);
+    try {
+      return WorldBounds.centered(width: width, height: height);
+    } on ArgumentError catch (error) {
+      throw invalidJsonValue(path, error);
+    }
+  }
+
+  WorldPoint _decodeSpawn(Map<String, Object?> map) {
+    const path = r'$.spawn';
+    rejectUnknownJsonFields(map, _spawnFields, path);
+    return WorldPoint(
+      x: readJsonNumber(map, 'x', path),
+      y: readJsonNumber(map, 'y', path),
+    );
+  }
+
+  List<WorldSolidArea> _decodeSolids(List<Object?> values) {
+    const path = r'$.solidAreas';
+    final solidAreas = <WorldSolidArea>[];
+    for (var index = 0; index < values.length; index++) {
+      final itemPath = '$path[$index]';
+      final map = readJsonObject(values[index], itemPath);
+      rejectUnknownJsonFields(map, _solidFields, itemPath);
+      final left = readJsonNumber(map, 'left', itemPath);
+      final top = readJsonNumber(map, 'top', itemPath);
+      final width = readJsonNumber(map, 'width', itemPath);
+      final height = readJsonNumber(map, 'height', itemPath);
+      try {
+        solidAreas.add(
+          WorldSolidArea(left: left, top: top, width: width, height: height),
+        );
+      } on ArgumentError catch (error) {
+        throw invalidJsonValue(itemPath, error);
+      }
+    }
+    return solidAreas;
+  }
+
+  WorldDefinition _buildDefinition({
+    required String id,
+    required WorldBounds bounds,
+    required WorldPoint spawnPoint,
+    required List<WorldSolidArea> solidAreas,
+  }) {
+    try {
+      return WorldDefinition(
+        id: id,
+        bounds: bounds,
+        spawnPoint: spawnPoint,
+        solidAreas: solidAreas,
+      );
+    } on ArgumentError catch (error) {
+      throw invalidJsonValue(_definitionPath(error), error);
+    }
+  }
+
+  String _definitionPath(ArgumentError error) => switch (error.name) {
+    'id' => r'$.id',
+    'spawnPoint' => r'$.spawn',
+    'solidAreas' => r'$.solidAreas',
+    _ => jsonDocumentRoot,
+  };
+}
