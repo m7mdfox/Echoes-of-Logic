@@ -1,0 +1,11 @@
+/// Central route paths and names.
+///
+/// Screens and callers use these constants instead of string literals so that
+/// renames are caught by the analyzer.
+abstract final class AppRoutes {
+  static const String home = '/';
+  static const String homeName = 'home';
+
+  static const String game = '/game';
+  static const String gameName = 'game';
+}
