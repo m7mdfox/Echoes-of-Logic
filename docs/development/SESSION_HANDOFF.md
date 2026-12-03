@@ -742,6 +742,39 @@ explicitly requested.
 - Puzzle mechanics remain unfinalized by project decision.
 - The save model, Drift schema and timing of persistence work are not approved.
 
+## Phase 3A.3.2 character image loading (completed)
+
+Added image-loading architecture on top of `CharacterAnimationSet` without
+changing domain contracts, manifests, atlas JSON, PNG files, or pubspec.yaml.
+
+New files:
+
+- `lib/data/services/asset_byte_source.dart` — `AssetByteSource` interface +
+  `RootBundleAssetByteSource` (injectable `AssetBundle`, `ByteData` →
+  `Uint8List` respecting offset/length, `FlutterError` → `ContentFailure`
+  `asset_unavailable`).
+- `lib/data/services/image_decoder.dart` — `ImageDecoder` interface +
+  `FlutterImageDecoder` (uses `ui.ImageDescriptor.encoded` + `instantiateCodec`
+  + `getNextFrame`, explicitly disposing buffer, descriptor and codec in a
+  `finally` block; maps `Exception` → `ContentFailure` `image_decode_failed`).
+- `lib/data/models/character_image_set.dart` — `CharacterImageSet` owning
+  `ui.Image` instances, unmodifiable map, exact-key validation in constructor,
+  idempotent `dispose()`, `StateError` after disposal.
+- `lib/data/repositories/asset_character_image_repository.dart` —
+  `AssetCharacterImageRepository` deriving PNG paths from atlas JSON paths,
+  validating dimensions (`image_dimension_mismatch`), wrapping decoder failures
+  with PNG-path context, disposing all decoded images on any failure.
+- `test/unit/asset_character_image_repository_test.dart` — 12 tests (fake
+  byte source + fake decoders: path derivation, missing PNG, undecodable,
+  dimension mismatch, partial failure, unmodifiable map, key validation,
+  idempotent disposal, use-after-disposal, unique-path decoding).
+- `test/unit/character_image_real_assets_test.dart` — 2 integration tests
+  (protagonist 6 images, turin 16 images, dimensions match atlas metadata).
+
+Validation: `dart format` 0 changed, `flutter analyze` 0 issues,
+`flutter test` 217 passed + 1 pre-existing failure (codec test line 553),
+`flutter build apk --debug` succeeded.
+
 ## Next recommended task
 
 Phase 3A.2 is recovered and awaiting review; recovery edits are unstaged. The
