@@ -2,12 +2,9 @@
 
 Last updated: 2026-12-03
 
-- Branch: `main`
-- Latest commit: `6a9306c` — `test(game): override the protagonist loader in GameScreen widget tests`
-- `origin/main` is at `99833b4`; HEAD is **2 commits ahead** (`cf28036`, `6a9306c`). Not pushed.
-- Working tree: uncommitted `test/unit/character_animation_manifest_json_codec_test.dart`
-  (Phase 3A.4.2.5, one line) and this documentation rewrite. Nothing staged,
-  committed or pushed by the agent.
+- Branch: `main`, **in sync with `origin/main`** (both `078afa6`); nothing unpushed.
+- Latest commit: `078afa6` — `test(characters): expect full requirements path in duplicate-state failure.`
+- Working tree: clean (`git status -sb` reports only the branch line).
 
 ## How to use this document
 
@@ -41,6 +38,13 @@ Approved in `AGENTS.md`; do not change without explicit permission.
   quests come from dialogue; puzzle mechanics are not finalized.
 - **Persistence:** offline-first; local saves are primary; cloud sync is a future,
   optional feature.
+- **Protagonist overworld idle (decided 2026-12-04):** the non-directional combat
+  idle is intentionally used for standing still in the overworld for now; revisit
+  only if the user asks for a dedicated world idle.
+- **Protagonist sprite usage (decided 2026-12-04):** the protagonist sprite is
+  stated by the user to be free to use.
+- **Art reference:** the Character Design Bible is referenced as canonical but is
+  not present in `docs/design/`; final assets must still follow it.
 
 ## Phase 2D world definition contract
 
@@ -180,7 +184,16 @@ single disposal entry point and is idempotent.
 | Phase 3A.4 / 3A.4.2.1–3A.4.2.2 — Player, game root, screen | `87e9017` | Player component with sprite animation, `EchoesGame` root, `GameScreen` UI, player animation tests. |
 | Phase 3A.4.2.3 — Injectable protagonist loading | `cf28036` | Loader contract, composition-layer loader, plain provider, explicit resource ownership, loader tests. |
 | Phase 3A.4.2.4 — GameScreen test overrides | `6a9306c` | Shared `test/support` helper; four GameScreen widget tests override the loader instead of loading real assets under fake async. |
-| Phase 3A.4.2.5 — Codec test expectation | uncommitted (working tree) | One-line fix: expected path `$.requirements.bodyStates`. |
+| Phase 3A.4.2.5 — Codec test fix | `078afa6` | One-line fix: expected path `$.requirements.bodyStates`; the codec was correct. |
+| Phase 3A.4.3.1 — `CharacterImageSet` moved to `lib/services/assets` | `991865b` (rename) + `078afa6` (imports and doc) | Type now at `lib/services/assets/character_image_set.dart` (byte-identical); five imports repointed; `project_structure.md` `services/assets/` bullet updated. `lib/game` no longer imports `lib/data`. |
+
+**Commit split for the last two rows:** `991865b` and `078afa6` together contain
+the move, the `project_structure.md` line, this handoff rewrite and the codec
+test fix. `991865b` is the rename **only** — its imports still point at the old
+`lib/data/models/` path, so that commit does not compile on its own; `078afa6`
+adds the import edits and documents. Both commits carry the same message,
+`test(characters): expect full requirements path in duplicate-state failure.`,
+which describes only the codec line. History was intentionally left unchanged.
 
 Asset-only commits `8346423` and `75aa9cd` (merged in `99833b4`) added the
 remaining protagonist combat material and moved the walk source files.
@@ -244,31 +257,38 @@ the test; the codec was correct and unchanged.
 
 ## Known risks
 
-1. **Layer inversion (pre-existing):** `lib/game/characters/character_animation_resources.dart:1`
-   and `lib/game/characters/flame_character_animation_adapter.dart:3` import
-   `package:echoes_of_logic/data/models/character_image_set.dart`, so `lib/game`
-   depends on a `lib/data` type that owns `ui.Image`. It works, but it is a
-   `game → data` edge that `project_structure.md` does not describe.
-2. **Protagonist idle is the combat sword pose:** the single non-directional
-   `idle` entry means every facing shares that pose. The adapter returns
-   animations only for an exact facing match, so a facing-specific idle lookup
-   returns `null`; the player deliberately requests idle without a facing.
-3. **Stale unused assets:** `assets/images/characters/protagonist/animation/combat/end.{json,png}`
-   and `item_use.{json,png}` are unreferenced by `protagonist.json`, unregistered
-   in `pubspec.yaml`, and live beside the lower-case `animation/` folder; five
-   `.ase` source files remain under `animations/body/walk/`.
-4. **Sprite provenance unconfirmed:** the Character Design Bible is referenced as
-   canonical but is not in `docs/design/`; do not infer style, scale or frame sets
-   from the current images.
-5. **Local commits not pushed:** two commits (`cf28036`, `6a9306c`) plus the
-   uncommitted codec fix exist only locally.
-6. **Documentation drift:** `README.md` and `AppConstants.phaseLabel` still
+1. **Unreferenced staged art:** `assets/images/characters/protagonist/animation/combat/end.{json,png}`
+   and `item_use.{json,png}`, plus the five `.ase` source files under
+   `animations/body/walk/`, are staged art for later work. Nothing references
+   them (`protagonist.json` points only at `animations/body/...`, and only those
+   folders are in `pubspec.yaml`), but they are intentional: do not delete them.
+2. **Documentation drift:** `README.md` and `AppConstants.phaseLabel` still
    describe Phase 1, and `docs/architecture/overview.md` /
-   `project_structure.md` describe earlier code states. Only this handoff is kept
-   current by request.
-7. **Unapproved design areas:** tile data/tile size, final world size and solid
+   `project_structure.md` describe earlier code states; only this handoff is kept
+   current by request. See "Doc drift not yet fixed" below.
+3. **Unapproved design areas:** tile data/tile size, final world size and solid
    layout, long-term collision approach (custom resolver vs Flame hitboxes),
    puzzle mechanics, and the save/Drift model remain undecided.
+4. **Commit hygiene:** stage by name (`git add <path>`) so unrelated
+   work-in-progress never rides along; `git mv` stages the rename automatically,
+   which is how the 3A.4.3.1 move ended up split across two commits (see the
+   completed-phases note above).
+
+## Doc drift not yet fixed
+
+In `docs/architecture/project_structure.md` (found during 3A.4.3; the
+`services/assets/` bullet was the only line updated in 3A.4.3.1):
+
+- "no assets are shipped yet and therefore nothing is registered under
+  `flutter.assets`" — nine asset folders are registered in `pubspec.yaml`.
+- "`game/echoes_game.dart` — root `FlameGame`; currently an empty world shell" —
+  it now builds the world from `WorldDefinition`.
+- "Current tests: `game_event_bus_test.dart` (unit) and `app_boot_test.dart`
+  (widget)" — the suite is 262 tests.
+- `data/` lists `datasources/`, while the tree has `lib/data/services/`
+  (`asset_byte_source.dart`, `image_decoder.dart`).
+- `data/models/` is described as "persistence DTOs" — its only model was
+  `CharacterImageSet`, which is now in `lib/services/assets/`.
 
 ## Next recommended task
 
