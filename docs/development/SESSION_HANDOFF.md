@@ -2,13 +2,14 @@
 
 Last updated: 2026-12-03
 Branch: `main`
-Latest commit: `3f8c49c` — `rest of Turin animation`
-Git status: Phase 2E.1, Phase 2E.2 and their follow-up tests are implemented,
-reviewed and approved but uncommitted and unstaged. Four committed
-character-asset commits sit on top of `226e1d5`; nothing has been staged,
-committed or pushed by the agent.
+Latest commit: `53e2a42` — `feat: implement world definition, JSON serialization, and game screen architecture`
+Git status: Phase 2E.1 and Phase 2E.2 are committed in `53e2a42`. Phase 3A.1
+(character animation domain contract and metadata codecs) is implemented and
+validated but uncommitted and unstaged. Nothing has been staged, committed or
+pushed by the agent.
 Git baseline: Phase 2E was developed from `226e1d5`, on top of the committed
-Phase 2D tree. HEAD has since advanced to `3f8c49c` through asset-only commits.
+Phase 2D tree, and is now committed. The four character-asset commits
+(`91d4d56`, `05de0b1`, `c26bb3a`, `3f8c49c`) remain below `53e2a42`.
 
 ## How to use this document
 
@@ -258,6 +259,65 @@ Boundaries:
   auto-dispose), so re-entering the screen reuses it instead of re-reading the
   asset. There is no reload or retry UI.
 
+## Phase 3A.1 character animation contract
+
+`lib/features/characters/domain/` owns the format-independent animation
+contract. It is pure Dart: no Flutter, Flame, `dart:ui`, rendering, asset or
+Riverpod dependency. `lib/data/serialization/` owns both JSON codecs and the
+shared `json_reader.dart` helpers; `WorldDefinitionJsonCodec` was moved onto
+those helpers with no behaviour change.
+
+| Type | Responsibility |
+| --- | --- |
+| `BodyAnimationState` | Extensible lowercase snake_case state identifier with `idle` and `walk` constants; any new state can be constructed. |
+| `CharacterFacing` | Extensible facing identifier with `down`/`left`/`right`/`up` constants; optional on a body animation, so no four-direction invariant exists. |
+| `CharacterBodyAnimation` | `id`, `state`, optional `facing`, `atlasPath`, explicit frame keys, `loop`. |
+| `CharacterReaction` | One-shot reaction: `id`, `atlasPath`, explicit frames; no state or loop flag. |
+| `CharacterPortrait` | Static portrait: `id`, `atlasPath`, exactly one `frameKey`; not animatable. |
+| `BodyAnimationRequirement` | One required body state with the directions that must each be animated for it; an empty `facings` list still requires the state. |
+| `CharacterAnimationRequirements` | Per-state body requirements plus reaction and portrait ids; duplicate states, facings and ids rejected. |
+| `CharacterAnimationManifest` | Character id, requirements, three animation collections; validates unique ids, one animation per state/facing pair and requirement coverage. |
+| `CharacterAtlasFrame` | Decoded frame rectangle (`left`, `top`, `width`, `height`, `durationMs`); ints only, bounds checked. |
+| `CharacterAtlasMetadata` | Image size plus unmodifiable frame-key map; rejects empty atlases, blank keys and frames outside the image. |
+| `CharacterAnimationValidator` | Cross-checks manifest atlas paths and frame keys against decoded atlas metadata. |
+
+Manifest schema (version 1, `assets/game_data/characters/<character_id>.json`):
+
+- Root: `schemaVersion`, `id`, `requirements`, `bodyAnimations`, `reactions`,
+  `portraits`; all required, collections may be empty, unknown fields rejected.
+- `requirements`: `bodyStates`, `reactions`, `portraits` arrays; coverage is a
+  floor, never a closed list. Each `bodyStates` entry is an object with `state`
+  and optional `facings` (`[{"state":"walk","facings":["down","up"]}]`), so a
+  required state can also require specific directions.
+- Body animation: `id`, `state`, optional `facing`, `atlas`, `frames`, `loop`.
+- Reaction: `id`, `atlas`, `frames`. Portrait: `id`, `atlas`, `frame`.
+- `frames` is the explicit playback order. Frame names and atlas key order are
+  never parsed to infer order; `meta.frameTags` is accepted and ignored.
+- Display height, rendering scale, anchor and visual offset are deliberately
+  absent from the contract.
+- `atlas` values are relative forward-slash asset paths; absolute, backslash
+  and `..` paths are rejected.
+
+Validation rules:
+
+- Manifest codec: malformed JSON, non-object root, missing/typed fields,
+  unknown fields at every level, unsupported schema versions, blank ids and
+  frame keys, empty frame lists, invalid state/facing identifiers, duplicate
+  ids, duplicate state/facing pairs and unmet state or direction coverage, all
+  as path-specific
+  `ContentFailure`s (`$.bodyAnimations[0].state`, `$.requirements.portraits`).
+- Atlas codec: decodes LibreSprite/Aseprite hash-format JSON from frame
+  rectangles, image size and durations only; it never opens or decodes the PNG
+  and ignores `meta.image` (absolute Windows paths are accepted and unused).
+  Rotated or trimmed frames are rejected as `unsupported_atlas_feature`;
+  `sourceSize` and `spriteSourceSize` must match the untrimmed frame; frames
+  must fit inside `meta.size`; duration must be a strictly positive integer
+  (zero and negative values are rejected at `$.frames.<key>.duration`).
+- `CharacterAnimationValidator` throws `ArgumentError` for a referenced atlas
+  that was not supplied or a frame key absent from its atlas.
+- No repository, provider, `rootBundle`, image or Flame code was added, and no
+  character image is registered in `pubspec.yaml`.
+
 ## Character asset status (committed)
 
 HEAD is `3f8c49c`. The four commits after `226e1d5` are character-asset work
@@ -274,8 +334,8 @@ only:
 `assets/images/characters/turin/` (32 files, 552 insertions). There are no
 application-code, `pubspec.yaml`, schema, test or documentation changes in that
 range. The placeholder text file was added and removed again, so its net effect
-is zero. These committed assets are separate from the uncommitted Phase 2E
-work.
+is zero. These committed assets are separate from the Phase 2E work committed in
+`53e2a42`.
 
 Actual Turin inventory: PNG RGBA8888 plus one LibreSprite/Aseprite 1.3 JSON
 atlas per image, every frame `rotated:false`, `trimmed:false`, `duration:100` ms.
@@ -352,14 +412,15 @@ documents.
 | Phase 2B — Player movement, virtual joystick and camera following | `356f1d2` | Placeholder player, pure movement calculation, touch joystick, temporary world-space ground grid, camera follow. |
 | Phase 2C — World boundaries and solid-obstacle collision | `8aef7e7` | Temporary `1200 x 900` world, three solid obstacle placeholders, pure AABB collision with substeps, zoom-aware camera clamp, tests. |
 | Phase 2D — World definition and validated spawn | `226e1d5` | Domain world contract, pure spawn validator, single development fixture, engine geometry adapter, spawn-driven player start, Float32 spawn precision correction, tests. |
-| Phase 2E.1 — World definition JSON content pipeline | uncommitted | JSON schema v1 fixture, pure-Dart codec with path-specific failures, asset text source, domain repository contract, asset repository implementation, focused tests. |
-| Phase 2E.2 — World definition application integration | uncommitted | Riverpod world-definition providers, `GameScreen` loading/content-error/ready states, engine created only from the loaded definition, provider and widget tests, plus screen-level engine-failure and navigation lifecycle follow-up tests. |
+| Phase 2E.1 — World definition JSON content pipeline | `53e2a42` | JSON schema v1 fixture, pure-Dart codec with path-specific failures, asset text source, domain repository contract, asset repository implementation, focused tests. |
+| Phase 2E.2 — World definition application integration | `53e2a42` | Riverpod world-definition providers, `GameScreen` loading/content-error/ready states, engine created only from the loaded definition, provider and widget tests, plus screen-level engine-failure and navigation lifecycle follow-up tests. |
 | Character assets — Turin animation set | `3f8c49c` | Asset-only commits adding Turin idle/walk/reaction/dialogue sprites and LibreSprite JSON atlases. No code, pubspec, schema or test changes. |
 | Documentation baseline | `1ab32ee` | Canonical region decisions and session handoff documentation. |
 
 ## Current implementation snapshot
 
-Supported by the working tree after Phase 2D and the uncommitted Phase 2E:
+Supported by the working tree after Phase 2D and Phase 2E (committed in
+`53e2a42`):
 
 - `EchoesGame` takes an optional `WorldDefinition` (defaulting to the
   development fixture) and derives `worldBounds`, `solidObstacleBounds`, the
@@ -495,6 +556,22 @@ engine).
 No device or emulator build, manual gameplay run, or release build was performed
 in this session. Re-run validation after any change.
 
+### Phase 3A.1 validation
+
+Final review validation executed on 2026-12-03 on the complete Phase 3A.1
+working tree (uncommitted):
+
+| Command | Result |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed lib test` | 72 files checked, 0 changed (exit 0) |
+| `flutter analyze` | No issues found (exit 0) |
+| `flutter test` | 178 tests passed (exit 0) |
+| `git diff --check` | Clean (exit 0) |
+
+Phase 3A.1 adds 54 tests: 17 domain-contract, 17 atlas-codec and 20
+manifest-codec tests. The pre-existing 124 tests, including the world-definition
+codec tests, still pass unchanged.
+
 ## Known limitations
 
 - The world size, solid areas and player body configuration are temporary
@@ -553,8 +630,8 @@ in this session. Re-run validation after any change.
 ## Proposals and unresolved decisions
 
 **Proposals:** None. Phase 2E.1, Phase 2E.2 and their follow-up tests are
-implemented, reviewed and approved but uncommitted and unstaged at the time of
-writing.
+committed in `53e2a42`. Phase 3A.1 is implemented, reviewed and awaiting a
+commit that is only created when explicitly requested.
 
 **Review follow-ups:** both required tests are implemented.
 
@@ -582,12 +659,14 @@ writing.
 
 ## Next recommended task
 
-Phase 2E is complete and awaiting a commit that is only created when explicitly
-requested. The next technical step is a sprite asset contract and a validated
-animation manifest for the committed Turin atlases, followed by protagonist
-sprite integration once approved artwork exists. Do not start Phase 2F, wire
-Turin as a follower, invent missing animations, register or restructure the
-asset pipeline, or add Pathmere content without explicit approval.
+Phase 3A.1 is complete and awaiting review; nothing is staged or committed. The
+next step is Phase 3A.2: a character animation repository/service that loads a
+manifest and its atlas metadata, cross-validates them and reports
+path-specific `ContentFailure`s, with Turin supported through explicit manifest
+paths (`walk_down_1.json`, `Dialogue sprites`, `suprised`) and no asset
+renames. Do not start Phase 2F, wire Turin as a follower, invent missing
+animations, register or restructure the asset pipeline, add image decoding or
+add Pathmere content without explicit approval.
 
 ## Session close-out rules
 
