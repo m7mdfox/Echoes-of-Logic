@@ -2,25 +2,12 @@ import 'dart:ui';
 
 import 'package:flame/components.dart' show Vector2;
 
-/// Temporary development world dimensions in world units.
+/// Engine-space playable world rectangle.
 ///
-/// These are placeholders for collision and camera work, not final Pathmere
-/// map dimensions. Replace them when authored map data is introduced.
-const double developmentWorldWidth = 1200;
-const double developmentWorldHeight = 900;
-
-/// Creates the temporary development world bounds, centered on (0, 0).
-WorldBounds createDevelopmentWorldBounds() => WorldBounds.centered(
-  width: developmentWorldWidth,
-  height: developmentWorldHeight,
-);
-
-/// Immutable, validated playable world rectangle.
-///
-/// This is shared configuration rather than a Flame component: collision,
-/// camera and future map loading can all depend on it without depending on
-/// rendering. Coordinates use the same world-space convention as the rest of
-/// the game, with positive Y pointing down.
+/// This is derived from the domain `WorldDefinition` by
+/// `toGameWorldBounds` in `world_geometry.dart`; it is not an independent
+/// source of world dimensions. Coordinates use the same world-space convention
+/// as the rest of the game, with positive Y pointing down.
 class WorldBounds {
   WorldBounds({
     required this.left,

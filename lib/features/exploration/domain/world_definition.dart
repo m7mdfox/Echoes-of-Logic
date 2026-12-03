@@ -1,0 +1,57 @@
+import 'world_bounds.dart';
+import 'world_point.dart';
+import 'world_solid_area.dart';
+
+/// Format-independent description of a playable world.
+///
+/// This is the single authoritative source of a world's geometry: its bounds,
+/// the player's spawn point and its solid areas. It holds only what the game
+/// needs today and carries no file-format, Flutter, `dart:ui` or Flame
+/// dependency.
+///
+/// Construction validates the definition's own invariants. The spawn's
+/// collision body cannot be checked here because that needs player geometry, so
+/// `PlayerSpawnValidator` checks it in the engine load path.
+final class WorldDefinition {
+  WorldDefinition({
+    required this.id,
+    required this.bounds,
+    required this.spawnPoint,
+    Iterable<WorldSolidArea> solidAreas = const <WorldSolidArea>[],
+  }) : _solidAreas = List<WorldSolidArea>.unmodifiable(solidAreas) {
+    if (id.trim().isEmpty) {
+      throw ArgumentError.value(id, 'id', 'must not be empty');
+    }
+    if (!bounds.contains(spawnPoint)) {
+      throw ArgumentError.value(
+        spawnPoint,
+        'spawnPoint',
+        'must be inside the world bounds $bounds',
+      );
+    }
+    final seen = <WorldSolidArea>{};
+    for (final area in _solidAreas) {
+      if (!seen.add(area)) {
+        throw ArgumentError.value(
+          area,
+          'solidAreas',
+          'must not contain exact duplicates',
+        );
+      }
+    }
+  }
+
+  /// Stable identity of the world, used to tell definitions apart.
+  final String id;
+
+  final WorldBounds bounds;
+
+  /// Player component position (visual center) where the player starts.
+  final WorldPoint spawnPoint;
+
+  final List<WorldSolidArea> _solidAreas;
+
+  /// Solid areas in definition order. Overlapping areas are allowed; exact
+  /// duplicates are rejected by the constructor.
+  List<WorldSolidArea> get solidAreas => _solidAreas;
+}

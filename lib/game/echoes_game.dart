@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../core/events/game_event.dart';
 import '../core/events/game_event_bus.dart';
+import '../features/exploration/domain/development_world_definition.dart';
+import '../features/exploration/domain/player_spawn_validator.dart';
+import '../features/exploration/domain/world_definition.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'collision/player_collision_resolver.dart';
 import 'components/player_component.dart';
@@ -12,26 +15,26 @@ import 'world/solid_obstacle.dart';
 import 'world/temporary_background.dart';
 import 'world/temporary_ground_grid.dart';
 import 'world/world_bounds.dart';
+import 'world/world_geometry.dart';
 
 /// Root Flame game for Echoes of Logic.
 ///
-/// This phase adds a temporary bounded world, solid-obstacle collision and a
-/// zoom-aware camera clamp on top of the placeholder player and joystick. There
-/// is still no real map, combat or persistence. The class depends only on a
-/// [GameEventBus] contract, never on Flutter widgets, repositories or
-/// databases.
+/// The playable world is described by a single [WorldDefinition]; bounds,
+/// solid obstacles, camera configuration and the player spawn are all derived
+/// from it. There is still no real map, combat or persistence. The class
+/// depends only on a [GameEventBus] contract, never on Flutter widgets,
+/// repositories or databases.
 class EchoesGame extends FlameGame {
   EchoesGame({
     required GameEventBus eventBus,
     PlayerMovement playerMovement = const PlayerMovement(),
-    WorldBounds? worldBounds,
-    List<Rect>? solidObstacleBounds,
+    WorldDefinition? worldDefinition,
   }) : _eventBus = eventBus,
        _playerMovement = playerMovement,
-       _worldBounds = worldBounds ?? createDevelopmentWorldBounds(),
-       _solidObstacleBounds = List<Rect>.unmodifiable(
-         solidObstacleBounds ?? developmentSolidObstacleBounds,
-       ) {
+       _worldDefinition =
+           worldDefinition ?? createDevelopmentWorldDefinition() {
+    _worldBounds = toGameWorldBounds(_worldDefinition);
+    _solidObstacleBounds = toSolidObstacleRects(_worldDefinition);
     _collisionResolver = PlayerCollisionResolver(
       worldBounds: _worldBounds,
       obstacles: _solidObstacleBounds,
@@ -40,17 +43,25 @@ class EchoesGame extends FlameGame {
 
   static const double _cameraZoom = 2;
 
+  /// Validates the player's concrete collision body before the world is built.
+  static const PlayerSpawnValidator _spawnValidator = PlayerSpawnValidator();
+
   final GameEventBus _eventBus;
   final PlayerMovement _playerMovement;
-  final WorldBounds _worldBounds;
-  final List<Rect> _solidObstacleBounds;
+  final WorldDefinition _worldDefinition;
+  late final WorldBounds _worldBounds;
+  late final List<Rect> _solidObstacleBounds;
   late final PlayerCollisionResolver _collisionResolver;
   bool _readyEmitted = false;
 
-  /// Authoritative playable world bounds for this game session.
+  /// The world definition this session plays.
+  WorldDefinition get worldDefinition => _worldDefinition;
+
+  /// Authoritative engine-space bounds derived from [worldDefinition].
   WorldBounds get worldBounds => _worldBounds;
 
-  /// Solid obstacle rectangles used by collision and rendering.
+  /// Solid obstacle rectangles derived from [worldDefinition], used by
+  /// collision and rendering.
   List<Rect> get solidObstacleBounds => _solidObstacleBounds;
 
   @override
@@ -61,6 +72,31 @@ class EchoesGame extends FlameGame {
     try {
       await super.onLoad();
 
+      // The definition validates itself on construction. The spawn is checked
+      // here because it depends on the player collision body, which belongs to
+      // the engine layer. The body is read from the component built at the
+      // stored Float32 position, so validation sees exactly the geometry the
+      // simulation will use. Nothing is added to the world until it passes, and
+      // an invalid spawn is never relocated.
+      final joystick = VirtualJoystick();
+      final player = PlayerComponent(
+        movement: _playerMovement,
+        readInput: () => joystick.relativeDelta,
+        collisionResolver: _collisionResolver,
+        position: Vector2(
+          _worldDefinition.spawnPoint.x,
+          _worldDefinition.spawnPoint.y,
+        ),
+      );
+      final body = player.collisionBody;
+      _spawnValidator.validateBody(
+        definition: _worldDefinition,
+        left: body.left,
+        top: body.top,
+        right: body.right,
+        bottom: body.bottom,
+      );
+
       await add(TemporaryBackground());
       await world.add(TemporaryGroundGrid());
 
@@ -68,14 +104,7 @@ class EchoesGame extends FlameGame {
         await world.add(SolidObstacle(bounds: bounds));
       }
 
-      final joystick = VirtualJoystick();
       await camera.viewport.add(joystick);
-
-      final player = PlayerComponent(
-        movement: _playerMovement,
-        readInput: () => joystick.relativeDelta,
-        collisionResolver: _collisionResolver,
-      );
       await world.add(player);
 
       camera.viewfinder.zoom = _cameraZoom;

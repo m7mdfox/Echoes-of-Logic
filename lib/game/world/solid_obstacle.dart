@@ -2,24 +2,11 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-/// Temporary development-only solid obstacle bounds.
-///
-/// These rectangles are the authoritative collision geometry for the current
-/// phase. They are deliberately plain data, separate from rendering, so the
-/// collision resolver never depends on [SolidObstacle] and the layout can later
-/// be replaced by authored map data.
-///
-/// These are placeholders for collision testing, not Pathmere content.
-const List<Rect> developmentSolidObstacleBounds = <Rect>[
-  Rect.fromLTWH(-360, -210, 120, 80),
-  Rect.fromLTWH(180, 120, 90, 150),
-  Rect.fromLTWH(-90, 240, 180, 60),
-];
-
 /// Visual placeholder for a solid obstacle.
 ///
 /// The component only draws its [bounds]; collision is resolved elsewhere from
-/// the same immutable rectangle data.
+/// the same immutable rectangle data, which is derived from the domain
+/// `WorldDefinition` by `toSolidObstacleRects` in `world_geometry.dart`.
 class SolidObstacle extends PositionComponent {
   SolidObstacle({required this.bounds, super.priority = -100})
     : super(

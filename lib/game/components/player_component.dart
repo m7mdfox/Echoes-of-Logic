@@ -11,14 +11,16 @@ import '../movement/player_movement.dart';
 /// [PlayerMovement], collision resolution is injected as
 /// [PlayerCollisionResolver], and input is supplied by the game through a
 /// callback so the component never depends on the joystick or Flutter widgets.
+/// The starting position is supplied by the game from the validated world
+/// definition spawn; the component has no implicit default.
 class PlayerComponent extends PositionComponent {
   PlayerComponent({
     required PlayerMovement movement,
     required Vector2 Function() readInput,
     required PlayerCollisionResolver collisionResolver,
+    required Vector2 position,
     Vector2? collisionBodySize,
     Vector2? collisionBodyOffset,
-    super.position,
   }) : _movement = movement,
        _readInput = readInput,
        _collisionResolver = collisionResolver,
@@ -28,7 +30,12 @@ class PlayerComponent extends PositionComponent {
        _collisionBodyOffset = Vector2.copy(
          collisionBodyOffset ?? defaultCollisionBodyOffset,
        ),
-       super(size: Vector2(30, 42), anchor: Anchor.center, priority: 10);
+       super(
+         position: position,
+         size: Vector2(30, 42),
+         anchor: Anchor.center,
+         priority: 10,
+       );
 
   /// Feet-sized collision body, deliberately independent of the visual size.
   static Vector2 get defaultCollisionBodySize => Vector2(18, 12);
