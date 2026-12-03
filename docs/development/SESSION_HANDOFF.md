@@ -792,3 +792,79 @@ approval.
 - Do not modify unrelated files.
 - Report blockers or architecture conflicts before making major changes.
 - Stop when the requested scope is complete and await review.
+
+## Phase 3A.3.3 Flame character animation adapter (completed)
+
+Added the Flame-facing adapter and resource aggregate on top of the existing
+character metadata and decoded image sets. No manifests, atlas JSON, PNG files,
+pubspec.yaml, gameplay, providers or UI were changed.
+
+New files:
+
+- `lib/game/characters/flame_character_animation_adapter.dart` —
+  `FlameCharacterAnimationAdapter`, a stateless, non-owning factory.
+  `buildBodyAnimation`, `buildReaction`, `buildPortrait`.
+- `lib/game/characters/character_animation_resources.dart` —
+  `CharacterAnimationResources` aggregate.
+- `test/unit/flame_character_animation_adapter_test.dart` — 18 tests.
+- `test/unit/character_flame_animation_real_assets_test.dart` — 2 integration tests.
+
+Adapter responsibilities:
+
+- Builds `SpriteAnimation` from `CharacterBodyAnimation` preserving manifest
+  frame order, atlas frame rectangles, per-frame durations (ms -> seconds) and
+  loop flag.
+- Builds one-shot (`loop: false`) `SpriteAnimation` from `CharacterReaction`.
+- Builds a static `Sprite` from `CharacterPortrait`.
+- Reuses the shared `ui.Image` from `CharacterImageSet` without copying,
+  rasterizing, decoding or disposing it.
+- Validates missing atlas metadata, missing image, missing/blank frame keys,
+  empty frame lists and disposed image sets with clear exceptions.
+
+Ownership and disposal contract:
+
+- `CharacterImageSet` remains the actual owner and disposer of decoded images.
+- `CharacterAnimationResources` owns the lifecycle at the game boundary and
+  delegates disposal to `CharacterImageSet`.
+- The adapter and all generated sprites/animations are non-owning.
+- Disposal is idempotent; after disposal no new resources may be constructed.
+- All components using built resources must be removed before disposal.
+- Existing `Sprite` references cannot detect disposal.
+
+Lookup semantics:
+
+- Exact state + facing match returns the matching animation.
+- Null-facing requests match only null-facing animations.
+- Directional requests never fall back to null-facing animations.
+- Missing entries return `null`.
+- Duplicate/ambiguous matches throw `StateError`.
+- Reactions and portraits resolve deterministically by id.
+
+Tests and validation:
+
+- `dart format` 0 changed.
+- `flutter analyze` 0 issues.
+- Focused adapter tests: 18 passed.
+- Real-asset integration tests: 2 passed.
+- Full suite: 237 passed, 1 pre-existing failure (codec test line 553).
+- `flutter build apk --debug`: succeeded.
+
+Known issues:
+
+- Pre-existing codec test failure unchanged:
+  `test/unit/character_animation_manifest_json_codec_test.dart` line 553,
+  expected `$.bodyStates:` vs actual `$.requirements.bodyStates:`.
+
+Next recommended phase:
+
+- Integrate loaded character resources into components/gameplay in a later phase.
+
+## Phase 3A.3.3 ownership encapsulation correction (completed)
+
+- `CharacterAnimationResources.imageSet` and `adapter` are now private (`_imageSet`,
+  `_adapter`); the decoded image set can no longer be disposed independently
+  through the aggregate.
+- `dispose()` remains the single public disposal entry point.
+- Tests adjusted to use `resources.imageFor(...)` and verify post-disposal access
+  throws `StateError`.
+- No animation construction, lookup, asset, domain, or gameplay changes.
