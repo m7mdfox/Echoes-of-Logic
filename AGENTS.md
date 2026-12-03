@@ -57,6 +57,12 @@ Do not redesign approved character identities without permission.
 
 ### Game world
 - Pathmere is the initial region used for development.
+- Canonical region structure:
+  - Order Kingdom — algorithms and computational thinking.
+  - Logic Palace — logic and decision making.
+  - Cycle Forest — loops and repetition.
+  - Creation Factory — functions, variables, and data.
+- The Chapter 1 Story Brief is the canonical source for these region names and educational themes. The conflicting region structure in the project report is superseded.
 - The world and final character assets must follow the approved Character Design Bible.
 
 ### Gameplay systems
