@@ -2,14 +2,13 @@
 
 Last updated: 2026-12-03
 Branch: `main`
-Latest commit: `53e2a42` — `feat: implement world definition, JSON serialization, and game screen architecture`
-Git status: Phase 2E.1 and Phase 2E.2 are committed in `53e2a42`. Phase 3A.1
-(character animation domain contract and metadata codecs) is implemented and
-validated but uncommitted and unstaged. Nothing has been staged, committed or
-pushed by the agent.
-Git baseline: Phase 2E was developed from `226e1d5`, on top of the committed
-Phase 2D tree, and is now committed. The four character-asset commits
-(`91d4d56`, `05de0b1`, `c26bb3a`, `3f8c49c`) remain below `53e2a42`.
+Latest commit: `5b47400` — `feat: add character animation domain, serialization, and validation contracts`
+Git status: Phase 3A.1 is committed in `5b47400`. Phase 3A.2 (asset-backed
+character animation repository) is implemented and validated but uncommitted
+and unstaged. Nothing has been staged, committed or pushed by the agent.
+Git baseline: Phase 2E is committed in `53e2a42` and Phase 3A.1 in `5b47400`.
+The four character-asset commits (`91d4d56`, `05de0b1`, `c26bb3a`, `3f8c49c`)
+remain below them. HEAD is 2 commits ahead of `origin/main`.
 
 ## How to use this document
 
@@ -318,6 +317,56 @@ Validation rules:
 - No repository, provider, `rootBundle`, image or Flame code was added, and no
   character image is registered in `pubspec.yaml`.
 
+## Phase 3A.2 character animation repository
+
+`CharacterAnimationRepository` (domain) and `AssetCharacterAnimationRepository`
+(data) load a character's complete animation metadata behind one call:
+
+```dart
+Future<CharacterAnimationSet> loadCharacterAnimationSet(String characterId)
+```
+
+Asset and path rules:
+
+- Manifests live at `assets/game_data/characters/<characterId>.json`
+  (`characterAnimationAssetDirectory`); the directory is injectable.
+- Manifest `atlas` values are asset-root-relative (`assets/...`). Paths outside
+  the asset root, backslash paths, empty segments and `.`/`..` segments are
+  rejected as `invalid_asset_path` before any atlas is read.
+- Character ids must be a single safe path segment (`^[A-Za-z0-9_-]+$`), so
+  separators, dots, absolute paths and traversal never reach the asset source
+  (`invalid_character_id`, no reads).
+- Every atlas referenced by body animations, reactions and portraits is read
+  exactly once, in deterministic first-reference order.
+- The decoded manifest id must equal the requested character id
+  (`character_id_mismatch`, prefixed with the manifest asset path).
+
+`CharacterAnimationSet` is the completed result: the decoded manifest, atlas
+metadata keyed by declared asset path, and read-only animation lists. It copies
+its inputs and enforces a closed world — every referenced atlas must be present
+and no unreferenced atlas may be supplied.
+
+Failure handling:
+
+- Missing manifest or atlas: the `AssetTextSource` `ContentFailure`
+  (`asset_unavailable`) propagates unchanged with the asset path.
+- Malformed manifest: the manifest codec's `ContentFailure` propagates
+  unchanged.
+- Malformed atlas: re-thrown as `ContentFailure` with message
+  `Atlas "<assetPath>": <codec message>`, preserving the original `code` and
+  stack trace.
+- Missing atlas entry or unknown frame key from `CharacterAnimationValidator`:
+  converted from `ArgumentError` to `ContentFailure`
+  `invalid_frame_reference`, prefixed with the manifest path; the validator
+  message names the animation and atlas/frame.
+- Only expected `ArgumentError`/`ContentFailure` cases are converted; other
+  errors propagate as programming defects. No fallback character data exists.
+
+Boundaries: codecs validate their own documents, the repository resolves paths
+and orchestrates loading, the validator performs cross-file frame checks, and
+the set represents the validated result. No PNG is opened, no image is decoded,
+no provider or asset registration was added, and no gameplay code was touched.
+
 ## Character asset status (committed)
 
 HEAD is `3f8c49c`. The four commits after `226e1d5` are character-asset work
@@ -414,6 +463,8 @@ documents.
 | Phase 2D — World definition and validated spawn | `226e1d5` | Domain world contract, pure spawn validator, single development fixture, engine geometry adapter, spawn-driven player start, Float32 spawn precision correction, tests. |
 | Phase 2E.1 — World definition JSON content pipeline | `53e2a42` | JSON schema v1 fixture, pure-Dart codec with path-specific failures, asset text source, domain repository contract, asset repository implementation, focused tests. |
 | Phase 2E.2 — World definition application integration | `53e2a42` | Riverpod world-definition providers, `GameScreen` loading/content-error/ready states, engine created only from the loaded definition, provider and widget tests, plus screen-level engine-failure and navigation lifecycle follow-up tests. |
+| Phase 3A.1 — Character animation domain contract and metadata codecs | `5b47400` | Character animation domain types, per-state direction requirements, strict manifest and atlas codecs, cross-validation, focused tests, handoff updates. |
+| Phase 3A.2 — Asset-backed character animation repository | uncommitted | Domain repository contract and immutable `CharacterAnimationSet`, `AssetCharacterAnimationRepository` with safe path resolution, deterministic unique-atlas loading, path-aware failures, and fake-source tests. |
 | Character assets — Turin animation set | `3f8c49c` | Asset-only commits adding Turin idle/walk/reaction/dialogue sprites and LibreSprite JSON atlases. No code, pubspec, schema or test changes. |
 | Documentation baseline | `1ab32ee` | Canonical region decisions and session handoff documentation. |
 
@@ -453,6 +504,9 @@ Supported by the working tree after Phase 2D and Phase 2E (committed in
   from the loaded definition, hosts it in `GameWidget`, tracks
   `GameReady`/`GameLoadFailed` for the status indicator, and cancels its event
   subscription on dispose. It still never manipulates Flame components.
+- Character animation content is not wired into the application yet: Phase
+  3A.2 adds the domain contract and an asset-backed repository only, with no
+  provider, asset registration or image loading.
 - `lib/app/providers/game_providers.dart` wires the world pipeline:
   `worldDefinitionRepositoryProvider` binds `AssetWorldDefinitionRepository`
   with `RootBundleAssetTextSource`, and `worldDefinitionProvider`
@@ -572,6 +626,26 @@ Phase 3A.1 adds 54 tests: 17 domain-contract, 17 atlas-codec and 20
 manifest-codec tests. The pre-existing 124 tests, including the world-definition
 codec tests, still pass unchanged.
 
+### Phase 3A.2 validation
+
+Final validation executed on 2026-12-03 on the complete Phase 3A.2 working tree
+(uncommitted):
+
+| Command | Result |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed lib test` | 77 files checked, 0 changed (exit 0) |
+| `flutter analyze` | No issues found (exit 0) |
+| `flutter test` | 194 tests passed (exit 0) |
+| `git diff --check` | Clean (exit 0) |
+
+Phase 3A.2 adds 16 tests: 11 in
+`test/unit/asset_character_animation_repository_test.dart` (success,
+deterministic single reads per unique atlas, immutability, missing
+manifest/atlas, malformed manifest/atlas, identity mismatch, unsafe ids, unsafe
+atlas paths, invalid frame references) and 5 in
+`test/unit/character_animation_set_test.dart` (defensive copy, read-only
+collections, missing/unreferenced atlas rejection, `atlasFor` failure).
+
 ## Known limitations
 
 - The world size, solid areas and player body configuration are temporary
@@ -629,9 +703,9 @@ codec tests, still pass unchanged.
 
 ## Proposals and unresolved decisions
 
-**Proposals:** None. Phase 2E.1, Phase 2E.2 and their follow-up tests are
-committed in `53e2a42`. Phase 3A.1 is implemented, reviewed and awaiting a
-commit that is only created when explicitly requested.
+**Proposals:** None. Phase 3A.1 is committed in `5b47400`. Phase 3A.2 is
+implemented against the approved proposal and awaiting a commit that is only
+created when explicitly requested.
 
 **Review follow-ups:** both required tests are implemented.
 
@@ -659,14 +733,14 @@ commit that is only created when explicitly requested.
 
 ## Next recommended task
 
-Phase 3A.1 is complete and awaiting review; nothing is staged or committed. The
-next step is Phase 3A.2: a character animation repository/service that loads a
-manifest and its atlas metadata, cross-validates them and reports
-path-specific `ContentFailure`s, with Turin supported through explicit manifest
-paths (`walk_down_1.json`, `Dialogue sprites`, `suprised`) and no asset
-renames. Do not start Phase 2F, wire Turin as a follower, invent missing
-animations, register or restructure the asset pipeline, add image decoding or
-add Pathmere content without explicit approval.
+Phase 3A.2 is complete and awaiting review; nothing is staged or committed. The
+next step is Phase 3A.3: image availability/decoding and the Flame adapter
+boundary, built on `CharacterAnimationSet` without changing the manifest
+contract, with Turin still supported through explicit manifest paths
+(`walk_down_1.json`, `Dialogue sprites`, `suprised`) and no asset renames. Do
+not start Phase 2F, wire Turin as a follower, invent missing animations, register
+or restructure the asset pipeline, or add Pathmere content without explicit
+approval.
 
 ## Session close-out rules
 

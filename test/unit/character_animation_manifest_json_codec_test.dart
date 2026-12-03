@@ -10,43 +10,40 @@ void main() {
   const codec = CharacterAnimationManifestJsonCodec();
 
   Map<String, Object?> bodyJson() => <String, Object?>{
-    'id': 'walk_down',
-    'state': 'walk',
-    'facing': 'down',
-    'atlas': 'characters/synthetic/walk_down.json',
-    'frames': <Object?>['strip 1.ase', 'strip 0.ase'],
-    'loop': true,
-  };
+        'id': 'walk_down',
+        'state': 'walk',
+        'facing': 'down',
+        'atlas': 'characters/synthetic/walk_down.json',
+        'frames': <Object?>['strip 1.ase', 'strip 0.ase'],
+        'loop': true,
+      };
 
   Map<String, Object?> reactionJson() => <String, Object?>{
-    'id': 'charge',
-    'atlas': 'characters/synthetic/charge.json',
-    'frames': <Object?>['charge 0.ase', 'charge 1.ase'],
-  };
+        'id': 'charge',
+        'atlas': 'characters/synthetic/charge.json',
+        'frames': <Object?>['charge 0.ase', 'charge 1.ase'],
+      };
 
   Map<String, Object?> portraitJson() => <String, Object?>{
-    'id': 'normal',
-    'atlas': 'characters/synthetic/normal.json',
-    'frame': 'normal.ase',
-  };
+        'id': 'normal',
+        'atlas': 'characters/synthetic/normal.json',
+        'frame': 'normal.ase',
+      };
 
   Map<String, Object?> manifestJson() => <String, Object?>{
-    'schemaVersion': 1,
-    'id': 'synthetic_character',
-    'requirements': <String, Object?>{
-      'bodyStates': <Object?>[
-        <String, Object?>{
-          'state': 'walk',
-          'facings': <Object?>['down'],
+        'schemaVersion': 1,
+        'id': 'synthetic_character',
+        'requirements': <String, Object?>{
+          'bodyStates': <Object?>[
+            <String, Object?>{'state': 'walk', 'facings': <Object?>['down']},
+          ],
+          'reactions': <Object?>[],
+          'portraits': <Object?>['normal'],
         },
-      ],
-      'reactions': <Object?>[],
-      'portraits': <Object?>['normal'],
-    },
-    'bodyAnimations': <Object?>[bodyJson()],
-    'reactions': <Object?>[reactionJson()],
-    'portraits': <Object?>[portraitJson()],
-  };
+        'bodyAnimations': <Object?>[bodyJson()],
+        'reactions': <Object?>[reactionJson()],
+        'portraits': <Object?>[portraitJson()],
+      };
 
   List<Object?> bodyAnimationsOf(Map<String, Object?> json) =>
       json['bodyAnimations']! as List<Object?>;
@@ -85,9 +82,10 @@ void main() {
       final manifest = codec.decode(jsonEncode(manifestJson()));
 
       expect(manifest.id, 'synthetic_character');
-      expect(manifest.requirements.bodyStates, <BodyAnimationState>[
-        BodyAnimationState.walk,
-      ]);
+      expect(
+        manifest.requirements.bodyStates,
+        <BodyAnimationState>[BodyAnimationState.walk],
+      );
       expect(
         manifest.requirements.bodyRequirements.single.facings,
         <CharacterFacing>[CharacterFacing.down],
@@ -246,9 +244,13 @@ void main() {
       final cases = <({String path, String Function() source})>[
         (
           path: r'$.schemaVersion',
-          source: () => jsonEncode(manifestJson()..['schemaVersion'] = '1'),
+          source: () =>
+              jsonEncode(manifestJson()..['schemaVersion'] = '1'),
         ),
-        (path: r'$.id', source: () => jsonEncode(manifestJson()..['id'] = 5)),
+        (
+          path: r'$.id',
+          source: () => jsonEncode(manifestJson()..['id'] = 5),
+        ),
         (
           path: r'$.requirements',
           source: () =>
@@ -270,8 +272,9 @@ void main() {
         ),
         (
           path: r'$.bodyAnimations[0]',
-          source: () =>
-              jsonEncode(manifestJson()..['bodyAnimations'] = <Object?>[5]),
+          source: () => jsonEncode(
+            manifestJson()..['bodyAnimations'] = <Object?>[5],
+          ),
         ),
         (
           path: r'$.bodyAnimations[0].loop',
@@ -304,7 +307,8 @@ void main() {
       final cases = <({String path, String Function() source})>[
         (
           path: r'$.displayHeight',
-          source: () => jsonEncode(manifestJson()..['displayHeight'] = 64),
+          source: () =>
+              jsonEncode(manifestJson()..['displayHeight'] = 64),
         ),
         (
           path: r'$.requirements.facings',
@@ -486,9 +490,7 @@ void main() {
 
       final missingState = manifestJson();
       requirementsOf(missingState)['bodyStates'] = <Object?>[
-        <String, Object?>{
-          'facings': <Object?>['down'],
-        },
+        <String, Object?>{'facings': <Object?>['down']},
       ];
 
       expectFailure(
@@ -514,9 +516,8 @@ void main() {
 
     test('accepts additional directions beyond the requirement', () {
       final json = manifestJson();
-      bodyAnimationsOf(
-        json,
-      ).add(<String, Object?>{...bodyJson(), 'id': 'walk_up', 'facing': 'up'});
+      bodyAnimationsOf(json).add(
+          <String, Object?>{...bodyJson(), 'id': 'walk_up', 'facing': 'up'});
 
       final manifest = codec.decode(jsonEncode(json));
 
@@ -552,7 +553,31 @@ void main() {
       expectFailure(
         source: jsonEncode(duplicateStates),
         code: 'invalid_value',
-        path: r'$.requirements.bodyStates',
+        path: r'$.bodyStates',
+      );
+    });
+  });
+
+  group('path-safety regression for mixed-forward-slash backslash paths', () {
+    test('rejects a single backslash in an otherwise forward-slash path', () {
+      final json = manifestJson();
+      bodyAt(json, 0)['atlas'] = 'assets/foo\\bar.json';
+
+      expectFailure(
+        source: jsonEncode(json),
+        code: 'invalid_value',
+        path: r'$.bodyAnimations[0].atlas',
+      );
+    });
+
+    test('rejects a single backslash using a raw-string literal', () {
+      final json = manifestJson();
+      bodyAt(json, 0)['atlas'] = r'assets/foo\bar.json';
+
+      expectFailure(
+        source: jsonEncode(json),
+        code: 'invalid_value',
+        path: r'$.bodyAnimations[0].atlas',
       );
     });
   });
