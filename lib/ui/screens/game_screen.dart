@@ -9,14 +9,8 @@ import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
-import '../../data/repositories/asset_character_animation_repository.dart';
-import '../../data/repositories/asset_character_image_repository.dart';
-import '../../data/services/asset_byte_source.dart';
-import '../../data/services/image_decoder.dart';
 import '../../features/exploration/domain/world_definition.dart';
-import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
-import '../../services/assets/asset_text_source.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
@@ -64,6 +58,8 @@ class GameScreen extends ConsumerWidget {
 class _WorldGameView extends ConsumerStatefulWidget {
   const _WorldGameView({super.key, required this.definition});
 
+  /// The definition this view plays; the definition is loaded once by the
+  /// provider, so this state keeps it for the screen's lifetime.
   final WorldDefinition definition;
 
   @override
@@ -74,11 +70,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   StreamSubscription<GameEvent>? _eventSubscription;
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
 
-  // Temporarily owns successfully loaded resources until ownership is
-  // transferred to EchoesGame during construction.
-  CharacterAnimationResources? _resources;
   Object? _resourceError;
   bool _resourcesLoading = true;
+
+  // The engine this state created, kept so `dispose` can release protagonist
+  // resources for a game that never reached a `GameWidget`.
   EchoesGame? _game;
 
   @override
@@ -89,49 +85,46 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
   Future<void> _loadResources() async {
     try {
-      final animationRepo = AssetCharacterAnimationRepository(
-        textSource: const RootBundleAssetTextSource(),
-      );
-      final animationSet = await animationRepo.loadCharacterAnimationSet(
-        'protagonist',
-      );
-      final imageRepo = AssetCharacterImageRepository(
-        byteSource: const RootBundleAssetByteSource(),
-        imageDecoder: const FlutterImageDecoder(),
-      );
-      final imageSet = await imageRepo.loadImageSet(animationSet);
-      final resources = CharacterAnimationResources(
-        animationSet: animationSet,
-        imageSet: imageSet,
-      );
-      // Temporary ownership until transfer.
-      _resources = resources;
+      final loader = ref.read(characterAnimationResourcesLoaderProvider);
+      // Ownership before transfer: this state owns the returned resources and
+      // must release them on every path that does not hand them to the game.
+      final resources = await loader.loadProtagonist();
+
       if (!mounted) {
-        _resources?.dispose();
-        _resources = null;
+        // Disposed while loading: no game was constructed, so the screen still
+        // owns what it just received.
+        resources.dispose();
         return;
       }
+
+      // Ownership transfer point.
+      //
+      // Before this construction call the screen owns the loaded resources.
+      // After it `EchoesGame` owns them, and the only release path is
+      // `disposeProtagonistResources`; the screen must never dispose a
+      // transferred instance directly.
       final eventBus = ref.read(gameEventBusProvider);
-      final game = EchoesGame(
-        eventBus: eventBus,
-        worldDefinition: widget.definition,
-        protagonistResources: resources,
-      );
-      _eventSubscription = eventBus.events.listen(_onGameEvent);
-      // Transfer ownership to the game; screen no longer disposes it.
-      _resources = null;
-      _game = game;
-      _resourcesLoading = false;
-      if (mounted) {
-        setState(() {});
-      } else {
-        // Mounted failed after construction: dispose via explicit owner API.
-        game.disposeProtagonistResources();
-        _game = null;
+      final EchoesGame game;
+      try {
+        game = EchoesGame(
+          eventBus: eventBus,
+          worldDefinition: widget.definition,
+          protagonistResources: resources,
+        );
+      } catch (_) {
+        // Construction failed before ownership moved, so the screen releases.
+        resources.dispose();
+        rethrow;
       }
+
+      _game = game;
+      _eventSubscription = eventBus.events.listen(_onGameEvent);
+      setState(() {
+        _resourcesLoading = false;
+      });
     } catch (error) {
-      _resources?.dispose();
-      _resources = null;
+      // Anything already transferred is released through the game's own API;
+      // resources this state still owned were released where they were created.
       _game?.disposeProtagonistResources();
       _game = null;
       if (!mounted) {
@@ -148,10 +141,12 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     if (!mounted) {
       return;
     }
+
     final nextLifecycle = switch (event) {
       GameReady() => _EngineLifecycle.ready,
       GameLoadFailed() => _EngineLifecycle.failed,
     };
+
     if (nextLifecycle != _lifecycle) {
       setState(() => _lifecycle = nextLifecycle);
     }
@@ -160,7 +155,12 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   @override
   void dispose() {
     _eventSubscription?.cancel();
-    _resources?.dispose();
+    // Reaches only a game that never got a `GameWidget`. In the normal path the
+    // game widget is already disposed here — children unmount before their
+    // parent — and Flame 1.35.1 removes the game then
+    // (`game_widget.dart:305-307`), so its `onRemove` already released the
+    // resources and this call is a no-op.
+    _game?.disposeProtagonistResources();
     super.dispose();
   }
 

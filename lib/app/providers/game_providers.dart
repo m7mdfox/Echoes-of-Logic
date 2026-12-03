@@ -4,7 +4,9 @@ import '../../core/events/game_event_bus.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
+import '../../game/characters/character_animation_resources_loader.dart';
 import '../../services/assets/asset_text_source.dart';
+import '../loaders/asset_character_animation_resources_loader.dart';
 
 /// Single application-scoped channel for engine-to-application events.
 ///
@@ -38,3 +40,13 @@ final worldDefinitionProvider = FutureProvider<WorldDefinition>(
   (ref) => ref.watch(worldDefinitionRepositoryProvider).loadWorldDefinition(),
   retry: (retryCount, error) => null,
 );
+
+/// Loads the protagonist's runtime animation resources for the game.
+///
+/// A plain [Provider] on purpose: the loader itself caches nothing, each load
+/// returns a new instance, and the caller owns what it receives. Tests override
+/// this provider with a fake loader.
+final characterAnimationResourcesLoaderProvider =
+    Provider<CharacterAnimationResourcesLoader>(
+      (ref) => AssetCharacterAnimationResourcesLoader(),
+    );

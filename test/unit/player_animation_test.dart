@@ -193,10 +193,7 @@ void main() {
   test('EchoesGame owns and disposes transferred resources', () {
     final bus = GameEventBus();
     addTearDown(bus.dispose);
-    final game = EchoesGame(
-      eventBus: bus,
-      protagonistResources: resources,
-    );
+    final game = EchoesGame(eventBus: bus, protagonistResources: resources);
     expect(resources.isDisposed, isFalse);
     game.onRemove();
     expect(resources.isDisposed, isTrue);
