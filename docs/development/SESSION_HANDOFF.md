@@ -2,9 +2,13 @@
 
 Last updated: 2026-12-03
 Branch: `main`
-Latest commit: `8aef7e7` — `feat(game): add world boundaries and obstacle collision`
-Git baseline: the repository was clean at `8aef7e7` before Phase 2D. Phase 2D
-changes are currently uncommitted, unstaged and untracked.
+Latest commit: `3f8c49c` — `rest of Turin animation`
+Git status: Phase 2E.1, Phase 2E.2 and their follow-up tests are implemented,
+reviewed and approved but uncommitted and unstaged. Four committed
+character-asset commits sit on top of `226e1d5`; nothing has been staged,
+committed or pushed by the agent.
+Git baseline: Phase 2E was developed from `226e1d5`, on top of the committed
+Phase 2D tree. HEAD has since advanced to `3f8c49c` through asset-only commits.
 
 ## How to use this document
 
@@ -61,7 +65,7 @@ components, no UI widgets, no `core` imports.
 | `WorldSolidArea` | Validated axis-aligned solid area (finite values, positive width and height); value equality used for duplicate detection. |
 | `WorldDefinition` | `id`, `bounds`, `spawnPoint`, unmodifiable `solidAreas`. Validates identity, spawn-inside-bounds and exact duplicate solids. |
 | `PlayerSpawnValidator` | Validates a concrete collision-body rectangle (plain doubles) against the bounds and solids; no dependency on `PlayerComponent`. |
-| `development_world_definition.dart` | The single temporary development fixture (`createDevelopmentWorldDefinition()`). |
+| `development_world_definition.dart` | The in-code temporary development fixture (`createDevelopmentWorldDefinition()`), retained as the engine default and as the JSON equivalence reference. |
 
 Dependency direction: `lib/game → lib/features/exploration/domain` (allowed:
 the engine layer may depend on domain contracts). Nothing in the domain layer
@@ -96,8 +100,9 @@ of world dimensions.
 - Definition-level invariants throw `ArgumentError` at construction, so an
   invalid definition cannot reach the game at all. The spawn-body check runs in
   `EchoesGame.onLoad` inside the existing `try`: on failure the game emits the
-  existing `GameLoadFailed` event and rethrows. There is no asynchronous loading
-  architecture.
+  existing `GameLoadFailed` event and rethrows. Content loading is asynchronous
+  (Phase 2E.2), but the engine still loads synchronously from a ready
+  definition.
 
 ## Phase 2D spawn precision correction
 
@@ -144,8 +149,9 @@ Correction:
 ## Phase 2D approved temporary configuration
 
 These are temporary development values, not final Pathmere content, world
-dimensions, map geometry, obstacle designs or gameplay decisions. They now live
-only in `createDevelopmentWorldDefinition()`.
+dimensions, map geometry, obstacle designs or gameplay decisions. They live in
+`createDevelopmentWorldDefinition()` and are mirrored exactly by the
+development JSON fixture.
 
 - Development world identity: `development-world`.
 - Playable world: `1200 x 900` world units, centered at `(0, 0)`.
@@ -165,6 +171,154 @@ only in `createDevelopmentWorldDefinition()`.
 configuration and spawn from one definition; there is no second source of world
 geometry. The `2400 x 2400` ground grid remains visual-only and does not define
 playable bounds.
+
+## Phase 2E.1 world-definition content pipeline
+
+Authored world content now loads behind the unchanged `WorldDefinition`
+contract. The format is hand-authored JSON, schema version 1.
+
+| Layer | File | Responsibility |
+| --- | --- | --- |
+| Fixture | `assets/maps/development/development_world.json` | Schema version 1 document reproducing the development fixture exactly: `development-world`, `1200 x 900` centered bounds, `(0, 0)` spawn, three `solidAreas`. |
+| Domain contract | `lib/features/exploration/domain/world_definition_repository.dart` | `WorldDefinitionRepository.loadWorldDefinition()`; no asset, JSON or Flutter dependency. |
+| Data codec | `lib/data/serialization/world_definition_json_codec.dart` | Pure-Dart `WorldDefinitionJsonCodec.decode(String)`. |
+| Data repository | `lib/data/repositories/asset_world_definition_repository.dart` | `AssetWorldDefinitionRepository`, default path `developmentWorldAssetPath`. |
+| Service | `lib/services/assets/asset_text_source.dart` | `AssetTextSource` and `RootBundleAssetTextSource`, the only place that reads `rootBundle`. |
+
+Schema decisions:
+
+- Coordinates are world units with a centered origin and positive Y downward.
+- `bounds` uses `width` and `height`; each solid area uses `left`, `top`,
+  `width`, `height`.
+- `spawn` is an absolute world point and is mandatory.
+- The collection key is `solidAreas` (canonical; an earlier draft used
+  `solids`, renamed before release because nothing consumed it).
+- Unknown fields are rejected at every object level, so any schema change
+  requires a version bump; schema version remains 1.
+- The asset is registered under `flutter.assets` in `pubspec.yaml`.
+
+Validation behaviour:
+
+- The codec rejects malformed JSON, a non-object root, missing fields, incorrect
+  types, unknown fields, unsupported schema versions and non-finite numbers
+  (including `1e999`). Every failure is a `ContentFailure` whose message starts
+  with the precise JSON path, for example `$.bounds.width`,
+  `$.solidAreas[1].width` or `$.spawn`.
+- Semantic rules are not duplicated: positive extents, spawn-inside-bounds and
+  exact duplicate solids are enforced by the domain constructors, and the codec
+  maps their `ArgumentError`s to path-specific `ContentFailure`s (`$.bounds`,
+  `$.solidAreas[i]`, `$.solidAreas`, `$.spawn`, `$.id`).
+- `RootBundleAssetTextSource` maps a missing or unreadable asset to
+  `asset_unavailable` and invalid UTF-8 text to `asset_malformed`, preserving
+  the stack trace. It accepts an injectable `AssetBundle` for tests and does not
+  catch unrelated errors, so programming defects are not disguised as content
+  failures.
+- `AssetWorldDefinitionRepository` reads then decodes and lets
+  `ContentFailure` propagate unchanged. Asset paths and JSON stay in `lib/data`
+  and `lib/services`; the application layer only ever sees a
+  `WorldDefinition`.
+- `WorldDefinition`, its value objects and `EchoesGame` were not changed by this
+  phase; the in-code fixture remains the engine default.
+
+## Phase 2E.2 application integration
+
+`lib/app/providers/game_providers.dart` owns the content wiring:
+
+- `worldDefinitionRepositoryProvider` (`Provider<WorldDefinitionRepository>`)
+  constructs `AssetWorldDefinitionRepository` with
+  `RootBundleAssetTextSource`.
+- `worldDefinitionProvider` (`FutureProvider<WorldDefinition>`) awaits
+  `loadWorldDefinition()`. Automatic Riverpod retries are disabled on this
+  provider only, because bundled content failures are deterministic and retrying
+  would delay the visible failure state; synchronous providers are unaffected.
+
+`GameScreen` is a `ConsumerWidget` with three content states:
+
+- Loading: `LOADING WORLD` with a progress indicator; no engine is constructed.
+- Content failure: `WORLD CONTENT FAILED TO LOAD` plus the `AppFailure` message
+  when available, and RETURN HOME; no engine is constructed.
+- Success: `_WorldGameView` is keyed by `ValueKey(world.id)` and creates exactly
+  one `EchoesGame` in `initState` from that definition. The engine is hosted in
+  `GameWidget` with its existing `loadingBuilder` and `errorBuilder`. The status
+  overlay still reflects `GameReady` / `GameLoadFailed`, and the event
+  subscription is cancelled in `dispose`. Lifecycle-triggered rebuilds reuse the
+  same engine instance.
+- The back button remains an overlay in all three states, so navigation and
+  layout are preserved, and the widget still never touches Flame components.
+
+Boundaries:
+
+- `EchoesGame` still accepts an optional `WorldDefinition` and defaults to
+  `createDevelopmentWorldDefinition()`; it gained no Riverpod, JSON, asset or
+  repository imports.
+- Content failures appear only in the content-error UI. Engine startup failures
+  still emit `GameLoadFailed` and rethrow into `GameWidget`'s existing error
+  path; there is no second error-reporting mechanism.
+- The definition is cached for the application scope (the provider is not
+  auto-dispose), so re-entering the screen reuses it instead of re-reading the
+  asset. There is no reload or retry UI.
+
+## Character asset status (committed)
+
+HEAD is `3f8c49c`. The four commits after `226e1d5` are character-asset work
+only:
+
+| Commit | Subject |
+| --- | --- |
+| `91d4d56` | `walk dir` (added a temporary placeholder text file) |
+| `05de0b1` | `Turin walk animation` (walk atlases) |
+| `c26bb3a` | Delete of that placeholder `.../walk/type shi` |
+| `3f8c49c` | `rest of Turin animation` (idle, react and dialogue portraits) |
+
+`git diff --name-status 226e1d5..HEAD` shows only additions under
+`assets/images/characters/turin/` (32 files, 552 insertions). There are no
+application-code, `pubspec.yaml`, schema, test or documentation changes in that
+range. The placeholder text file was added and removed again, so its net effect
+is zero. These committed assets are separate from the uncommitted Phase 2E
+work.
+
+Actual Turin inventory: PNG RGBA8888 plus one LibreSprite/Aseprite 1.3 JSON
+atlas per image, every frame `rotated:false`, `trimmed:false`, `duration:100` ms.
+
+| Folder | Animations | Frames | Frame size |
+| --- | --- | --- | --- |
+| `animations/idle/` | `idle_down`, `idle_left`, `idle_right`, `idle_up` | 1 each | 64 x 64 |
+| `animations/walk/` | `walk_down` | 4 | 64 x 64 |
+| | `walk_up` | 4 | 64 x 64 |
+| | `walk_left`, `walk_right` | 2 each | 64 x 64 |
+| `animations/react/` | `charge` | 14 | 78 x 47 |
+| | `suprised` | 1 | 64 x 64 |
+| `animations/Dialogue sprites/` | `angry`, `for_real`, `happy`, `normal`, `sad`, `worried` | 1 each | 52-53 x 50 |
+
+Confirmed conventions:
+
+- Body sprites use a 64 x 64 frame canvas; JSON frame rectangles and
+  `sourceSize` match the PNG size, with no trimming or rotation.
+- Names follow `<state>_<direction>` for `down`, `left`, `right` and `up`,
+  matching the positive-Y-down world convention.
+- Frames are horizontal strips at 100 ms per frame.
+
+Limitations of the committed set (do not assume it is complete or regular):
+
+- `walk_down.png` is paired with `walk_down_1.json`, unlike every other pair.
+- Walk frame counts differ by direction (4 for down/up, 2 for left/right).
+- Frame sizes differ across categories (64 x 64, 78 x 47, 52-53 x 50).
+- `frameTags` is empty in every atlas, so state and direction come from file
+  names, not metadata; frame keys contain spaces and indices.
+- `meta.image` holds absolute Windows source paths and must not be used at
+  runtime.
+- The folder `Dialogue sprites` contains a space and inconsistent capitalisation;
+  `suprised` is misspelled; `.gitkeep` files remain beside populated folders.
+- No attack, hurt, defeat or dialogue-body animations exist, and none of these
+  images is registered under `flutter.assets` (only `assets/maps/development/`
+  is bundled).
+- No protagonist artwork is present: `assets/images/characters/protagonist/`
+  contains only `.gitkeep`. Protagonist artwork is currently being developed and
+  is not in the repository yet; do not infer its style, scale or frame set from
+  the Turin assets.
+
+Nothing in `lib/game` loads or renders these images yet: the player is still the
+procedural placeholder and Turin has no component.
 
 ## Architecture constraints
 
@@ -197,12 +351,15 @@ documents.
 | Phase 2A — Flame integration and engine lifecycle | `91463cc` | Flame game hosted by `GameScreen`, temporary backdrop, engine lifecycle events (`GameReady`, `GameLoadFailed`), readiness/error UI. |
 | Phase 2B — Player movement, virtual joystick and camera following | `356f1d2` | Placeholder player, pure movement calculation, touch joystick, temporary world-space ground grid, camera follow. |
 | Phase 2C — World boundaries and solid-obstacle collision | `8aef7e7` | Temporary `1200 x 900` world, three solid obstacle placeholders, pure AABB collision with substeps, zoom-aware camera clamp, tests. |
-| Phase 2D — World definition and validated spawn | uncommitted | Domain world contract, pure spawn validator, single development fixture, engine geometry adapter, spawn-driven player start, tests. |
+| Phase 2D — World definition and validated spawn | `226e1d5` | Domain world contract, pure spawn validator, single development fixture, engine geometry adapter, spawn-driven player start, Float32 spawn precision correction, tests. |
+| Phase 2E.1 — World definition JSON content pipeline | uncommitted | JSON schema v1 fixture, pure-Dart codec with path-specific failures, asset text source, domain repository contract, asset repository implementation, focused tests. |
+| Phase 2E.2 — World definition application integration | uncommitted | Riverpod world-definition providers, `GameScreen` loading/content-error/ready states, engine created only from the loaded definition, provider and widget tests, plus screen-level engine-failure and navigation lifecycle follow-up tests. |
+| Character assets — Turin animation set | `3f8c49c` | Asset-only commits adding Turin idle/walk/reaction/dialogue sprites and LibreSprite JSON atlases. No code, pubspec, schema or test changes. |
 | Documentation baseline | `1ab32ee` | Canonical region decisions and session handoff documentation. |
 
 ## Current implementation snapshot
 
-Supported by the working tree after Phase 2D:
+Supported by the working tree after Phase 2D and the uncommitted Phase 2E:
 
 - `EchoesGame` takes an optional `WorldDefinition` (defaulting to the
   development fixture) and derives `worldBounds`, `solidObstacleBounds`, the
@@ -227,14 +384,34 @@ Supported by the working tree after Phase 2D:
   engine rectangle derived from the definition.
 - `VirtualJoystick`, `PlayerMovement`, `TemporaryGroundGrid` and
   `TemporaryBackground` are unchanged.
-- `GameScreen` is unchanged and does not manipulate Flame components.
-- No real map, tiles, character assets, combat, dialogue, quests, inventory,
-  audio, persistence or UI-to-engine command channel exist yet.
+- `GameScreen` is a `ConsumerWidget` that watches `worldDefinitionProvider`.
+  It renders `LOADING WORLD` while content loads and a
+  `WORLD CONTENT FAILED TO LOAD` view with the failure message on content
+  failure; neither state constructs a game. On success it builds
+  `_WorldGameView` (keyed by world id), which creates exactly one `EchoesGame`
+  from the loaded definition, hosts it in `GameWidget`, tracks
+  `GameReady`/`GameLoadFailed` for the status indicator, and cancels its event
+  subscription on dispose. It still never manipulates Flame components.
+- `lib/app/providers/game_providers.dart` wires the world pipeline:
+  `worldDefinitionRepositoryProvider` binds `AssetWorldDefinitionRepository`
+  with `RootBundleAssetTextSource`, and `worldDefinitionProvider`
+  (`FutureProvider<WorldDefinition>`, automatic retries disabled) loads the
+  definition asynchronously. Tests override the repository provider.
+- Authored world content comes from
+  `assets/maps/development/development_world.json` (schema version 1,
+  `solidAreas` collection); it reproduces the development fixture exactly and
+  is not Pathmere content.
+- `EchoesGame` accepts an optional `WorldDefinition` and still defaults to
+  `createDevelopmentWorldDefinition()` for tests and callers that rely on it; it
+  has no Riverpod, JSON, asset or repository dependency.
+- No real map, tiles, protagonist art, combat, dialogue, quests, inventory,
+  audio, persistence or UI-to-engine command channel exist yet. Turin sprites
+  are committed but not registered, loaded or rendered.
 
 ## Validation results
 
-Executed on 2026-12-03 with Flutter 3.38.5 / Dart 3.10.4 against the Phase 2D
-working tree:
+Executed on 2026-12-03 with Flutter 3.38.5 / Dart 3.10.4 against the committed
+Phase 2D tree at `226e1d5`:
 
 | Command | Result |
 | --- | --- |
@@ -274,24 +451,66 @@ The 56 pre-Phase-2D tests are preserved unchanged and still pass. Phase 2D adds
   (`tester.takeException()`); and a spawn that only penetrates after Float32
   conversion, rejected end to end.
 
+### Phase 2E.1 validation
+
+Executed on 2026-12-03 after the review corrections (collection key renamed from
+`solids` to `solidAreas`; asset decode failures mapped to `ContentFailure`):
+
+| Command | Result |
+| --- | --- |
+| `dart format lib test` | 51 files checked, 0 changed (exit 0) |
+| `flutter analyze` | No issues found (exit 0) |
+| `flutter test` | 117 tests passed (exit 0) |
+| `git diff --check` | Clean (exit 0) |
+
+Phase 2E.1 adds 23 tests: JSON codec (valid decoding, malformed JSON, missing
+and mistyped fields, unknown fields, unsupported versions, non-finite numbers,
+invalid geometry, duplicate solids, spawn outside bounds), asset text source
+(success, missing asset, invalid UTF-8), asset repository (asset-path handling,
+failure propagation, malformed content) and JSON fixture equivalence with
+`createDevelopmentWorldDefinition()`.
+
+### Phase 2E.2 validation
+
+Final validation executed on 2026-12-03 after the follow-up tests were added:
+
+| Command | Result |
+| --- | --- |
+| `dart format lib test` | 54 files checked, 0 changed (exit 0) |
+| `flutter analyze` | No issues found (exit 0) |
+| `flutter test` | 124 tests passed (exit 0) |
+| `git diff --check` | Clean (exit 0) |
+
+Phase 2E.2 adds 7 tests. Five cover provider loading success and failure
+propagation, and `GameScreen` loading, content-error and exact-definition
+construction states; `test/widget/game_screen_test.dart` now overrides the
+world repository instead of reading the real asset. The two follow-ups are the
+engine-startup-failure test in `test/widget/game_screen_content_test.dart`
+(invalid spawn renders only `ENGINE FAILED TO START` / `ENGINE FAILED`, never
+the content-error view, with no escaped exception) and
+`test/widget/game_screen_lifecycle_test.dart` (navigating away detaches the
+engine and stops its updates; returning creates exactly one new attached
+engine).
+
 No device or emulator build, manual gameplay run, or release build was performed
 in this session. Re-run validation after any change.
 
 ## Known limitations
 
 - The world size, solid areas and player body configuration are temporary
-  development values in `createDevelopmentWorldDefinition()`, not Pathmere
-  content. The definition is format-independent but no authored data can load
-  into it yet.
+  development values, not Pathmere content. The JSON fixture under
+  `assets/maps/development/` reproduces them exactly; no other world content
+  exists and no Pathmere geometry has been authored.
 - Spawn validation now uses the stored Float32 geometry, so the spawn path
   cannot hand the resolver a body that starts penetrating. The resolver still
   assumes a valid start position and never depenetrates: positions that reach
   it by another route (for example a future restore-from-save feature) must be
   validated the same way before use.
-- Definition invariants throw `ArgumentError` at construction rather than
-  producing an `AppFailure`, because no content is loaded yet. When JSON/Tiled
-  loading is added, the loader must translate malformed content into
-  `ContentFailure` and the load path into `GameLoadFailed`.
+- Definition invariants still throw `ArgumentError` at construction.
+  `WorldDefinitionJsonCodec` translates those failures into path-specific
+  `ContentFailure`s, and `GameScreen` renders content failures separately from
+  engine startup failures. Programmatic construction still throws
+  `ArgumentError` directly.
 - Collision covers the player feet body only. There is no NPC, enemy,
   projectile or interaction collision.
 - Obstacles are axis-aligned rectangles; slopes, curves and non-rectangular
@@ -301,33 +520,56 @@ in this session. Re-run validation after any change.
 - The camera clamp is rectangular and zoom-aware but does not account for
   camera rotation. The viewfinder anchor is supported by the pure clamp, but
   the game currently uses the default centered anchor.
-- All visuals are temporary and procedural; no approved art assets are wired.
+- All visuals are still temporary and procedural. The committed Turin sprites
+  are not bundled, loaded or rendered; protagonist artwork does not exist in the
+  repository yet.
 - The ground grid is only a visual reference. It has no map data, tiles or
   collision.
 - Only the world-movement joystick exists. The combat-dodge joystick, health,
   defeat and combat are not implemented.
 - Turin, dialogue, quests, inventory, abilities, progression, puzzles and the
-  navigation map are not implemented.
+  navigation map are not implemented. Turin exists only as committed art; he has
+  no component, spawn contract or follower behaviour, and no such mechanics are
+  approved.
 - Persistence, audio, connectivity and cloud synchronization are not
   implemented.
 - The UI-to-engine command/controller channel is not implemented; only
   engine-to-UI events exist. Load failures are rethrown after `GameLoadFailed`
   is emitted, so `GameWidget`'s error path is reached as well as the event.
-- Documentation drift remains outside this phase: `README.md` and
+- The world definition is loaded once per application scope and cached (the
+  provider is not auto-dispose). There is no reload or retry UI; leaving and
+  re-entering `GameScreen` reuses the cached result or cached failure.
+- A same-ID world-definition refresh is not supported yet. `_WorldGameView` is
+  keyed by `ValueKey(world.id)`, so a new definition instance with the same ID
+  keeps the already-mounted engine. This is deliberate until a reload feature
+  is approved.
+- Documentation drift remains outside these phases: `README.md` and
   `AppConstants.phaseLabel` still describe Phase 1, and
   `docs/architecture/overview.md` and `docs/architecture/project_structure.md`
   still describe earlier code states. These were left unchanged deliberately
-  because Phase 2D's documentation scope is this handoff.
+  because this handoff is the only documentation updated for Phase 2E and the
+  character-asset status.
 
 ## Proposals and unresolved decisions
 
-**Proposals:** Phase 2D is implemented but not committed. Review the diff, run
-the validation commands again, and commit it if approved.
+**Proposals:** None. Phase 2E.1, Phase 2E.2 and their follow-up tests are
+implemented, reviewed and approved but uncommitted and unstaged at the time of
+writing.
+
+**Review follow-ups:** both required tests are implemented.
+
+1. Screen-level engine-failure widget test: implemented in
+   `test/widget/game_screen_content_test.dart`.
+2. Navigation-away/back lifecycle widget test: implemented in
+   `test/widget/game_screen_lifecycle_test.dart`.
+3. Same-ID world-definition refresh remains unsupported; `ValueKey(world.id)`
+   is retained deliberately until a reload feature is approved.
 
 **Unresolved / not yet approved:**
 
-- Real Pathmere map format (Tiled/JSON), tile data, tile size and art assets are
-  not finalized, so no loader should be written yet.
+- Tiled/tile data, tile size and Pathmere map geometry remain undecided. The
+  JSON world-definition pipeline is schema-versioned at 1 and deliberately
+  excludes tiles, art and props; do not extend it speculatively.
 - The final world size, boundary shape and authored solid-area layout are not
   decided; the definition contract is ready for them.
 - The Chapter 1 Story Brief and the Character Design Bible are referenced as
@@ -340,11 +582,12 @@ the validation commands again, and commit it if approved.
 
 ## Next recommended task
 
-Review and commit the uncommitted Phase 2D changes. The next implementation
-phase should introduce authored map data behind the approved `WorldDefinition`
-contract only after the map format is decided, converting loader failures into
-`ContentFailure`. Do not start combat, real map content, character assets or
-persistence without explicit approval.
+Phase 2E is complete and awaiting a commit that is only created when explicitly
+requested. The next technical step is a sprite asset contract and a validated
+animation manifest for the committed Turin atlases, followed by protagonist
+sprite integration once approved artwork exists. Do not start Phase 2F, wire
+Turin as a follower, invent missing animations, register or restructure the
+asset pipeline, or add Pathmere content without explicit approval.
 
 ## Session close-out rules
 

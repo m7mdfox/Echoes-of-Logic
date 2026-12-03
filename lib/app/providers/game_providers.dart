@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/events/game_event_bus.dart';
+import '../../data/repositories/asset_world_definition_repository.dart';
+import '../../features/exploration/domain/world_definition.dart';
+import '../../features/exploration/domain/world_definition_repository.dart';
+import '../../services/assets/asset_text_source.dart';
 
 /// Single application-scoped channel for engine-to-application events.
 ///
@@ -11,3 +15,26 @@ final gameEventBusProvider = Provider<GameEventBus>((ref) {
   ref.onDispose(bus.dispose);
   return bus;
 });
+
+/// Loads authored world content from the bundled asset pipeline.
+///
+/// Asset paths and JSON decoding stay behind this contract, so the application
+/// layer only ever sees a [WorldDefinition]. Tests override this provider with
+/// a fake repository.
+final worldDefinitionRepositoryProvider = Provider<WorldDefinitionRepository>(
+  (ref) => AssetWorldDefinitionRepository(
+    textSource: const RootBundleAssetTextSource(),
+  ),
+);
+
+/// The world definition the game screen will play.
+///
+/// Loading is asynchronous; consumers render their own loading and failure
+/// states and never parse content themselves.
+///
+/// Automatic retries are disabled: bundled content failures are deterministic,
+/// so retrying would only delay the visible failure state.
+final worldDefinitionProvider = FutureProvider<WorldDefinition>(
+  (ref) => ref.watch(worldDefinitionRepositoryProvider).loadWorldDefinition(),
+  retry: (retryCount, error) => null,
+);
