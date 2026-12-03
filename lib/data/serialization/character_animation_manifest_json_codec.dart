@@ -49,16 +49,8 @@ final class CharacterAnimationManifestJsonCodec {
     'frames',
     'loop',
   ];
-  static const List<String> _reactionFields = <String>[
-    'id',
-    'atlas',
-    'frames',
-  ];
-  static const List<String> _portraitFields = <String>[
-    'id',
-    'atlas',
-    'frame',
-  ];
+  static const List<String> _reactionFields = <String>['id', 'atlas', 'frames'];
+  static const List<String> _portraitFields = <String>['id', 'atlas', 'frame'];
 
   /// Decodes [source] into a validated [CharacterAnimationManifest].
   CharacterAnimationManifest decode(String source) {
@@ -272,9 +264,8 @@ final class CharacterAnimationManifestJsonCodec {
       throw ContentFailure('$path: must not be blank', code: 'invalid_value');
     }
     if (value.startsWith('/') ||
-        value.contains(r'\\') ||
-        value.contains('\\') ||
-        RegExp(r'(^|/)\\.\\.(/|$)').hasMatch(value)) {
+        value.contains(RegExp(r'\\')) ||
+        RegExp(r'(^|/)\.\.(/|$)').hasMatch(value)) {
       throw ContentFailure(
         '$path: must be a relative asset path using forward slashes',
         code: 'invalid_value',

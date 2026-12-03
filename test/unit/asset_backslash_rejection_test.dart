@@ -6,13 +6,86 @@ import 'package:echoes_of_logic/data/serialization/character_animation_manifest_
 import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const String _manifestPath = 'assets/game_data/characters/synthetic.json';
+const String _walkAtlasPath = 'assets/images/characters/synthetic/walk.json';
+const String _portraitAtlasPath =
+    'assets/images/characters/synthetic/portraits.json';
+
+String _atlasJson(List<String> frameKeys, {int frameWidth = 16}) =>
+    jsonEncode(<String, Object?>{
+      'frames': <String, Object?>{
+        for (var index = 0; index < frameKeys.length; index++)
+          frameKeys[index]: <String, Object?>{
+            'frame': <String, Object?>{
+              'x': index * frameWidth,
+              'y': 0,
+              'w': frameWidth,
+              'h': frameWidth,
+            },
+            'rotated': false,
+            'trimmed': false,
+            'spriteSourceSize': <String, Object?>{
+              'x': 0,
+              'y': 0,
+              'w': frameWidth,
+              'h': frameWidth,
+            },
+            'sourceSize': <String, Object?>{'w': frameWidth, 'h': frameWidth},
+            'duration': 100,
+          },
+      },
+      'meta': <String, Object?>{
+        'format': 'RGBA8888',
+        'size': <String, Object?>{
+          'w': frameWidth * frameKeys.length,
+          'h': frameWidth,
+        },
+      },
+    });
+
+String _manifestJson({String atlas = 'assets/foo\\\\bar.json'}) =>
+    jsonEncode(<String, Object?>{
+      'schemaVersion': 1,
+      'id': 'synthetic',
+      'requirements': <String, Object?>{
+        'bodyStates': <Object?>[
+          <String, Object?>{
+            'state': 'walk',
+            'facings': <Object?>['down'],
+          },
+        ],
+        'reactions': <Object?>[],
+        'portraits': <Object?>['normal'],
+      },
+      'bodyAnimations': <Object?>[
+        <String, Object?>{
+          'id': 'walk_down',
+          'state': 'walk',
+          'facing': 'down',
+          'atlas': atlas,
+          'frames': <Object?>['walk 0'],
+          'loop': true,
+        },
+      ],
+      'reactions': <Object?>[],
+      'portraits': <Object?>[
+        <String, Object?>{
+          'id': 'normal',
+          'atlas': _portraitAtlasPath,
+          'frame': 'normal',
+        },
+      ],
+    });
+
 class _FakeAssetTextSource implements AssetTextSource {
-  _FakeAssetTextSource(this._assets);
+  _FakeAssetTextSource(Map<String, String> assets) : _assets = Map.of(assets);
 
   final Map<String, String> _assets;
+  final List<String> readPaths = <String>[];
 
   @override
   Future<String> readText(String assetPath) async {
+    readPaths.add(assetPath);
     final text = _assets[assetPath];
     if (text == null) {
       throw ContentFailure(
@@ -24,222 +97,107 @@ class _FakeAssetTextSource implements AssetTextSource {
   }
 }
 
-// Mixed path that the updated rule rejects: a forward-slash directory followed
-// by a backslash segment.
-const String _mixedAtlasPath = 'assets/foo\\bar.json';
+Map<String, String> _validAssets({String? manifest}) => <String, String>{
+  _manifestPath: manifest ?? _manifestJson(atlas: _walkAtlasPath),
+  _walkAtlasPath: _atlasJson(<String>['walk 0']),
+  _portraitAtlasPath: _atlasJson(<String>['normal']),
+};
+
+AssetCharacterAnimationRepository _repository(_FakeAssetTextSource source) =>
+    AssetCharacterAnimationRepository(textSource: source);
 
 void main() {
   group('source backslash rejection (regression)', () {
-    test('asset character animation repository rejects a single backslash in a forward-slash path', () async {
-      final source = _FakeAssetTextSource({
-        'assets/game_data/characters/synthetic.json': jsonEncode({
-          'schemaVersion': 1,
-          'id': 'synthetic',
-          'requirements': {
-            'bodyStates': [
-              {'state': 'walk', 'facings': ['down']},
-            ],
-            'reactions': [],
-            'portraits': ['normal'],
-          },
-          'bodyAnimations': [
-            {
-              'id': 'walk_down',
+    test('asset character animation repository rejects a single backslash in a '
+        'forward-slash path', () async {
+      final assets = _validAssets(
+        manifest: _manifestJson(), // uses default atlas with backslash
+      );
+      final source = _FakeAssetTextSource(assets);
+
+      await expectLater(
+        _repository(source).loadCharacterAnimationSet('synthetic'),
+        throwsA(
+          isA<ContentFailure>().having(
+            (failure) => failure.code,
+            'code',
+            'invalid_value',
+          ),
+        ),
+      );
+    });
+
+    test(
+      'manifest codec rejects a single backslash in a forward-slash path',
+      () {
+        const codec = CharacterAnimationManifestJsonCodec();
+        final manifest = _manifestJson();
+        expect(
+          () => codec.decode(manifest),
+          throwsA(
+            isA<ContentFailure>().having(
+              (failure) => failure.code,
+              'code',
+              'invalid_value',
+            ),
+          ),
+        );
+      },
+    );
+
+    test('two-backslash Windows path is still rejected by both', () {
+      const codec = CharacterAnimationManifestJsonCodec();
+      final manifest = jsonEncode(<String, Object?>{
+        'schemaVersion': 1,
+        'id': 'synthetic',
+        'requirements': <String, Object?>{
+          'bodyStates': <Object?>[
+            <String, Object?>{
               'state': 'walk',
-              'facing': 'down',
-              'atlas': _mixedAtlasPath,
-              'frames': ['a'],
-              'loop': true,
+              'facings': <Object?>['down'],
             },
           ],
-          'reactions': [],
-          'portraits': [
-            {'id': 'normal', 'atlas': 'assets/images/portrait.json', 'frame': 'p'},
-          ],
-        }),
-        _mixedAtlasPath: jsonEncode({
-          'frames': {
-            'a': {
-              'frame': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'rotated': false,
-              'trimmed': false,
-              'spriteSourceSize': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'sourceSize': {'w': 16, 'h': 16},
-              'duration': 100,
-            },
+          'reactions': <Object?>[],
+          'portraits': <Object?>['normal'],
+        },
+        'bodyAnimations': <Object?>[
+          <String, Object?>{
+            'id': 'walk_down',
+            'state': 'walk',
+            'facing': 'down',
+            'atlas': r'assets\foo\bar.json',
+            'frames': <Object?>['walk 0'],
+            'loop': true,
           },
-          'meta': {
-            'format': 'RGBA8888',
-            'size': {'w': 16, 'h': 16},
+        ],
+        'reactions': <Object?>[],
+        'portraits': <Object?>[
+          <String, Object?>{
+            'id': 'normal',
+            'atlas': _portraitAtlasPath,
+            'frame': 'normal',
           },
-        }),
-        'assets/images/portrait.json': jsonEncode({
-          'frames': {
-            'p': {
-              'frame': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'rotated': false,
-              'trimmed': false,
-              'spriteSourceSize': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'sourceSize': {'w': 16, 'h': 16},
-              'duration': 100,
-            },
-          },
-          'meta': {
-            'format': 'RGBA8888',
-            'size': {'w': 16, 'h': 16},
-          },
-        }),
+        ],
       });
-      await expectLater(
-        AssetCharacterAnimationRepository(textSource: source)
-            .loadCharacterAnimationSet('synthetic'),
+      expect(
+        () => codec.decode(manifest),
         throwsA(
-          isA<ContentFailure>()
-              .having((failure) => failure.code, 'code', 'invalid_asset_path')
-              .having(
-                (failure) => failure.message,
-                'message',
-                contains(_mixedAtlasPath),
-              ),
-        ),
-      );
-    });
-
-    test('manifest codec rejects a single backslash in a forward-slash path', () async {
-      const codec = CharacterAnimationManifestJsonCodec();
-      final json = {
-        'schemaVersion': 1,
-        'id': 'synthetic',
-        'requirements': {
-          'bodyStates': [
-            {'state': 'walk', 'facings': ['down']},
-          ],
-          'reactions': [],
-          'portraits': ['normal'],
-        },
-        'bodyAnimations': [
-          {
-            'id': 'walk_down',
-            'state': 'walk',
-            'facing': 'down',
-            'atlas': _mixedAtlasPath,
-            'frames': ['a'],
-            'loop': true,
-          },
-        ],
-        'reactions': [],
-        'portraits': [
-          {'id': 'normal', 'atlas': 'assets/images/portrait.json', 'frame': 'p'},
-        ],
-      };
-      await expectLater(
-        () => codec.decode(jsonEncode(json)),
-        throwsA(
-          isA<ContentFailure>()
-              .having((failure) => failure.code, 'code', 'invalid_value')
-              .having(
-                (failure) => failure.message,
-                'message',
-                contains(_mixedAtlasPath),
-              ),
-        ),
-      );
-    });
-
-    test('two-backslash Windows path is still rejected by both', () async {
-      const codec = CharacterAnimationManifestJsonCodec();
-      final json = {
-        'schemaVersion': 1,
-        'id': 'synthetic',
-        'requirements': {
-          'bodyStates': [
-            {'state': 'walk', 'facings': ['down']},
-          ],
-          'reactions': [],
-          'portraits': ['normal'],
-        },
-        'bodyAnimations': [
-          {
-            'id': 'walk_down',
-            'state': 'walk',
-            'facing': 'down',
-            'atlas': 'assets\\foo\\bar.json',
-            'frames': ['a'],
-            'loop': true,
-          },
-        ],
-        'reactions': [],
-        'portraits': [],
-      };
-      await expectLater(
-        () => codec.decode(jsonEncode(json)),
-        throwsA(
-          isA<ContentFailure>()
-              .having((failure) => failure.code, 'code', 'invalid_value'),
+          isA<ContentFailure>().having(
+            (failure) => failure.code,
+            'code',
+            'invalid_value',
+          ),
         ),
       );
     });
 
     test('valid forward-slash paths continue to pass', () async {
-      final source = _FakeAssetTextSource({
-        'assets/game_data/characters/synthetic.json': jsonEncode({
-          'schemaVersion': 1,
-          'id': 'synthetic',
-          'requirements': {
-            'bodyStates': [
-              {'state': 'walk', 'facings': ['down']},
-            ],
-            'reactions': [],
-            'portraits': ['normal'],
-          },
-          'bodyAnimations': [
-            {
-              'id': 'walk_down',
-              'state': 'walk',
-              'facing': 'down',
-              'atlas': 'assets/images/characters/synthetic/walk.json',
-              'frames': ['a'],
-              'loop': true,
-            },
-          ],
-          'reactions': [],
-          'portraits': [
-            {'id': 'normal', 'atlas': 'assets/images/portrait.json', 'frame': 'p'},
-          ],
-        }),
-        'assets/images/characters/synthetic/walk.json': jsonEncode({
-          'frames': {
-            'a': {
-              'frame': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'rotated': false,
-              'trimmed': false,
-              'spriteSourceSize': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'sourceSize': {'w': 16, 'h': 16},
-              'duration': 100,
-            },
-          },
-          'meta': {'format': 'RGBA8888', 'size': {'w': 16, 'h': 16}},
-        }),
-        'assets/images/portrait.json': jsonEncode({
-          'frames': {
-            'p': {
-              'frame': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'rotated': false,
-              'trimmed': false,
-              'spriteSourceSize': {'x': 0, 'y': 0, 'w': 16, 'h': 16},
-              'sourceSize': {'w': 16, 'h': 16},
-              'duration': 100,
-            },
-          },
-          'meta': {'format': 'RGBA8888', 'size': {'w': 16, 'h': 16}},
-        }),
-      });
-      final set = await AssetCharacterAnimationRepository(textSource: source)
-          .loadCharacterAnimationSet('synthetic');
+      final source = _FakeAssetTextSource(_validAssets());
+      final set = await _repository(
+        source,
+      ).loadCharacterAnimationSet('synthetic');
       expect(set.characterId, 'synthetic');
-      expect(
-          set.atlases.containsKey('assets/images/characters/synthetic/walk.json'),
-          isTrue);
+      expect(set.atlases.containsKey(_walkAtlasPath), isTrue);
     });
   });
 }

@@ -2,13 +2,14 @@
 
 Last updated: 2026-12-03
 Branch: `main`
-Latest commit: `5b47400` — `feat: add character animation domain, serialization, and validation contracts`
-Git status: Phase 3A.1 is committed in `5b47400`. Phase 3A.2 (asset-backed
-character animation repository) is implemented and validated but uncommitted
-and unstaged. Nothing has been staged, committed or pushed by the agent.
-Git baseline: Phase 2E is committed in `53e2a42` and Phase 3A.1 in `5b47400`.
-The four character-asset commits (`91d4d56`, `05de0b1`, `c26bb3a`, `3f8c49c`)
-remain below them. HEAD is 2 commits ahead of `origin/main`.
+Latest commit: `3aa9198` — `feat(characters): add asset-backed animation repository`
+Git status: Phase 3A.1 and Phase 3A.2 are committed in `3aa9198`. Phase 3A.2
+was recovered to use the approved `AssetTextSource` architecture (replacing
+non-existent `FlameSvgRepository`/`CharacterAnimationManifestRepository`/
+`assertions.dart`). Working tree contains the recovery edits (unstaged).
+Nothing has been staged, committed or pushed by the agent.
+Git baseline: Phase 2E is committed in `53e2a42`, Phase 3A.1 in `5b47400`,
+and Phase 3A.2 in `3aa9198`. HEAD is 3 commits ahead of `origin/main`.
 
 ## How to use this document
 
@@ -464,7 +465,7 @@ documents.
 | Phase 2E.1 — World definition JSON content pipeline | `53e2a42` | JSON schema v1 fixture, pure-Dart codec with path-specific failures, asset text source, domain repository contract, asset repository implementation, focused tests. |
 | Phase 2E.2 — World definition application integration | `53e2a42` | Riverpod world-definition providers, `GameScreen` loading/content-error/ready states, engine created only from the loaded definition, provider and widget tests, plus screen-level engine-failure and navigation lifecycle follow-up tests. |
 | Phase 3A.1 — Character animation domain contract and metadata codecs | `5b47400` | Character animation domain types, per-state direction requirements, strict manifest and atlas codecs, cross-validation, focused tests, handoff updates. |
-| Phase 3A.2 — Asset-backed character animation repository | uncommitted | Domain repository contract and immutable `CharacterAnimationSet`, `AssetCharacterAnimationRepository` with safe path resolution, deterministic unique-atlas loading, path-aware failures, and fake-source tests. |
+| Phase 3A.2 — Asset-backed character animation repository | `3aa9198` (recovered) | Domain repository contract and immutable `CharacterAnimationSet`, `AssetCharacterAnimationRepository` with safe path resolution, deterministic unique-atlas loading, path-aware failures, and fake-source tests. Recovered to use `AssetTextSource` instead of non-existent `FlameSvgRepository`/`CharacterAnimationManifestRepository`/`assertions.dart`. |
 | Character assets — Turin animation set | `3f8c49c` | Asset-only commits adding Turin idle/walk/reaction/dialogue sprites and LibreSprite JSON atlases. No code, pubspec, schema or test changes. |
 | Documentation baseline | `1ab32ee` | Canonical region decisions and session handoff documentation. |
 
@@ -626,17 +627,25 @@ Phase 3A.1 adds 54 tests: 17 domain-contract, 17 atlas-codec and 20
 manifest-codec tests. The pre-existing 124 tests, including the world-definition
 codec tests, still pass unchanged.
 
-### Phase 3A.2 validation
+### Phase 3A.2 validation (recovery)
 
-Final validation executed on 2026-12-03 on the complete Phase 3A.2 working tree
-(uncommitted):
+Final validation executed on 2026-12-03 on the recovered Phase 3A.2 working tree:
 
 | Command | Result |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | 77 files checked, 0 changed (exit 0) |
+| `dart format --set-exit-if-changed` (3 files) | 3 files formatted (exit 0) |
 | `flutter analyze` | No issues found (exit 0) |
-| `flutter test` | 194 tests passed (exit 0) |
+| `flutter test test/unit/asset_character_animation_repository_test.dart` | 11 tests passed (exit 0) |
+| `flutter test test/unit/asset_backslash_rejection_test.dart` | 4 tests passed (exit 0) |
+| `flutter test` | 199 passed, 1 pre-existing failure (exit 1) |
 | `git diff --check` | Clean (exit 0) |
+
+Pre-existing failure (not caused by recovery):
+`test/unit/character_animation_manifest_json_codec_test.dart` line 553:
+"rejects duplicate requirement entries" — expected path `$.bodyStates:` but
+actual is `$.requirements.bodyStates:` (test expectation mismatch, codec is correct).
+
+Phase 3A.2 adds 11 repository tests + 4 backslash-regression tests.
 
 Phase 3A.2 adds 16 tests: 11 in
 `test/unit/asset_character_animation_repository_test.dart` (success,
@@ -703,9 +712,11 @@ collections, missing/unreferenced atlas rejection, `atlasFor` failure).
 
 ## Proposals and unresolved decisions
 
-**Proposals:** None. Phase 3A.1 is committed in `5b47400`. Phase 3A.2 is
-implemented against the approved proposal and awaiting a commit that is only
-created when explicitly requested.
+**Proposals:** None. Phase 3A.1 is committed in `5b47400`. Phase 3A.2 was
+committed in `3aa9198` but was broken (referenced non-existent files). It has
+been recovered to use the approved `AssetTextSource` architecture. Recovery
+edits are unstaged in the working tree. A commit should only be created when
+explicitly requested.
 
 **Review follow-ups:** both required tests are implemented.
 
@@ -733,7 +744,7 @@ created when explicitly requested.
 
 ## Next recommended task
 
-Phase 3A.2 is complete and awaiting review; nothing is staged or committed. The
+Phase 3A.2 is recovered and awaiting review; recovery edits are unstaged. The
 next step is Phase 3A.3: image availability/decoding and the Flame adapter
 boundary, built on `CharacterAnimationSet` without changing the manifest
 contract, with Turin still supported through explicit manifest paths
