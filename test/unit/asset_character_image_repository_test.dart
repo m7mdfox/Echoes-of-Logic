@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
-import 'package:echoes_of_logic/data/models/character_image_set.dart';
 import 'package:echoes_of_logic/data/repositories/asset_character_image_repository.dart';
 import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
 import 'package:echoes_of_logic/data/services/image_decoder.dart';
@@ -14,6 +13,7 @@ import 'package:echoes_of_logic/features/characters/domain/character_atlas_frame
 import 'package:echoes_of_logic/features/characters/domain/character_atlas_metadata.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_body_animation.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_facing.dart';
+import 'package:echoes_of_logic/services/assets/character_image_set.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // ---------------------------------------------------------------------------

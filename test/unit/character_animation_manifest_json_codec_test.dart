@@ -552,7 +552,7 @@ void main() {
       expectFailure(
         source: jsonEncode(duplicateStates),
         code: 'invalid_value',
-        path: r'$.bodyStates',
+        path: r'$.requirements.bodyStates',
       );
     });
   });

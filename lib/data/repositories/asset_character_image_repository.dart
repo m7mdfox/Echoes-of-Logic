@@ -1,10 +1,10 @@
 import 'dart:ui' as ui;
 
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
-import 'package:echoes_of_logic/data/models/character_image_set.dart';
 import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
 import 'package:echoes_of_logic/data/services/image_decoder.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_animation_set.dart';
+import 'package:echoes_of_logic/services/assets/character_image_set.dart';
 
 /// Loads decoded PNG images for every atlas referenced by a
 /// [CharacterAnimationSet].

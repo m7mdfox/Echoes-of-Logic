@@ -1,10 +1,10 @@
 import 'dart:ui' as ui;
 
-import 'package:echoes_of_logic/data/models/character_image_set.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_animation_set.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_body_animation.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_portrait.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_reaction.dart';
+import 'package:echoes_of_logic/services/assets/character_image_set.dart';
 import 'package:flame/components.dart' show Vector2;
 import 'package:flame/sprite.dart';
 

@@ -141,7 +141,7 @@ Platform capabilities behind interfaces.
 
 - `audio/` — music and SFX playback.
 - `save/` — save orchestration and slot management.
-- `assets/` — asset catalogue and preloading.
+- `assets/` — asset catalogue, text access and decoded character image sets.
 - `connectivity/` — network availability checks (future sync).
 - `synchronization/` — optional cloud sync/outbox (future).
 

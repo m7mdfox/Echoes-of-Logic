@@ -1,8 +1,8 @@
-import 'package:echoes_of_logic/data/models/character_image_set.dart';
 import 'package:echoes_of_logic/features/characters/domain/body_animation_state.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_animation_set.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_facing.dart';
 import 'package:echoes_of_logic/game/characters/flame_character_animation_adapter.dart';
+import 'package:echoes_of_logic/services/assets/character_image_set.dart';
 import 'package:flame/sprite.dart';
 
 /// Aggregate of a character's loaded animation metadata, decoded images and the

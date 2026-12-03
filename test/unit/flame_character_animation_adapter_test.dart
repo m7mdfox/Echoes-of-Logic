@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:echoes_of_logic/data/models/character_image_set.dart';
 import 'package:echoes_of_logic/features/characters/domain/body_animation_state.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_animation_manifest.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_animation_requirements.dart';
@@ -14,6 +13,7 @@ import 'package:echoes_of_logic/features/characters/domain/character_portrait.da
 import 'package:echoes_of_logic/features/characters/domain/character_reaction.dart';
 import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
 import 'package:echoes_of_logic/game/characters/flame_character_animation_adapter.dart';
+import 'package:echoes_of_logic/services/assets/character_image_set.dart';
 import 'package:flame/sprite.dart';
 import 'package:flutter_test/flutter_test.dart';
 
