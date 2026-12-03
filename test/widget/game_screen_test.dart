@@ -1,4 +1,5 @@
 import 'package:echoes_of_logic/game/echoes_game.dart';
+import 'package:echoes_of_logic/game/world/temporary_background.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -16,10 +17,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
 
-    expect(find.byType(GameWidget<EchoesGame>), findsOneWidget);
+    final gameWidget = tester.widget<GameWidget<EchoesGame>>(
+      find.byType(GameWidget<EchoesGame>),
+    );
+    expect(
+      gameWidget.game!.children.whereType<TemporaryBackground>(),
+      hasLength(1),
+    );
+
     expect(find.text('ENGINE READY'), findsOneWidget);
+    expect(find.text('STARTING ENGINE'), findsNothing);
 
     // Unmount so the Flame game is detached before the test ends.
     await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

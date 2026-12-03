@@ -10,3 +10,11 @@ sealed class GameEvent {
 final class GameReady extends GameEvent {
   const GameReady();
 }
+
+/// The Flame world could not finish loading.
+final class GameLoadFailed extends GameEvent {
+  const GameLoadFailed({required this.message});
+
+  /// Non-sensitive diagnostic text suitable for logs and tests.
+  final String message;
+}
