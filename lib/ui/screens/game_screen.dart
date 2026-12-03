@@ -9,8 +9,14 @@ import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
+import '../../data/repositories/asset_character_animation_repository.dart';
+import '../../data/repositories/asset_character_image_repository.dart';
+import '../../data/services/asset_byte_source.dart';
+import '../../data/services/image_decoder.dart';
 import '../../features/exploration/domain/world_definition.dart';
+import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
+import '../../services/assets/asset_text_source.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
@@ -58,8 +64,6 @@ class GameScreen extends ConsumerWidget {
 class _WorldGameView extends ConsumerStatefulWidget {
   const _WorldGameView({super.key, required this.definition});
 
-  /// The definition this view plays; the definition is loaded once by the
-  /// provider, so this state keeps it for the screen's lifetime.
   final WorldDefinition definition;
 
   @override
@@ -67,28 +71,87 @@ class _WorldGameView extends ConsumerStatefulWidget {
 }
 
 class _WorldGameViewState extends ConsumerState<_WorldGameView> {
-  late final EchoesGame _game;
-  late final StreamSubscription<GameEvent> _eventSubscription;
+  StreamSubscription<GameEvent>? _eventSubscription;
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
+
+  // Temporarily owns successfully loaded resources until ownership is
+  // transferred to EchoesGame during construction.
+  CharacterAnimationResources? _resources;
+  Object? _resourceError;
+  bool _resourcesLoading = true;
+  EchoesGame? _game;
 
   @override
   void initState() {
     super.initState();
-    final eventBus = ref.read(gameEventBusProvider);
-    _game = EchoesGame(eventBus: eventBus, worldDefinition: widget.definition);
-    _eventSubscription = eventBus.events.listen(_onGameEvent);
+    _loadResources();
+  }
+
+  Future<void> _loadResources() async {
+    try {
+      final animationRepo = AssetCharacterAnimationRepository(
+        textSource: const RootBundleAssetTextSource(),
+      );
+      final animationSet = await animationRepo.loadCharacterAnimationSet(
+        'protagonist',
+      );
+      final imageRepo = AssetCharacterImageRepository(
+        byteSource: const RootBundleAssetByteSource(),
+        imageDecoder: const FlutterImageDecoder(),
+      );
+      final imageSet = await imageRepo.loadImageSet(animationSet);
+      final resources = CharacterAnimationResources(
+        animationSet: animationSet,
+        imageSet: imageSet,
+      );
+      // Temporary ownership until transfer.
+      _resources = resources;
+      if (!mounted) {
+        _resources?.dispose();
+        _resources = null;
+        return;
+      }
+      final eventBus = ref.read(gameEventBusProvider);
+      final game = EchoesGame(
+        eventBus: eventBus,
+        worldDefinition: widget.definition,
+        protagonistResources: resources,
+      );
+      _eventSubscription = eventBus.events.listen(_onGameEvent);
+      // Transfer ownership to the game; screen no longer disposes it.
+      _resources = null;
+      _game = game;
+      _resourcesLoading = false;
+      if (mounted) {
+        setState(() {});
+      } else {
+        // Mounted failed after construction: dispose via explicit owner API.
+        game.disposeProtagonistResources();
+        _game = null;
+      }
+    } catch (error) {
+      _resources?.dispose();
+      _resources = null;
+      _game?.disposeProtagonistResources();
+      _game = null;
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _resourceError = error;
+        _resourcesLoading = false;
+      });
+    }
   }
 
   void _onGameEvent(GameEvent event) {
     if (!mounted) {
       return;
     }
-
     final nextLifecycle = switch (event) {
       GameReady() => _EngineLifecycle.ready,
       GameLoadFailed() => _EngineLifecycle.failed,
     };
-
     if (nextLifecycle != _lifecycle) {
       setState(() => _lifecycle = nextLifecycle);
     }
@@ -96,17 +159,32 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
   @override
   void dispose() {
-    _eventSubscription.cancel();
+    _eventSubscription?.cancel();
+    _resources?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_resourcesLoading) {
+      return const ColoredBox(
+        color: AppColors.voidBlack,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_resourceError != null) {
+      return _WorldErrorView(
+        detail: _resourceError is AppFailure
+            ? (_resourceError as AppFailure).message
+            : null,
+      );
+    }
+    final game = _game!;
     return Stack(
       children: <Widget>[
         Positioned.fill(
           child: GameWidget<EchoesGame>(
-            game: _game,
+            game: game,
             loadingBuilder: (context) => const ColoredBox(
               color: AppColors.voidBlack,
               child: Center(child: CircularProgressIndicator()),

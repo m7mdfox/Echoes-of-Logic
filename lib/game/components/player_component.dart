@@ -1,7 +1,11 @@
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/sprite.dart';
 
+import '../../features/characters/domain/body_animation_state.dart';
+import '../../features/characters/domain/character_facing.dart';
+import '../characters/character_animation_resources.dart';
 import '../collision/player_collision_resolver.dart';
 import '../movement/player_movement.dart';
 
@@ -19,6 +23,7 @@ class PlayerComponent extends PositionComponent {
     required Vector2 Function() readInput,
     required PlayerCollisionResolver collisionResolver,
     required Vector2 position,
+    this.characterResources,
     Vector2? collisionBodySize,
     Vector2? collisionBodyOffset,
   }) : _movement = movement,
@@ -30,6 +35,7 @@ class PlayerComponent extends PositionComponent {
        _collisionBodyOffset = Vector2.copy(
          collisionBodyOffset ?? defaultCollisionBodyOffset,
        ),
+       _facing = CharacterFacing.down,
        super(
          position: position,
          size: Vector2(30, 42),
@@ -48,6 +54,22 @@ class PlayerComponent extends PositionComponent {
   final PlayerCollisionResolver _collisionResolver;
   final Vector2 _collisionBodySize;
   final Vector2 _collisionBodyOffset;
+
+  /// Optional protagonist animation resources. When null, the procedural
+  /// placeholder rendering is used.
+  final CharacterAnimationResources? characterResources;
+
+  /// Currently selected animation key (`idle` or `walk/<facing>`), exposed for
+  /// tests and diagnostics.
+  String? get currentAnimationKey => _currentKey;
+
+  /// Current facing direction, retained while idle or blocked.
+  CharacterFacing get currentFacing => _facing;
+
+  CharacterFacing _facing;
+  String? _currentKey;
+  SpriteAnimation? _currentAnimation;
+  SpriteAnimationTicker? _ticker;
 
   static const Color _cloakColor = Color(0xFF2C5F9E);
   static const Color _cloakOutline = Color(0xFF12283F);
@@ -83,19 +105,72 @@ class PlayerComponent extends PositionComponent {
   void update(double dt) {
     super.update(dt);
     final desiredDelta = _movement.deltaFor(_readInput(), dt);
-    if (desiredDelta.isZero()) {
-      return;
+
+    final resolvedDelta = desiredDelta.isZero()
+        ? Vector2.zero()
+        : _collisionResolver.resolve(body: collisionBody, delta: desiredDelta);
+    if (!resolvedDelta.isZero()) {
+      position.add(resolvedDelta);
     }
 
-    final resolvedDelta = _collisionResolver.resolve(
-      body: collisionBody,
-      delta: desiredDelta,
-    );
-    position.add(resolvedDelta);
+    if (characterResources != null) {
+      _updateAnimation(resolvedDelta, dt);
+    }
+  }
+
+  void _updateAnimation(Vector2 movementDelta, double dt) {
+    final resources = characterResources!;
+    final bool walking = !movementDelta.isZero();
+    CharacterFacing facing = _facing;
+    if (walking) {
+      if (movementDelta.x.abs() >= movementDelta.y.abs()) {
+        facing = movementDelta.x >= 0
+            ? CharacterFacing.right
+            : CharacterFacing.left;
+      } else {
+        facing = movementDelta.y >= 0
+            ? CharacterFacing.down
+            : CharacterFacing.up;
+      }
+      _facing = facing;
+    }
+
+    final String key = walking ? 'walk/${facing.value}' : 'idle';
+    if (key != _currentKey) {
+      _currentKey = key;
+      if (walking) {
+        _currentAnimation = resources.bodyAnimation(
+          BodyAnimationState.walk,
+          facing: facing,
+        );
+      } else {
+        _currentAnimation = resources.bodyAnimation(BodyAnimationState.idle);
+      }
+      _ticker = _currentAnimation?.createTicker();
+    }
+
+    _ticker?.update(dt);
   }
 
   @override
   void render(Canvas canvas) {
+    final animation = _currentAnimation;
+    final ticker = _ticker;
+    if (characterResources != null && animation != null) {
+      final frame = ticker != null
+          ? ticker.currentFrame.sprite
+          : animation.frames.first.sprite;
+      final srcSize = frame.srcSize;
+      const scale = 42.0 / 38.0;
+      frame.render(
+        canvas,
+        position: Vector2(15, 21),
+        size: Vector2(srcSize.x * scale, srcSize.y * scale),
+        anchor: Anchor.center,
+      );
+      return;
+    }
+
     canvas.drawOval(const Rect.fromLTWH(4, 34, 22, 7), _shadowPaint);
 
     final cloak = Path()

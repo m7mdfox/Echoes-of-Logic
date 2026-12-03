@@ -6,6 +6,7 @@ import '../core/events/game_event_bus.dart';
 import '../features/exploration/domain/development_world_definition.dart';
 import '../features/exploration/domain/player_spawn_validator.dart';
 import '../features/exploration/domain/world_definition.dart';
+import '../game/characters/character_animation_resources.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'collision/player_collision_resolver.dart';
 import 'components/player_component.dart';
@@ -29,10 +30,11 @@ class EchoesGame extends FlameGame {
     required GameEventBus eventBus,
     PlayerMovement playerMovement = const PlayerMovement(),
     WorldDefinition? worldDefinition,
+    CharacterAnimationResources? protagonistResources,
   }) : _eventBus = eventBus,
        _playerMovement = playerMovement,
-       _worldDefinition =
-           worldDefinition ?? createDevelopmentWorldDefinition() {
+       _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
+       _protagonistResources = protagonistResources {
     _worldBounds = toGameWorldBounds(_worldDefinition);
     _solidObstacleBounds = toSolidObstacleRects(_worldDefinition);
     _collisionResolver = PlayerCollisionResolver(
@@ -53,6 +55,7 @@ class EchoesGame extends FlameGame {
   late final List<Rect> _solidObstacleBounds;
   late final PlayerCollisionResolver _collisionResolver;
   bool _readyEmitted = false;
+  CharacterAnimationResources? _protagonistResources;
 
   /// The world definition this session plays.
   WorldDefinition get worldDefinition => _worldDefinition;
@@ -87,6 +90,7 @@ class EchoesGame extends FlameGame {
           _worldDefinition.spawnPoint.x,
           _worldDefinition.spawnPoint.y,
         ),
+        characterResources: _protagonistResources,
       );
       final body = player.collisionBody;
       _spawnValidator.validateBody(
@@ -118,6 +122,7 @@ class EchoesGame extends FlameGame {
         _eventBus.emit(const GameReady());
       }
     } catch (error, stackTrace) {
+      disposeProtagonistResources();
       _eventBus.emit(
         const GameLoadFailed(
           message: 'The game engine could not be initialized.',
@@ -125,5 +130,20 @@ class EchoesGame extends FlameGame {
       );
       Error.throwWithStackTrace(error, stackTrace);
     }
+  }
+
+  /// Releases protagonist resources owned by this game.
+  ///
+  /// Safe to call multiple times; used by [onRemove] and by the screen when a
+  /// constructed game is discarded before it is mounted.
+  void disposeProtagonistResources() {
+    _protagonistResources?.dispose();
+    _protagonistResources = null;
+  }
+
+  @override
+  void onRemove() {
+    super.onRemove();
+    disposeProtagonistResources();
   }
 }
