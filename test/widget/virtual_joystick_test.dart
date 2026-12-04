@@ -238,4 +238,42 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  testWidgets('background and knob sizes, paints, and travel stay consistent', (
+    tester,
+  ) async {
+    for (final viewport in <Size>[
+      const Size(800, 600),
+      const Size(1024, 768),
+      const Size(200, 150),
+      const Size(4000, 3000),
+    ]) {
+      final game = await pumpGame(tester, viewport);
+      final joystick = joystickOf(game);
+      final bg = joystick.background! as CircleComponent;
+      final knob = joystick.knob! as CircleComponent;
+
+      expect(bg.size, equals(Vector2.all(bg.radius * 2)));
+      expect(knob.size, equals(Vector2.all(knob.radius * 2)));
+      expect(
+        bg.paint.color.toARGB32(),
+        equals(const Color(0x66101820).toARGB32()),
+      );
+      expect(
+        knob.paint.color.toARGB32(),
+        equals(const Color(0xCCE6E2D3).toARGB32()),
+      );
+      expect(
+        bg.paint.color.toARGB32(),
+        isNot(equals(knob.paint.color.toARGB32())),
+      );
+      expect(
+        joystick.knobRadius + knob.radius,
+        lessThanOrEqualTo(bg.radius + 1e-3),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' show Color, Paint;
+
 import 'package:flame/components.dart';
 import 'package:flutter/widgets.dart' show EdgeInsets;
 
@@ -16,8 +18,14 @@ class VirtualJoystick extends JoystickComponent {
   VirtualJoystick()
     : super(
         // Placeholders; real dimensions are applied in [onLoad]/[onGameResize].
-        background: CircleComponent(radius: _baseBackgroundRadius),
-        knob: CircleComponent(radius: _baseKnobRadius),
+        background: CircleComponent(
+          radius: _baseBackgroundRadius,
+          paint: Paint()..color = const Color(0x66101820),
+        ),
+        knob: CircleComponent(
+          radius: _baseKnobRadius,
+          paint: Paint()..color = const Color(0xCCE6E2D3),
+        ),
         knobRadius: _baseKnobInputRadius,
         margin: const EdgeInsets.only(left: 32, bottom: 28),
       );
@@ -62,9 +70,11 @@ class VirtualJoystick extends JoystickComponent {
     final knob = this.knob as CircleComponent?;
     if (background != null) {
       background.radius = _baseBackgroundRadius * _scale;
+      background.size.setValues(background.radius * 2, background.radius * 2);
     }
     if (knob != null) {
       knob.radius = _baseKnobRadius * _scale;
+      knob.size.setValues(knob.radius * 2, knob.radius * 2);
     }
     knobRadius = _baseKnobInputRadius * _scale;
     margin = EdgeInsets.only(
