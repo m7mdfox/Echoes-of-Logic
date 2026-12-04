@@ -50,10 +50,14 @@ void main() {
     // The screen mounts twice, so each visit gets resources it owns alone:
     // reusing one set would hand the second game images the first disposed.
     final firstResources = (await tester.runAsync(loadProtagonistResources))!;
+    final firstTurinResources = (await tester.runAsync(loadTurinResources))!;
     final secondResources = (await tester.runAsync(loadProtagonistResources))!;
+    final secondTurinResources = (await tester.runAsync(loadTurinResources))!;
     final protagonistLoader = StubCharacterAnimationResourcesLoader([
       firstResources,
+      firstTurinResources,
       secondResources,
+      secondTurinResources,
     ]);
 
     await tester.pumpWidget(

@@ -1,13 +1,15 @@
 # Session Handoff
 
-Last updated: 2026-12-04 (Phase 3A.6)
+Last updated: 2026-12-04 (Phase 3B.1)
 
-- Branch: `main`, in sync with `origin/main` at `e1152c8` when Phase 3A.6 started.
-- Latest commit: `e1152c8` — `protagomist idle pngs` (four protagonist
-directional idle sprite pairs; unreferenced at that commit).
-- Working tree: **modified and uncommitted** — Phase 3A.6 changed six files
-(listed in "Phase 3A.6" below) plus this handoff. Nothing was staged, committed
-or pushed; the changes are left for review.
+- Branch: `main`.
+- Latest commit: `a3dacb9807c2770dcefc01ba759b38cb9ba3f65d` —
+  `feat: add protagonist JSON configuration and player animation assets and tests`.
+  This commit includes Phase 3A.6 and Phase 3A.6.1 (handoff corrections).
+- Origin: `origin/main` is at `e1152c8` (`protagomist idle pngs`); local `main`
+  is 1 commit ahead. No commits pushed in this session.
+- Working tree: **modified and uncommitted** — Phase 3B.1 changes (listed below)
+  plus this handoff. Nothing was staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -234,6 +236,53 @@ directional idle since Phase 3A.3.1).
   `null` from `bodyAnimation` and keeps its previous frame; the protagonist cannot
   reach that state because its idle requirement enforces all four facings.
 
+## Phase 3B.1 — Turin companion trailing follow
+
+Turin now loads through the generalized character resource pipeline and renders as a
+following companion.
+
+**Loader** — `CharacterAnimationResourcesLoader` now exposes `loadCharacter(String characterId)`;
+the concrete loader fronts no single character. Protagonist and Turin use the same path.
+
+**Component** — new `lib/game/components/turin_component.dart`: receives pre-loaded resources,
+renders at native 64×64 with center anchor, selects `walk/<facing>` while moving and
+`idle/<facing>` while stationary based on its own movement, no procedural fallback.
+
+**Follow** — `lib/game/movement/companion_follow.dart` computes a target [distance] behind the
+protagonist along its last facing and applies frame-rate-independent exponential smoothing
+with a stopping distance to avoid jitter. Initial spawn snaps Turin to the target.
+
+**Integration** — `EchoesGame` accepts optional `turinResources`, creates the `TurinComponent`
+in `onLoad` (reusing the shared collision resolver), and disposes Turin resources idempotently.
+`GameScreen._loadResources` loads protagonist then Turin; failure of either fails the whole
+load and disposes already-loaded resources.
+
+**Collision** — Turin reuses the existing `PlayerCollisionResolver` (world bounds + solids) for
+its smoothed steps; no Turin–protagonist collision. Body size 32×12 with a (0, 26) offset so the
+body sits at the sprite's feet (bottom of the 64×64 canvas), consistent with the protagonist's
+feet-based collision body. Each step is resolved, so solid penetration and out-of-bounds
+movement are prevented; the remaining limitation is that Turin can become stuck or idle against
+an obstacle because no pathfinding is implemented.
+
+**Render size** — native 64×64 (no scaling), center anchor, consistent with the protagonist's
+convention; preserves Turin's intended proportions.
+
+**Tests** — 275 total (was 265); added loader Turin/unknown-id coverage, `CompanionFollow`
+unit tests, Turin presence/initial-idle, feet-alignment, and animation-switching widget tests;
+updated GameScreen widget tests for two-resource loading.
+
+**Limitations** — no visual/runtime check performed (unit/widget tests only); follow is simple
+trailing (no pathfinding), so Turin can become stuck or idle when an obstacle blocks his direct
+trailing path; no Turin reactions/portraits or dialogue.
+
+### 3B.1.1 correction (same phase, no new phase)
+
+- Feet-based collision geometry: 32×12 body at (0, 26) offset, feet at the bottom of the 64×64
+canvas; render anchor remains center for coordinate consistency with the protagonist.
+- Added Turin animation-switching and feet-alignment tests (`test/widget/turin_component_test.dart`).
+- Corrected obstacle limitation wording: steps are resolved (no penetration); the limitation is
+stuck/idle against obstacles, not cutting through geometry.
+
 ## Completed phases
 
 | Phase | Commit | Scope |
@@ -255,7 +304,8 @@ directional idle since Phase 3A.3.1).
 | Phase 3A.4.2.4 — GameScreen test overrides | `6a9306c` | Shared `test/support` helper; four GameScreen widget tests override the loader instead of loading real assets under fake async. |
 | Phase 3A.4.2.5 — Codec test fix | `078afa6` | One-line fix: expected path `$.requirements.bodyStates`; the codec was correct. |
 | Phase 3A.4.3.1 — `CharacterImageSet` moved to `lib/services/assets` | `991865b` (rename) + `078afa6` (imports and doc) | Type now at `lib/services/assets/character_image_set.dart` (byte-identical); five imports repointed; `project_structure.md` `services/assets/` bullet updated. `lib/game` no longer imports `lib/data`. |
-| Phase 3A.6 — Protagonist directional idle | uncommitted (assets landed in `e1152c8`) | Four facing-specific idle entries plus an idle facing requirement in the protagonist manifest; player idle selection follows `_facing`; tests and handoff updated. |
+| Phase 3A.6 — Protagonist directional idle | `a3dacb9` | Four facing-specific idle entries plus an idle facing requirement in the protagonist manifest; player idle selection follows `_facing`; tests and handoff updated. |
+| Phase 3B.1 — Turin companion trailing follow | uncommitted | Generalized loader to `loadCharacter(id)`; new `TurinComponent` with directional idle/walk from own movement; `CompanionFollow` trailing-follow helper; `EchoesGame`/`GameScreen` load and dispose both characters; tests updated. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
 together contain the move, the `project_structure.md` line, this handoff rewrite
@@ -316,7 +366,7 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 | --- | --- |
 | `dart format --output=none --set-exit-if-changed lib test` | `Formatted 95 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+265: All tests passed!`, exit 0 |
+| `flutter test` | `+275: All tests passed!`, exit 0 |
 
 Phase 3A.6 moved the count from 262 to 265 and touched four test files:
 `player_animation_test.dart` (initial idle is `idle/down`; stopping after walking in
@@ -379,7 +429,7 @@ In `docs/architecture/project_structure.md` (found during 3A.4.3; the
 
 ## Next recommended task
 
-Review the uncommitted Phase 3A.6 changes, then await planner decision.
+Review the uncommitted Phase 3B.1 changes, then await planner decision.
 
 ## Session close-out rules
 

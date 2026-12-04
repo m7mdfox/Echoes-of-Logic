@@ -29,6 +29,7 @@ void main() {
     // Real protagonist assets are decoded outside the fake-async zone; the
     // loader hands them to the screen, which transfers them to the game.
     final resources = (await tester.runAsync(loadProtagonistResources))!;
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
 
     await tester.pumpWidget(
       ProviderScope(
@@ -37,7 +38,7 @@ void main() {
             _StubWorldDefinitionRepository(definition),
           ),
           characterAnimationResourcesLoaderProvider.overrideWithValue(
-            StubCharacterAnimationResourcesLoader([resources]),
+            StubCharacterAnimationResourcesLoader([resources, turinResources]),
           ),
         ],
         child: const MaterialApp(home: GameScreen()),

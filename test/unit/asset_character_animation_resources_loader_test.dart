@@ -7,6 +7,7 @@ import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
 import 'package:echoes_of_logic/features/characters/domain/body_animation_state.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_animation_repository.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_animation_set.dart';
+import 'package:echoes_of_logic/features/characters/domain/character_facing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FailingAnimationRepository implements CharacterAnimationRepository {
@@ -45,7 +46,7 @@ void main() {
     () async {
       final loader = AssetCharacterAnimationResourcesLoader();
 
-      final resources = await loader.loadProtagonist();
+      final resources = await loader.loadCharacter('protagonist');
 
       expect(resources.isDisposed, isFalse);
       expect(resources.animationSet.manifest.id, 'protagonist');
@@ -55,6 +56,25 @@ void main() {
       expect(resources.isDisposed, isTrue);
     },
   );
+
+  test('loads turin from bundled assets and hands over ownership', () async {
+    final loader = AssetCharacterAnimationResourcesLoader();
+
+    final resources = await loader.loadCharacter('turin');
+
+    expect(resources.isDisposed, isFalse);
+    expect(resources.animationSet.manifest.id, 'turin');
+    expect(
+      resources.bodyAnimation(
+        BodyAnimationState.idle,
+        facing: CharacterFacing.down,
+      ),
+      isNotNull,
+    );
+
+    resources.dispose();
+    expect(resources.isDisposed, isTrue);
+  });
 
   test('rethrows the animation failure without reading any image', () async {
     const failure = ContentFailure(
@@ -68,9 +88,21 @@ void main() {
       imageRepository: AssetCharacterImageRepository(byteSource: byteSource),
     );
 
-    await expectLater(loader.loadProtagonist(), throwsA(same(failure)));
+    await expectLater(
+      loader.loadCharacter('protagonist'),
+      throwsA(same(failure)),
+    );
 
     expect(animationRepository.calls, 1);
     expect(byteSource.reads, 0);
+  });
+
+  test('unknown character id surfaces a content failure', () async {
+    final loader = AssetCharacterAnimationResourcesLoader();
+
+    await expectLater(
+      loader.loadCharacter('no-such-character'),
+      throwsA(isA<ContentFailure>()),
+    );
   });
 }

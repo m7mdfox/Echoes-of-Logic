@@ -11,9 +11,10 @@ import 'character_animation_resources.dart';
 /// - The loader never caches: every call performs a fresh load and returns a
 ///   new instance.
 abstract interface class CharacterAnimationResourcesLoader {
-  /// Loads the protagonist's animation metadata and decoded images.
+  /// Loads a character's animation metadata and decoded images by [characterId].
   ///
   /// Throws a `ContentFailure` when content cannot be read, decoded or
-  /// validated.
-  Future<CharacterAnimationResources> loadProtagonist();
+  /// validated. The same mechanism is used for every character (protagonist,
+  /// Turin, ...); there is no character-specific loader.
+  Future<CharacterAnimationResources> loadCharacter(String characterId);
 }

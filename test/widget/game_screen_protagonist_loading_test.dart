@@ -29,16 +29,20 @@ class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
 /// Loader whose result the test controls, so loading can be resolved or failed
 /// at a precise point in the widget lifecycle.
 class _CompleterLoader implements CharacterAnimationResourcesLoader {
-  _CompleterLoader(this._completer);
+  _CompleterLoader(this._completers);
 
-  final Completer<CharacterAnimationResources> _completer;
+  final List<Completer<CharacterAnimationResources>> _completers;
 
   int calls = 0;
 
   @override
-  Future<CharacterAnimationResources> loadProtagonist() {
+  Future<CharacterAnimationResources> loadCharacter(String characterId) {
     calls++;
-    return _completer.future;
+    final index = calls - 1;
+    if (index < _completers.length) {
+      return _completers[index].future;
+    }
+    throw StateError('No completer provided for call $calls');
   }
 }
 
@@ -69,7 +73,7 @@ void main() {
     tester,
   ) async {
     final completer = Completer<CharacterAnimationResources>();
-    final loader = _CompleterLoader(completer);
+    final loader = _CompleterLoader([completer]);
 
     await tester.pumpWidget(
       _appWith(createDevelopmentWorldDefinition(), loader),
@@ -99,7 +103,7 @@ void main() {
     tester,
   ) async {
     final completer = Completer<CharacterAnimationResources>();
-    final loader = _CompleterLoader(completer);
+    final loader = _CompleterLoader([completer]);
 
     await tester.pumpWidget(
       _appWith(createDevelopmentWorldDefinition(), loader),
@@ -132,8 +136,11 @@ void main() {
   testWidgets('disposes the transferred resources on normal teardown', (
     tester,
   ) async {
-    final completer = Completer<CharacterAnimationResources>();
-    final loader = _CompleterLoader(completer);
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
+    final turinCompleter = Completer<CharacterAnimationResources>()
+      ..complete(turinResources);
+    final protagonistCompleter = Completer<CharacterAnimationResources>();
+    final loader = _CompleterLoader([protagonistCompleter, turinCompleter]);
 
     await tester.pumpWidget(
       _appWith(createDevelopmentWorldDefinition(), loader),
@@ -141,7 +148,7 @@ void main() {
     await tester.pump();
 
     final resources = (await tester.runAsync(loadProtagonistResources))!;
-    completer.complete(resources);
+    protagonistCompleter.complete(resources);
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -156,23 +163,23 @@ void main() {
     expect(resources.isDisposed, isTrue);
   });
 
-  test('a game discarded before mounting releases through its own API', () async {
-    final resources = await loadProtagonistResources();
-    final eventBus = GameEventBus();
-    addTearDown(eventBus.dispose);
+  test(
+    'a game discarded before mounting releases through its own API',
+    () async {
+      final resources = await loadProtagonistResources();
+      final eventBus = GameEventBus();
+      addTearDown(eventBus.dispose);
 
-    final game = EchoesGame(
-      eventBus: eventBus,
-      protagonistResources: resources,
-    );
-    expect(resources.isDisposed, isFalse);
+      final game = EchoesGame(
+        eventBus: eventBus,
+        protagonistResources: resources,
+      );
+      expect(resources.isDisposed, isFalse);
 
-    // Mirrors `_WorldGameViewState.dispose` for a game whose `GameWidget` never
-    // attached. Repeated release is a no-op, so a later widget teardown is
-    // harmless.
-    game.disposeProtagonistResources();
-    expect(resources.isDisposed, isTrue);
-    game.disposeProtagonistResources();
-    expect(resources.isDisposed, isTrue);
-  });
+      game.disposeProtagonistResources();
+      expect(resources.isDisposed, isTrue);
+      game.disposeProtagonistResources();
+      expect(resources.isDisposed, isTrue);
+    },
+  );
 }

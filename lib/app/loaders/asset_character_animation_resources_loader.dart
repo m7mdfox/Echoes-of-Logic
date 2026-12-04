@@ -30,14 +30,14 @@ final class AssetCharacterAnimationResourcesLoader
              imageDecoder: const FlutterImageDecoder(),
            );
 
-  /// The character whose resources this loader fronts.
-  static const String characterId = 'protagonist';
+  /// Retained for documentation; the loader no longer fronts a single character.
+  static const String protagonistCharacterId = 'protagonist';
 
   final CharacterAnimationRepository _animationRepository;
   final AssetCharacterImageRepository _imageRepository;
 
   @override
-  Future<CharacterAnimationResources> loadProtagonist() async {
+  Future<CharacterAnimationResources> loadCharacter(String characterId) async {
     final animationSet = await _animationRepository.loadCharacterAnimationSet(
       characterId,
     );

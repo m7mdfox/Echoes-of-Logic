@@ -33,7 +33,7 @@ class _FakeWorldDefinitionRepository implements WorldDefinitionRepository {
 class _PendingCharacterAnimationResourcesLoader
     implements CharacterAnimationResourcesLoader {
   @override
-  Future<CharacterAnimationResources> loadProtagonist() =>
+  Future<CharacterAnimationResources> loadCharacter(String characterId) =>
       Completer<CharacterAnimationResources>().future;
 }
 
@@ -132,11 +132,15 @@ void main() {
     final repository = _FakeWorldDefinitionRepository(() async => definition);
     // Decoded outside fake async; the screen transfers these to the game.
     final resources = (await tester.runAsync(loadProtagonistResources))!;
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
 
     await tester.pumpWidget(
       _appWith(
         repository,
-        protagonistLoader: StubCharacterAnimationResourcesLoader([resources]),
+        protagonistLoader: StubCharacterAnimationResourcesLoader([
+          resources,
+          turinResources,
+        ]),
       ),
     );
     await tester.pump();
@@ -181,11 +185,15 @@ void main() {
     final repository = _FakeWorldDefinitionRepository(() async => definition);
     // Decoded outside fake async; the screen transfers these to the game.
     final resources = (await tester.runAsync(loadProtagonistResources))!;
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
 
     await tester.pumpWidget(
       _appWith(
         repository,
-        protagonistLoader: StubCharacterAnimationResourcesLoader([resources]),
+        protagonistLoader: StubCharacterAnimationResourcesLoader([
+          resources,
+          turinResources,
+        ]),
       ),
     );
     await tester.pump();

@@ -10,6 +10,7 @@ import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
 import '../../features/exploration/domain/world_definition.dart';
+import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
 import '../theme/app_theme.dart';
 
@@ -88,32 +89,40 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       final loader = ref.read(characterAnimationResourcesLoaderProvider);
       // Ownership before transfer: this state owns the returned resources and
       // must release them on every path that does not hand them to the game.
-      final resources = await loader.loadProtagonist();
+      final protagonistResources = await loader.loadCharacter('protagonist');
 
       if (!mounted) {
-        // Disposed while loading: no game was constructed, so the screen still
-        // owns what it just received.
-        resources.dispose();
+        protagonistResources.dispose();
+        return;
+      }
+
+      CharacterAnimationResources? turinResources;
+      try {
+        turinResources = await loader.loadCharacter('turin');
+      } catch (_) {
+        protagonistResources.dispose();
+        rethrow;
+      }
+
+      if (!mounted) {
+        protagonistResources.dispose();
+        turinResources.dispose();
         return;
       }
 
       // Ownership transfer point.
-      //
-      // Before this construction call the screen owns the loaded resources.
-      // After it `EchoesGame` owns them, and the only release path is
-      // `disposeProtagonistResources`; the screen must never dispose a
-      // transferred instance directly.
       final eventBus = ref.read(gameEventBusProvider);
       final EchoesGame game;
       try {
         game = EchoesGame(
           eventBus: eventBus,
           worldDefinition: widget.definition,
-          protagonistResources: resources,
+          protagonistResources: protagonistResources,
+          turinResources: turinResources,
         );
       } catch (_) {
-        // Construction failed before ownership moved, so the screen releases.
-        resources.dispose();
+        protagonistResources.dispose();
+        turinResources.dispose();
         rethrow;
       }
 
@@ -126,6 +135,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       // Anything already transferred is released through the game's own API;
       // resources this state still owned were released where they were created.
       _game?.disposeProtagonistResources();
+      _game?.disposeTurinResources();
       _game = null;
       if (!mounted) {
         return;
@@ -161,6 +171,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     // (`game_widget.dart:305-307`), so its `onRemove` already released the
     // resources and this call is a no-op.
     _game?.disposeProtagonistResources();
+    _game?.disposeTurinResources();
     super.dispose();
   }
 

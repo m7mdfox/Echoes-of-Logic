@@ -10,7 +10,9 @@ import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
 import 'components/player_component.dart';
+import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
+import 'movement/companion_follow.dart';
 import 'movement/player_movement.dart';
 import 'world/solid_obstacle.dart';
 import 'world/temporary_background.dart';
@@ -31,10 +33,12 @@ class EchoesGame extends FlameGame {
     PlayerMovement playerMovement = const PlayerMovement(),
     WorldDefinition? worldDefinition,
     CharacterAnimationResources? protagonistResources,
+    CharacterAnimationResources? turinResources,
   }) : _eventBus = eventBus,
        _playerMovement = playerMovement,
        _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
-       _protagonistResources = protagonistResources {
+       _protagonistResources = protagonistResources,
+       _turinResources = turinResources {
     _worldBounds = toGameWorldBounds(_worldDefinition);
     _solidObstacleBounds = toSolidObstacleRects(_worldDefinition);
     _collisionResolver = PlayerCollisionResolver(
@@ -56,6 +60,7 @@ class EchoesGame extends FlameGame {
   late final PlayerCollisionResolver _collisionResolver;
   bool _readyEmitted = false;
   CharacterAnimationResources? _protagonistResources;
+  CharacterAnimationResources? _turinResources;
 
   /// The world definition this session plays.
   WorldDefinition get worldDefinition => _worldDefinition;
@@ -111,6 +116,21 @@ class EchoesGame extends FlameGame {
       await camera.viewport.add(joystick);
       await world.add(player);
 
+      if (_turinResources != null) {
+        final turinInitial = CompanionFollow.targetBehind(
+          player.position,
+          player.currentFacing,
+        );
+        final turin = TurinComponent(
+          resources: _turinResources!,
+          readProtagonistPosition: () => player.position,
+          readProtagonistFacing: () => player.currentFacing,
+          collisionResolver: _collisionResolver,
+          initialPosition: turinInitial,
+        );
+        await world.add(turin);
+      }
+
       camera.viewfinder.zoom = _cameraZoom;
       camera.follow(player, snap: true);
       camera.viewfinder.add(
@@ -123,6 +143,7 @@ class EchoesGame extends FlameGame {
       }
     } catch (error, stackTrace) {
       disposeProtagonistResources();
+      disposeTurinResources();
       _eventBus.emit(
         const GameLoadFailed(
           message: 'The game engine could not be initialized.',
@@ -141,9 +162,16 @@ class EchoesGame extends FlameGame {
     _protagonistResources = null;
   }
 
+  /// Releases Turin resources owned by this game. Idempotent.
+  void disposeTurinResources() {
+    _turinResources?.dispose();
+    _turinResources = null;
+  }
+
   @override
   void onRemove() {
     super.onRemove();
     disposeProtagonistResources();
+    disposeTurinResources();
   }
 }
