@@ -64,6 +64,12 @@ class TurinComponent extends PositionComponent {
 
   bool _initialized = false;
 
+  /// Minimum applied displacement (world units) that counts as actual
+  /// movement for animation purposes. Anything smaller is treated as
+  /// floating-point noise or a fully blocked step, so Turin does not get
+  /// stuck in his walking animation.
+  static const double _movementEpsilon = 1e-3;
+
   /// Currently selected animation key, exposed for tests/diagnostics.
   String? get currentAnimationKey => _currentKey;
 
@@ -110,19 +116,21 @@ class TurinComponent extends PositionComponent {
     final distance = desired.length;
 
     Vector2 resolved = Vector2.zero();
+    bool moved = false;
     if (distance > _stopDistance) {
       final step = CompanionFollow.smoothStep(desired, dt, speed: _followSpeed);
       resolved = _collisionResolver.resolve(body: collisionBody, delta: step);
-      if (!resolved.isZero()) {
+      moved = resolved.length > _movementEpsilon;
+      if (moved) {
         position.add(resolved);
       }
     }
 
-    _updateAnimation(resolved, dt);
+    _updateAnimation(moved ? resolved : Vector2.zero(), dt);
   }
 
   void _updateAnimation(Vector2 movementDelta, double dt) {
-    final bool moving = !movementDelta.isZero();
+    final bool moving = movementDelta.length > _movementEpsilon;
     CharacterFacing facing = _facing;
     if (moving) {
       if (movementDelta.x.abs() >= movementDelta.y.abs()) {

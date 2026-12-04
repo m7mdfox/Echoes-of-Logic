@@ -1,15 +1,16 @@
 # Session Handoff
 
-Last updated: 2026-12-04 (Phase 3B.1)
+Last updated: 2026-12-04 (Phase 3B.1.3-polish)
 
 - Branch: `main`.
-- Latest commit: `a3dacb9807c2770dcefc01ba759b38cb9ba3f65d` —
-  `feat: add protagonist JSON configuration and player animation assets and tests`.
-  This commit includes Phase 3A.6 and Phase 3A.6.1 (handoff corrections).
+- Latest commit: `f1d865de1a548ed69e875379d958a097d3d0e9a4` —
+  `feat: add Turin companion with trailing follow behavior` (Phase 3B.1).
+  Phase 3A.6 and 3A.6.1 are included in the preceding commit `a3dacb9`.
 - Origin: `origin/main` is at `e1152c8` (`protagomist idle pngs`); local `main`
-  is 1 commit ahead. No commits pushed in this session.
-- Working tree: **modified and uncommitted** — Phase 3B.1 changes (listed below)
-  plus this handoff. Nothing was staged, committed or pushed by the agent.
+  is 2 commits ahead. No commits pushed in this session.
+- Working tree: **modified and uncommitted** — 3B.1.1 (feet anchor) and 3B.1.2
+  (animation sync) corrections plus this handoff. Nothing was staged, committed
+  or pushed by the agent.
 
 ## How to use this document
 
@@ -267,9 +268,10 @@ an obstacle because no pathfinding is implemented.
 **Render size** — native 64×64 (no scaling), center anchor, consistent with the protagonist's
 convention; preserves Turin's intended proportions.
 
-**Tests** — 275 total (was 265); added loader Turin/unknown-id coverage, `CompanionFollow`
-unit tests, Turin presence/initial-idle, feet-alignment, and animation-switching widget tests;
-updated GameScreen widget tests for two-resource loading.
+**Tests** — 280 total (was 265); added loader Turin/unknown-id coverage, `CompanionFollow`
+unit tests, Turin presence/initial-idle, feet-alignment, animation-switching, blocked-movement,
+stopping-distance, facing-preservation, noise-immunity, and catch-up widget tests; updated
+GameScreen widget tests for two-resource loading.
 
 **Limitations** — no visual/runtime check performed (unit/widget tests only); follow is simple
 trailing (no pathfinding), so Turin can become stuck or idle when an obstacle blocks his direct
@@ -282,6 +284,32 @@ canvas; render anchor remains center for coordinate consistency with the protago
 - Added Turin animation-switching and feet-alignment tests (`test/widget/turin_component_test.dart`).
 - Corrected obstacle limitation wording: steps are resolved (no penetration); the limitation is
 stuck/idle against obstacles, not cutting through geometry.
+
+### 3B.1.3 correction (same phase, no new phase)
+
+- Responsive virtual joystick sizing: scale factor from viewport dimensions
+  (reference 800×600), clamped to [0.8, 1.6]; base radius 56, knob 22, input
+  knobRadius 34, margins 32/28 scale together. Position recalculates on resize.
+- Added 8 responsive joystick tests (phone, tablet, max clamp, min clamp,
+  proportionality, boundaries, dynamic resize, input drag gesture).
+- Test count 288.
+- Polish pass (Phase 3B.1.3-polish): typed `CircleComponent` assertions replace
+  `as dynamic` casts; full bounding-box bounds at phone (800x600) and tablet
+  (1280x960) viewports; dynamic resize recalculation; real pointer-drag gesture
+  exercising `relativeDelta` and reset on release.
+- `GameScreen` does **not** wrap `GameWidget` in a `SafeArea`: `GameWidget` sits
+  in `Positioned.fill` inside a `Stack`; `SafeArea` is applied only to the back
+  button and status indicator overlays.
+
+### 3B.1.2 correction (same phase, no new phase)
+
+- Root cause: animation state used an exact-zero check (`Vector2.isZero()`) on the resolver
+  output. Float32 clearance snaps and tiny resolved displacements (≈1e-4) kept Turin in his
+  walking animation even when he was effectively stopped.
+- Fix: classify movement using a 1e-3 world-unit threshold; only apply displacement and mark
+  moving when the resolved step exceeds it. Idle preserves the last facing.
+- Added regression tests for blocked movement, stopping distance, facing preservation, noise
+  immunity, and walking while catching up. Test count 280.
 
 ## Completed phases
 
@@ -364,9 +392,10 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 95 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 100 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+275: All tests passed!`, exit 0 |
+| `flutter test` | `+288: All tests passed!`, exit 0 |
+| `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
 
 Phase 3A.6 moved the count from 262 to 265 and touched four test files:
 `player_animation_test.dart` (initial idle is `idle/down`; stopping after walking in

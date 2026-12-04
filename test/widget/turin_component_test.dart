@@ -11,6 +11,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/character_animation_test_support.dart';
 
+class _ZeroResolver extends PlayerCollisionResolver {
+  _ZeroResolver()
+    : super(
+        worldBounds: WorldBounds.centered(width: 1000, height: 1000),
+        obstacles: const [],
+      );
+
+  @override
+  Vector2 resolve({required Rect body, required Vector2 delta}) =>
+      Vector2.zero();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -112,4 +124,133 @@ void main() {
     }
     expect(turin.currentAnimationKey!.startsWith('idle/'), isTrue);
   });
+
+  testWidgets('blocked movement keeps Turin idle', (tester) async {
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
+
+    final protagonistPosition = Vector2(0, 0);
+    final turin = TurinComponent(
+      resources: turinResources,
+      readProtagonistPosition: () => protagonistPosition,
+      readProtagonistFacing: () => CharacterFacing.down,
+      collisionResolver: _ZeroResolver(),
+    );
+
+    // Initial snap -> idle/down.
+    turin.update(0.016);
+    expect(turin.currentAnimationKey, 'idle/down');
+
+    // Move the protagonist far away; the blocked resolver must keep Turin idle.
+    protagonistPosition.setValues(500, 0);
+    turin.update(0.016);
+    expect(turin.currentAnimationKey, 'idle/down');
+  });
+
+  testWidgets('stopping distance keeps Turin idle', (tester) async {
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
+
+    final resolver = PlayerCollisionResolver(
+      worldBounds: WorldBounds.centered(width: 1000, height: 1000),
+      obstacles: const [],
+    );
+    // Protagonist one unit away so the trailing target sits inside the stop
+    // distance of Turin's current position after the initial snap.
+    final protagonistPosition = Vector2(0, 1);
+    final turin = TurinComponent(
+      resources: turinResources,
+      readProtagonistPosition: () => protagonistPosition,
+      readProtagonistFacing: () => CharacterFacing.down,
+      collisionResolver: resolver,
+    );
+
+    turin.update(0.016);
+    expect(turin.currentAnimationKey, 'idle/down');
+  });
+
+  testWidgets('idle preserves last facing direction', (tester) async {
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
+
+    final protagonistPosition = Vector2(0, 0);
+    CharacterFacing protagonistFacing = CharacterFacing.down;
+    final resolver = PlayerCollisionResolver(
+      worldBounds: WorldBounds.centered(width: 1000, height: 1000),
+      obstacles: const [],
+    );
+    final turin = TurinComponent(
+      resources: turinResources,
+      readProtagonistPosition: () => protagonistPosition,
+      readProtagonistFacing: () => protagonistFacing,
+      collisionResolver: resolver,
+    );
+
+    // Initialize Turin behind the protagonist.
+    turin.update(0.016);
+    expect(turin.currentAnimationKey, 'idle/down');
+
+    // Move the protagonist right so Turin must follow right.
+    protagonistFacing = CharacterFacing.right;
+    protagonistPosition.setValues(200, 0);
+    turin.update(0.016);
+    expect(turin.currentAnimationKey, 'walk/right');
+
+    // Bring the trailing target onto Turin's position so he stops, preserving
+    // his last facing (right).
+    protagonistPosition.setValues(turin.position.x + 48, turin.position.y);
+    for (var i = 0; i < 20; i++) {
+      turin.update(0.016);
+    }
+    expect(turin.currentAnimationKey, 'idle/right');
+  });
+
+  testWidgets('tiny movement noise does not flicker walking', (tester) async {
+    final turinResources = (await tester.runAsync(loadTurinResources))!;
+
+    final protagonistPosition = Vector2(0, 0);
+    final resolver = PlayerCollisionResolver(
+      worldBounds: WorldBounds.centered(width: 1000, height: 1000),
+      obstacles: const [],
+    );
+    final turin = TurinComponent(
+      resources: turinResources,
+      readProtagonistPosition: () => protagonistPosition,
+      readProtagonistFacing: () => CharacterFacing.down,
+      collisionResolver: resolver,
+    );
+
+    turin.update(0.016);
+    expect(turin.currentAnimationKey, 'idle/down');
+
+    // A sub-epsilon nudge of the protagonist must not flip Turin into walk.
+    protagonistPosition.setValues(1e-4, 0);
+    turin.update(0.016);
+    expect(turin.currentAnimationKey, 'idle/down');
+  });
+
+  testWidgets(
+    'Turin keeps walking while protagonist stationary but still catching up',
+    (tester) async {
+      final turinResources = (await tester.runAsync(loadTurinResources))!;
+
+      final protagonistPosition = Vector2(0, 0);
+      final resolver = PlayerCollisionResolver(
+        worldBounds: WorldBounds.centered(width: 1000, height: 1000),
+        obstacles: const [],
+      );
+      final turin = TurinComponent(
+        resources: turinResources,
+        readProtagonistPosition: () => protagonistPosition,
+        readProtagonistFacing: () => CharacterFacing.down,
+        collisionResolver: resolver,
+      );
+
+      // Initialize Turin at the protagonist's trailing position.
+      turin.update(0.016);
+      expect(turin.currentAnimationKey, 'idle/down');
+
+      // Protagonist jumps ahead and stays stationary; Turin must catch up -> walk.
+      protagonistPosition.setValues(500, 0);
+      turin.update(0.016);
+      expect(turin.currentAnimationKey!.startsWith('walk/'), isTrue);
+    },
+  );
 }
