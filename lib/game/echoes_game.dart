@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
@@ -34,11 +37,13 @@ class EchoesGame extends FlameGame {
     WorldDefinition? worldDefinition,
     CharacterAnimationResources? protagonistResources,
     CharacterAnimationResources? turinResources,
+    ui.Image? worldMapImage,
   }) : _eventBus = eventBus,
        _playerMovement = playerMovement,
        _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
        _protagonistResources = protagonistResources,
-       _turinResources = turinResources {
+       _turinResources = turinResources,
+       _worldMapImage = worldMapImage {
     _worldBounds = toGameWorldBounds(_worldDefinition);
     _solidObstacleBounds = toSolidObstacleRects(_worldDefinition);
     _collisionResolver = PlayerCollisionResolver(
@@ -61,6 +66,8 @@ class EchoesGame extends FlameGame {
   bool _readyEmitted = false;
   CharacterAnimationResources? _protagonistResources;
   CharacterAnimationResources? _turinResources;
+  ui.Image? _worldMapImage;
+  SpriteComponent? _mapSprite;
 
   /// The world definition this session plays.
   WorldDefinition get worldDefinition => _worldDefinition;
@@ -106,11 +113,26 @@ class EchoesGame extends FlameGame {
         bottom: body.bottom,
       );
 
-      await add(TemporaryBackground());
-      await world.add(TemporaryGroundGrid());
+      if (_worldMapImage != null) {
+        final sprite = Sprite(_worldMapImage!);
+        _mapSprite = SpriteComponent(
+          sprite: sprite,
+          size: Vector2(1600, 1200),
+          position: Vector2(-800, -600),
+          anchor: Anchor.topLeft,
+          priority: -1000,
+        );
+        await world.add(_mapSprite!);
+      } else {
+        await add(TemporaryBackground());
+        await world.add(TemporaryGroundGrid());
+      }
 
+      final mapPresent = _worldMapImage != null;
       for (final bounds in _solidObstacleBounds) {
-        await world.add(SolidObstacle(bounds: bounds));
+        await world.add(
+          SolidObstacle(bounds: bounds, debugVisible: !mapPresent),
+        );
       }
 
       await camera.viewport.add(joystick);
@@ -168,10 +190,18 @@ class EchoesGame extends FlameGame {
     _turinResources = null;
   }
 
+  /// Releases the owned world map image, if any. Idempotent.
+  void disposeWorldMapImage() {
+    _worldMapImage?.dispose();
+    _worldMapImage = null;
+    _mapSprite = null;
+  }
+
   @override
   void onRemove() {
     super.onRemove();
     disposeProtagonistResources();
     disposeTurinResources();
+    disposeWorldMapImage();
   }
 }

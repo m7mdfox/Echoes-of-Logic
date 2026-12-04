@@ -7,6 +7,10 @@ import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 const String developmentWorldAssetPath =
     'assets/maps/development/development_world.json';
 
+/// Asset path of the Pathmere village world.
+const String pathmereVillageWorldAssetPath =
+    'assets/maps/regions/pathmere/pathmere_village_1.json';
+
 /// Loads [WorldDefinition]s from bundled JSON assets.
 ///
 /// Reading and decoding stay inside this implementation: callers only see the
@@ -17,7 +21,7 @@ final class AssetWorldDefinitionRepository
   AssetWorldDefinitionRepository({
     required AssetTextSource textSource,
     WorldDefinitionJsonCodec codec = const WorldDefinitionJsonCodec(),
-    String assetPath = developmentWorldAssetPath,
+    String assetPath = pathmereVillageWorldAssetPath,
   }) : _textSource = textSource,
        _codec = codec,
        _assetPath = assetPath;

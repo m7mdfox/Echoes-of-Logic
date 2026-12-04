@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-04 (Phase 3B.1.3-polish)
+Last updated: 2026-12-04 (Phase 3C.1 — Pathmere Village_1 map integration)
 
 - Branch: `main`.
 - Latest commit: `f1d865de1a548ed69e875379d958a097d3d0e9a4` —
@@ -310,6 +310,29 @@ stuck/idle against obstacles, not cutting through geometry.
   moving when the resolved step exceeds it. Idle preserves the last facing.
 - Added regression tests for blocked movement, stopping distance, facing preservation, noise
   immunity, and walking while catching up. Test count 280.
+
+### Phase 3C.1 — Pathmere Village_1 map integration (uncommitted)
+
+- Registered `assets/maps/regions/pathmere/` in `pubspec.yaml`.
+- Authored `assets/maps/regions/pathmere/pathmere_village_1.json` (schema v1,
+  1600×1200 bounds, spawn (450, 0), solid footprint boxes for borders/buildings/
+  sign/tent, optional `backgroundImageAsset`).
+- `WorldDefinition` gained optional `backgroundImageAsset`; codec parses it
+  backward-compatibly (existing fixtures without it still parse).
+- Default `AssetWorldDefinitionRepository` asset path now points to the Pathmere
+  JSON; `development_world.json` and `createDevelopmentWorldDefinition()` untouched.
+- Added `MapImageLoader` contract in `lib/game/world/` with `AssetMapImageLoader`
+  implementation in `lib/app/loaders/` (RootBundleAssetByteSource +
+  FlutterImageDecoder); exposed via `mapImageLoaderProvider`.
+- `GameScreen` loads the map `ui.Image` alongside character resources with the
+  same ownership/disposal lifecycle; failure surfaces the error view.
+- `EchoesGame` renders the map as a centered 1600×1200 `SpriteComponent` at
+  background priority (replacing `TemporaryBackground`/`TemporaryGroundGrid`
+  when present; fallback retained), disposes the image idempotently.
+- `SolidObstacle.debugVisible` defaults to true in placeholder mode and false
+  when map art is present.
+- Added focused tests (codec parse, real-asset decode, sprite render/disposal,
+  GameScreen failure path). Test count 292.
 
 ## Completed phases
 

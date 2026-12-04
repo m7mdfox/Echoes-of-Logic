@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -87,11 +88,24 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   Future<void> _loadResources() async {
     try {
       final loader = ref.read(characterAnimationResourcesLoaderProvider);
+      final mapLoader = ref.read(mapImageLoaderProvider);
       // Ownership before transfer: this state owns the returned resources and
       // must release them on every path that does not hand them to the game.
+      ui.Image? mapImage;
+      if (widget.definition.backgroundImageAsset != null) {
+        mapImage = await mapLoader.loadMapImage(
+          widget.definition.backgroundImageAsset!,
+        );
+        if (!mounted) {
+          mapImage.dispose();
+          return;
+        }
+      }
+
       final protagonistResources = await loader.loadCharacter('protagonist');
 
       if (!mounted) {
+        mapImage?.dispose();
         protagonistResources.dispose();
         return;
       }
@@ -100,11 +114,13 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       try {
         turinResources = await loader.loadCharacter('turin');
       } catch (_) {
+        mapImage?.dispose();
         protagonistResources.dispose();
         rethrow;
       }
 
       if (!mounted) {
+        mapImage?.dispose();
         protagonistResources.dispose();
         turinResources.dispose();
         return;
@@ -119,8 +135,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           worldDefinition: widget.definition,
           protagonistResources: protagonistResources,
           turinResources: turinResources,
+          worldMapImage: mapImage,
         );
       } catch (_) {
+        mapImage?.dispose();
         protagonistResources.dispose();
         turinResources.dispose();
         rethrow;
@@ -136,6 +154,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       // resources this state still owned were released where they were created.
       _game?.disposeProtagonistResources();
       _game?.disposeTurinResources();
+      _game?.disposeWorldMapImage();
       _game = null;
       if (!mounted) {
         return;
@@ -172,6 +191,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     // resources and this call is a no-op.
     _game?.disposeProtagonistResources();
     _game?.disposeTurinResources();
+    _game?.disposeWorldMapImage();
     super.dispose();
   }
 

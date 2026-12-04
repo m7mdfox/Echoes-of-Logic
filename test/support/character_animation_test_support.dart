@@ -1,9 +1,12 @@
+import 'dart:ui' as ui;
+
 import 'package:echoes_of_logic/data/repositories/asset_character_animation_repository.dart';
 import 'package:echoes_of_logic/data/repositories/asset_character_image_repository.dart';
 import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
 import 'package:echoes_of_logic/data/services/image_decoder.dart';
 import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
 import 'package:echoes_of_logic/game/characters/character_animation_resources_loader.dart';
+import 'package:echoes_of_logic/game/world/map_image_loader.dart';
 import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 
 /// Builds real character resources with the same repositories the bundled
@@ -58,4 +61,26 @@ class StubCharacterAnimationResourcesLoader
     calls++;
     return resources;
   }
+}
+
+/// Stub [MapImageLoader] that returns a pre-decoded [ui.Image].
+class StubMapImageLoader implements MapImageLoader {
+  StubMapImageLoader(this.image);
+
+  final ui.Image image;
+  int calls = 0;
+
+  @override
+  Future<ui.Image> loadMapImage(String assetPath) async {
+    calls++;
+    return image;
+  }
+}
+
+/// Loads a real map image through the bundled asset pipeline.
+Future<ui.Image> loadMapImageAsset(String assetPath) async {
+  final byteSource = const RootBundleAssetByteSource();
+  final decoder = const FlutterImageDecoder();
+  final bytes = await byteSource.readBytes(assetPath);
+  return decoder.decode(bytes);
 }

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "id": "pathmere_village_1",
+  "bounds": {
+    "width": 1600,
+    "height": 1200
+  },
+  "spawn": {
+    "x": 450,
+    "y": 0
+  },
+  "solidAreas": [
+    {
+      "left": -800,
+      "top": -600,
+      "width": 1600,
+      "height": 70
+    },
+    {
+      "left": -800,
+      "top": 540,
+      "width": 1600,
+      "height": 60
+    },
+    {
+      "left": -168,
+      "top": -421,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": 284,
+      "top": -403,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": -448,
+      "top": -371,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": 40,
+      "top": -331,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": -226,
+      "top": -217,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": 320,
+      "top": -197,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": -546,
+      "top": 197,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": 252,
+      "top": 201,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": 534,
+      "top": 217,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": -20,
+      "top": 309,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": -596,
+      "top": 345,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": -320,
+      "top": 349,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": 428,
+      "top": 359,
+      "width": 66,
+      "height": 36
+    },
+    {
+      "left": -703,
+      "top": -309,
+      "width": 208,
+      "height": 53
+    },
+    {
+      "left": 547,
+      "top": -492,
+      "width": 153,
+      "height": 66
+    },
+    {
+      "left": -403,
+      "top": -237,
+      "width": 75,
+      "height": 69
+    },
+    {
+      "left": 482,
+      "top": -170,
+      "width": 281,
+      "height": 51
+    },
+    {
+      "left": -208,
+      "top": 546,
+      "width": 192,
+      "height": 36
+    }
+  ],
+  "backgroundImageAsset": "assets/maps/regions/pathmere/Village_1.png"
+}

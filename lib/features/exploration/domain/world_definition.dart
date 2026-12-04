@@ -18,6 +18,7 @@ final class WorldDefinition {
     required this.bounds,
     required this.spawnPoint,
     Iterable<WorldSolidArea> solidAreas = const <WorldSolidArea>[],
+    this.backgroundImageAsset,
   }) : _solidAreas = List<WorldSolidArea>.unmodifiable(solidAreas) {
     if (id.trim().isEmpty) {
       throw ArgumentError.value(id, 'id', 'must not be empty');
@@ -50,6 +51,13 @@ final class WorldDefinition {
   final WorldPoint spawnPoint;
 
   final List<WorldSolidArea> _solidAreas;
+
+  /// Optional asset path of a background map image rendered by the engine.
+  ///
+  /// When `null`, the engine uses its procedural placeholder backdrop. The
+  /// domain layer only stores the path string; loading and ownership live in
+  /// the engine/application layers.
+  final String? backgroundImageAsset;
 
   /// Solid areas in definition order. Overlapping areas are allowed; exact
   /// duplicates are rejected by the constructor.

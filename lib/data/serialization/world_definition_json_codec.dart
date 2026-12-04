@@ -28,6 +28,7 @@ final class WorldDefinitionJsonCodec {
     'bounds',
     'spawn',
     'solidAreas',
+    'backgroundImageAsset',
   ];
   static const List<String> _boundsFields = <String>['width', 'height'];
   static const List<String> _spawnFields = <String>['x', 'y'];
@@ -64,12 +65,16 @@ final class WorldDefinitionJsonCodec {
     final solidAreas = _decodeSolids(
       readJsonList(root, 'solidAreas', jsonDocumentRoot),
     );
+    final backgroundImageAsset = root.containsKey('backgroundImageAsset')
+        ? readJsonString(root, 'backgroundImageAsset', jsonDocumentRoot)
+        : null;
 
     return _buildDefinition(
       id: id,
       bounds: bounds,
       spawnPoint: spawnPoint,
       solidAreas: solidAreas,
+      backgroundImageAsset: backgroundImageAsset,
     );
   }
 
@@ -121,6 +126,7 @@ final class WorldDefinitionJsonCodec {
     required WorldBounds bounds,
     required WorldPoint spawnPoint,
     required List<WorldSolidArea> solidAreas,
+    String? backgroundImageAsset,
   }) {
     try {
       return WorldDefinition(
@@ -128,6 +134,7 @@ final class WorldDefinitionJsonCodec {
         bounds: bounds,
         spawnPoint: spawnPoint,
         solidAreas: solidAreas,
+        backgroundImageAsset: backgroundImageAsset,
       );
     } on ArgumentError catch (error) {
       throw invalidJsonValue(_definitionPath(error), error);

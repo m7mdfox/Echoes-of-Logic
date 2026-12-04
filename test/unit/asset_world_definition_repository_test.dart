@@ -33,6 +33,7 @@ void main() {
       () async {
         final repository = AssetWorldDefinitionRepository(
           textSource: const RootBundleAssetTextSource(),
+          assetPath: developmentWorldAssetPath,
         );
 
         final loaded = await repository.loadWorldDefinition();
@@ -45,7 +46,7 @@ void main() {
       },
     );
 
-    test('reads the default development asset path', () async {
+    test('reads the default pathmere asset path', () async {
       final source = _FakeAssetTextSource(text: '{}');
       final repository = AssetWorldDefinitionRepository(textSource: source);
 
@@ -53,7 +54,7 @@ void main() {
         repository.loadWorldDefinition(),
         throwsA(isA<ContentFailure>()),
       );
-      expect(source.requestedPath, developmentWorldAssetPath);
+      expect(source.requestedPath, pathmereVillageWorldAssetPath);
       expect(source.readCount, 1);
     });
 

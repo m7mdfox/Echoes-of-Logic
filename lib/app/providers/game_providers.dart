@@ -5,8 +5,10 @@ import '../../data/repositories/asset_world_definition_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
 import '../../game/characters/character_animation_resources_loader.dart';
+import '../../game/world/map_image_loader.dart';
 import '../../services/assets/asset_text_source.dart';
 import '../loaders/asset_character_animation_resources_loader.dart';
+import '../loaders/asset_map_image_loader.dart';
 
 /// Single application-scoped channel for engine-to-application events.
 ///
@@ -27,6 +29,11 @@ final worldDefinitionRepositoryProvider = Provider<WorldDefinitionRepository>(
   (ref) => AssetWorldDefinitionRepository(
     textSource: const RootBundleAssetTextSource(),
   ),
+);
+
+/// Loads a world map image from an asset path.
+final mapImageLoaderProvider = Provider<MapImageLoader>(
+  (ref) => AssetMapImageLoader(),
 );
 
 /// The world definition the game screen will play.

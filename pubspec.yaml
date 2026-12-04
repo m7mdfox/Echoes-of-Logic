@@ -63,6 +63,7 @@ flutter:
   #   - images/a_dot_ham.jpeg
   assets:
     - assets/maps/development/
+    - assets/maps/regions/pathmere/
     - assets/game_data/characters/
     - assets/images/characters/protagonist/animations/body/idle/
     - assets/images/characters/protagonist/animations/body/walk/
