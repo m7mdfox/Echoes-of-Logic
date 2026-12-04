@@ -13,7 +13,7 @@ void main() {
       final set = await repository.loadCharacterAnimationSet('protagonist');
 
       expect(set.characterId, 'protagonist');
-      expect(set.bodyAnimations, hasLength(6));
+      expect(set.bodyAnimations, hasLength(10));
       expect(set.reactions, isEmpty);
       expect(set.portraits, isEmpty);
 
@@ -30,13 +30,61 @@ void main() {
           .toSet();
       expect(walkFacings, {'down', 'left', 'right', 'up'});
 
+      // Verify idle covers all four facings with the static one-frame artwork.
+      final idleAnimations = set.bodyAnimations
+          .where((a) => a.state.value == 'idle' && a.facing != null)
+          .toList();
+      expect(idleAnimations.map((a) => a.facing!.value).toSet(), {
+        'down',
+        'left',
+        'right',
+        'up',
+      });
+      for (final animation in idleAnimations) {
+        expect(animation.frameKeys, hasLength(1));
+        expect(animation.loop, isTrue);
+        final atlas = set.atlasFor(animation.atlasPath);
+        expect(atlas.frameKeys, hasLength(1));
+        expect(atlas.imageWidth, 19);
+        expect(atlas.imageHeight, 38);
+        final frame = atlas.frame(animation.frameKeys.single);
+        expect(frame, isNotNull);
+        expect(frame!.width, 19);
+        expect(frame.height, 38);
+        expect(frame.durationMs, 100);
+      }
+
+      // The non-directional idle entry is intentionally preserved.
+      expect(
+        set.bodyAnimations.any(
+          (a) => a.state.value == 'idle' && a.facing == null,
+        ),
+        isTrue,
+      );
+
       // Verify atlas count matches unique references.
-      expect(set.atlases, hasLength(6));
+      expect(set.atlases, hasLength(10));
 
       // Verify each atlas loads and has frames.
       for (final atlas in set.atlases.values) {
         expect(atlas.frameKeys, isNotEmpty);
       }
+    });
+
+    test('protagonist manifest requires all four idle facings', () async {
+      final repository = AssetCharacterAnimationRepository(
+        textSource: RootBundleAssetTextSource(),
+      );
+      final set = await repository.loadCharacterAnimationSet('protagonist');
+
+      final idleRequirement = set.manifest.requirements.bodyRequirements
+          .firstWhere((requirement) => requirement.state.value == 'idle');
+      expect(idleRequirement.facings.map((facing) => facing.value).toSet(), {
+        'down',
+        'left',
+        'right',
+        'up',
+      });
     });
 
     test('loads turin manifest and atlases', () async {

@@ -1,10 +1,13 @@
 # Session Handoff
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04 (Phase 3A.6)
 
-- Branch: `main`, **in sync with `origin/main`** (both `078afa6`); nothing unpushed.
-- Latest commit: `078afa6` — `test(characters): expect full requirements path in duplicate-state failure.`
-- Working tree: clean (`git status -sb` reports only the branch line).
+- Branch: `main`, in sync with `origin/main` at `e1152c8` when Phase 3A.6 started.
+- Latest commit: `e1152c8` — `protagomist idle pngs` (four protagonist
+directional idle sprite pairs; unreferenced at that commit).
+- Working tree: **modified and uncommitted** — Phase 3A.6 changed six files
+(listed in "Phase 3A.6" below) plus this handoff. Nothing was staged, committed
+or pushed; the changes are left for review.
 
 ## How to use this document
 
@@ -38,9 +41,12 @@ Approved in `AGENTS.md`; do not change without explicit permission.
   quests come from dialogue; puzzle mechanics are not finalized.
 - **Persistence:** offline-first; local saves are primary; cloud sync is a future,
   optional feature.
-- **Protagonist overworld idle (decided 2026-12-04):** the non-directional combat
-  idle is intentionally used for standing still in the overworld for now; revisit
-  only if the user asks for a dedicated world idle.
+- **Protagonist overworld idle (decided 2026-12-04, implemented in Phase 3A.6):**
+  standing in the overworld uses the four one-frame directional idles committed in
+  `e1152c8`. They are the intended final idle artwork and are **deliberately
+  static**, not placeholders for a future animated idle. The original
+  non-directional combat `idle` entry stays in the manifest but is no longer
+  requested by the player.
 - **Protagonist sprite usage (decided 2026-12-04):** the protagonist sprite is
   stated by the user to be free to use.
 - **Art reference:** the Character Design Bible is referenced as canonical but is
@@ -160,10 +166,73 @@ cannot throw today) so that images are never orphaned if that changes.
 
 **Player wiring:** `EchoesGame` accepts optional `protagonistResources` and
 passes them to `PlayerComponent`, which requests `bodyAnimation(walk, facing:)`
-while moving and `bodyAnimation(idle)` (no facing) while standing, then renders
-the ticker's current frame. `FlameCharacterAnimationAdapter` remains a
-stateless, non-owning factory; `CharacterAnimationResources.dispose()` is the
-single disposal entry point and is idempotent.
+while moving and `bodyAnimation(idle, facing:)` while standing, where the facing
+is the player's last facing direction (`_facing`), then renders the ticker's
+current frame. `FlameCharacterAnimationAdapter` remains a stateless, non-owning
+factory; `CharacterAnimationResources.dispose()` is the single disposal entry
+point and is idempotent.
+
+### Phase 3A.6 — Protagonist directional idle
+
+Standing still now shows the facing-specific idle instead of the shared combat idle.
+No domain, codec, schema, repository or provider change was needed: the pipeline
+already models an optional `facing` per body animation (Turin has shipped a
+directional idle since Phase 3A.3.1).
+
+**Manifest** — `assets/game_data/characters/protagonist.json`:
+
+- The `idle` requirement now demands all four facings:
+  `{ "state": "idle", "facings": ["down", "left", "right", "up"] }`. A missing or
+  renamed directional idle therefore fails at load time instead of degrading at
+  runtime, so the player needs no fallback lookup.
+- Four body animations were added, mirroring Turin's structure: `idle_down`,
+  `idle_left`, `idle_right`, `idle_up` — each `state: "idle"`, an explicit
+  `facing`, atlas
+  `assets/images/characters/protagonist/animations/body/idle/idle_<facing>.json`,
+  one frame (`idle_<facing>.ase`) and `loop: true`.
+- The pre-existing non-directional `idle` entry (6 frames, `idle.json`) is kept
+  unchanged and deliberately not deleted; nothing requests it today.
+
+**Runtime** — `lib/game/components/player_component.dart`:
+
+- The animation key is now `walk/<facing>` or `idle/<facing>`, and the idle branch
+  calls `bodyAnimation(BodyAnimationState.idle, facing: facing)` using the existing
+  `_facing` field. No new facing state, no abstraction, no fallback.
+- `_facing` already survived stationary frames before this phase; the only change is
+  that the idle selection now reads it. Walking selection, movement maths, joystick
+  and input are untouched.
+- Spawn behaviour: `_facing` starts as `down`, so the first standing frame is
+  `idle/down` before any input.
+- Because the key includes the facing, a new facing after movement re-selects the
+  matching idle and recreates the ticker; a 1-frame animation makes this invisible.
+
+**Tests** — `test/unit/player_animation_test.dart`,
+`test/unit/character_animation_real_assets_test.dart`,
+`test/unit/character_flame_animation_real_assets_test.dart`,
+`test/unit/character_image_real_assets_test.dart` (details in "Test baseline").
+
+**Files changed in Phase 3A.6** (all uncommitted):
+
+| File | Purpose |
+| --- | --- |
+| `assets/game_data/characters/protagonist.json` | Four facing-specific idle entries; `facings` added to the idle requirement; original `idle` entry kept. |
+| `lib/game/components/player_component.dart` | Idle key and request follow `_facing`; doc comment updated. |
+| `test/unit/player_animation_test.dart` | Directional idle coverage (spawn, all four stops, facing change, single frame). |
+| `test/unit/character_animation_real_assets_test.dart` | New protagonist counts, directional idle metadata checks, requirement test. |
+| `test/unit/character_flame_animation_real_assets_test.dart` | Body-animation count assertion 6 -> 10 (the test already builds every entry). |
+| `test/unit/character_image_real_assets_test.dart` | Image count assertion 6 -> 10. |
+| `docs/development/SESSION_HANDOFF.md` | This documentation. |
+
+**Known limitations of this integration:**
+
+- Standing does not animate. That is the approved artwork, not a defect; do not
+  add frames or switch back to the combat idle without a new decision.
+- The non-directional `idle` entry now exists only as preserved content. If it is
+  ever removed, `idle.json`/`idle.png` become unreferenced staged art and must be
+  added to the list in "Known risks".
+- There is no runtime fallback. A character that lacks the requested facing gets
+  `null` from `bodyAnimation` and keeps its previous frame; the protagonist cannot
+  reach that state because its idle requirement enforces all four facings.
 
 ## Completed phases
 
@@ -186,10 +255,11 @@ single disposal entry point and is idempotent.
 | Phase 3A.4.2.4 — GameScreen test overrides | `6a9306c` | Shared `test/support` helper; four GameScreen widget tests override the loader instead of loading real assets under fake async. |
 | Phase 3A.4.2.5 — Codec test fix | `078afa6` | One-line fix: expected path `$.requirements.bodyStates`; the codec was correct. |
 | Phase 3A.4.3.1 — `CharacterImageSet` moved to `lib/services/assets` | `991865b` (rename) + `078afa6` (imports and doc) | Type now at `lib/services/assets/character_image_set.dart` (byte-identical); five imports repointed; `project_structure.md` `services/assets/` bullet updated. `lib/game` no longer imports `lib/data`. |
+| Phase 3A.6 — Protagonist directional idle | uncommitted (assets landed in `e1152c8`) | Four facing-specific idle entries plus an idle facing requirement in the protagonist manifest; player idle selection follows `_facing`; tests and handoff updated. |
 
-**Commit split for the last two rows:** `991865b` and `078afa6` together contain
-the move, the `project_structure.md` line, this handoff rewrite and the codec
-test fix. `991865b` is the rename **only** — its imports still point at the old
+**Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
+together contain the move, the `project_structure.md` line, this handoff rewrite
+and the codec test fix. `991865b` is the rename **only** — its imports still point at the old
 `lib/data/models/` path, so that commit does not compile on its own; `078afa6`
 adds the import edits and documents. Both commits carry the same message,
 `test(characters): expect full requirements path in duplicate-state failure.`,
@@ -207,7 +277,8 @@ loaded by the real asset pipeline.
 
 | Entry | Frames | Notes |
 | --- | --- | --- |
-| `idle/idle.json` | 6 | Single **non-directional** entry; all directions share it. It is the combat set's idle (sword pose), renamed from `animation/combat/idle.*` in `3fd1b38`. |
+| `idle/idle.json` | 6 | Single **non-directional** entry; all directions share it. It is the combat set's idle (sword pose), renamed from `animation/combat/idle.*` in `3fd1b38`. Kept intentionally in Phase 3A.6 but no longer requested by the player. |
+| `idle/idle_{down,left,right,up}.json` | 1 each | Directional overworld idle, added in `e1152c8` and referenced since Phase 3A.6. 19 x 38 frames at 100 ms, deliberately static. This is what standing uses. |
 | `walk/walk_{down,left,right,up}.json` | 4 each | |
 | `attack/attack.json` | 8 | `loop: false`. |
 
@@ -215,8 +286,10 @@ loaded by the real asset pipeline.
 (1 frame each), `body/walk/walk_{down,left,right,up}`, `reactions/charge`
 (14 frames), `reactions/surprised` (1 frame), and `portraits/{angry,for_real,happy,normal,sad,worried}`.
 
-Conventions: 64 x 64 body frame canvas, `<state>_<direction>` naming matching the
-positive-Y-down world convention, horizontal strips at 100 ms per frame,
+Conventions: body frame canvas is per character and per set (protagonist walk and
+directional idle 19 x 38, combat idle 36 x 38; Turin 64 x 64), `<state>_<direction>`
+naming matching the positive-Y-down world convention, horizontal strips at 100 ms
+per frame,
 `rotated:false`/`trimmed:false`, empty `frameTags` (state and facing come from
 file names), and `meta.image` absolute Windows paths that must not be used at
 runtime. Character manifests are `assets/game_data/characters/{protagonist,turin}.json`.
@@ -237,15 +310,27 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-03, working tree includes 3A.4.2.5)
+## Test baseline (verified 2026-12-04, working tree includes uncommitted Phase 3A.6)
 
 | Command | Output |
 | --- | --- |
 | `dart format --output=none --set-exit-if-changed lib test` | `Formatted 95 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+262: All tests passed!`, exit 0 |
+| `flutter test` | `+265: All tests passed!`, exit 0 |
 
-Previous counts recorded in this document (217, 237) are obsolete. Widget tests
+Phase 3A.6 moved the count from 262 to 265 and touched four test files:
+`player_animation_test.dart` (initial idle is `idle/down`; stopping after walking in
+all four directions; a later movement selects its own directional idle; the
+directional idle is a single 100 ms frame), `character_animation_real_assets_test.dart`
+(protagonist now reports 10 body animations and 10 atlases, four directional idles of
+one 19 x 38 frame at 100 ms, the preserved null-facing idle, and a new test that the
+idle requirement demands all four facings), and the count assertions in
+`character_flame_animation_real_assets_test.dart` and
+`character_image_real_assets_test.dart` (6 -> 10). Every directional idle is also
+built end to end by the real-asset Flame adapter test, which iterates all body
+animations.
+
+Previous counts recorded in this document (217, 237, 262) are obsolete. Widget tests
 that build real character resources must do so through `tester.runAsync` and
 override `characterAnimationResourcesLoaderProvider`; the shared helper is
 `test/support/character_animation_test_support.dart`.
@@ -262,6 +347,8 @@ the test; the codec was correct and unchanged.
    `animations/body/walk/`, are staged art for later work. Nothing references
    them (`protagonist.json` points only at `animations/body/...`, and only those
    folders are in `pubspec.yaml`), but they are intentional: do not delete them.
+   The four `idle/idle_<facing>` pairs are now referenced by the protagonist
+   manifest (Phase 3A.6) and are not part of this list.
 2. **Documentation drift:** `README.md` and `AppConstants.phaseLabel` still
    describe Phase 1, and `docs/architecture/overview.md` /
    `project_structure.md` describe earlier code states; only this handoff is kept
@@ -284,7 +371,7 @@ In `docs/architecture/project_structure.md` (found during 3A.4.3; the
 - "`game/echoes_game.dart` — root `FlameGame`; currently an empty world shell" —
   it now builds the world from `WorldDefinition`.
 - "Current tests: `game_event_bus_test.dart` (unit) and `app_boot_test.dart`
-  (widget)" — the suite is 262 tests.
+  (widget)" — the suite is 265 tests.
 - `data/` lists `datasources/`, while the tree has `lib/data/services/`
   (`asset_byte_source.dart`, `image_decoder.dart`).
 - `data/models/` is described as "persistence DTOs" — its only model was
@@ -292,7 +379,7 @@ In `docs/architecture/project_structure.md` (found during 3A.4.3; the
 
 ## Next recommended task
 
-Awaiting planner decision.
+Review the uncommitted Phase 3A.6 changes, then await planner decision.
 
 ## Session close-out rules
 

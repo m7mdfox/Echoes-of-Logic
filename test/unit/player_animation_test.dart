@@ -60,10 +60,10 @@ void main() {
     );
   }
 
-  test('idle selection uses null-facing idle', () {
+  test('initial idle uses the down facing before any input', () {
     final player = makePlayer(() => Vector2.zero());
     player.update(0.1);
-    expect(player.currentAnimationKey, 'idle');
+    expect(player.currentAnimationKey, 'idle/down');
     expect(player.currentFacing, CharacterFacing.down);
   });
 
@@ -128,8 +128,66 @@ void main() {
     expect(player.currentFacing, CharacterFacing.right);
     input = Vector2.zero();
     player.update(0.1);
-    expect(player.currentAnimationKey, 'idle');
+    expect(player.currentAnimationKey, 'idle/right');
     expect(player.currentFacing, CharacterFacing.right);
+  });
+
+  test('stopping after walking keeps the direction for idle', () {
+    final cases = <(Vector2, CharacterFacing, String)>[
+      (Vector2(0, 1), CharacterFacing.down, 'idle/down'),
+      (Vector2(-1, 0), CharacterFacing.left, 'idle/left'),
+      (Vector2(1, 0), CharacterFacing.right, 'idle/right'),
+      (Vector2(0, -1), CharacterFacing.up, 'idle/up'),
+    ];
+
+    for (final (input, facing, expectedKey) in cases) {
+      var currentInput = input;
+      final player = PlayerComponent(
+        movement: const PlayerMovement(),
+        readInput: () => currentInput,
+        collisionResolver: PlayerCollisionResolver(
+          worldBounds: WorldBounds.centered(width: 1000, height: 1000),
+          obstacles: const <Rect>[],
+        ),
+        position: Vector2.zero(),
+        characterResources: resources,
+      );
+
+      player.update(0.1);
+      expect(player.currentAnimationKey, 'walk/${facing.value}');
+
+      currentInput = Vector2.zero();
+      player.update(0.1);
+      expect(player.currentAnimationKey, expectedKey);
+      expect(player.currentFacing, facing);
+    }
+  });
+
+  test('a later movement selects the directional idle of the new facing', () {
+    var input = Vector2(1, 0);
+    final player = PlayerComponent(
+      movement: const PlayerMovement(),
+      readInput: () => input,
+      collisionResolver: PlayerCollisionResolver(
+        worldBounds: WorldBounds.centered(width: 1000, height: 1000),
+        obstacles: const <Rect>[],
+      ),
+      position: Vector2.zero(),
+      characterResources: resources,
+    );
+
+    player.update(0.1);
+    input = Vector2.zero();
+    player.update(0.1);
+    expect(player.currentAnimationKey, 'idle/right');
+
+    input = Vector2(0, -1);
+    player.update(0.1);
+    expect(player.currentAnimationKey, 'walk/up');
+    input = Vector2.zero();
+    player.update(0.1);
+    expect(player.currentAnimationKey, 'idle/up');
+    expect(player.currentFacing, CharacterFacing.up);
   });
 
   test('switching only changes key on change', () {
@@ -159,8 +217,13 @@ void main() {
     }
     expect(walkDown.loop, isTrue);
 
-    final idle = resources.bodyAnimation(BodyAnimationState.idle);
+    final idle = resources.bodyAnimation(
+      BodyAnimationState.idle,
+      facing: CharacterFacing.down,
+    );
     expect(idle!.loop, isTrue);
+    expect(idle.frames, hasLength(1));
+    expect(idle.frames.single.stepTime, closeTo(0.1, 1e-9));
   });
 
   test('player size remains 30x42', () {

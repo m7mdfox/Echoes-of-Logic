@@ -23,7 +23,7 @@ void main() {
       );
       final imageSet = await imageRepo.loadImageSet(animationSet);
 
-      expect(imageSet.length, 6);
+      expect(imageSet.length, 10);
 
       // Verify dimensions match atlas metadata.
       for (final entry in animationSet.atlases.entries) {

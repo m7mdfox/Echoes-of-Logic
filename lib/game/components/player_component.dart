@@ -59,8 +59,8 @@ class PlayerComponent extends PositionComponent {
   /// placeholder rendering is used.
   final CharacterAnimationResources? characterResources;
 
-  /// Currently selected animation key (`idle` or `walk/<facing>`), exposed for
-  /// tests and diagnostics.
+  /// Currently selected animation key (`walk/<facing>` or `idle/<facing>`),
+  /// exposed for tests and diagnostics.
   String? get currentAnimationKey => _currentKey;
 
   /// Current facing direction, retained while idle or blocked.
@@ -135,7 +135,9 @@ class PlayerComponent extends PositionComponent {
       _facing = facing;
     }
 
-    final String key = walking ? 'walk/${facing.value}' : 'idle';
+    final String key = walking
+        ? 'walk/${facing.value}'
+        : 'idle/${facing.value}';
     if (key != _currentKey) {
       _currentKey = key;
       if (walking) {
@@ -144,7 +146,10 @@ class PlayerComponent extends PositionComponent {
           facing: facing,
         );
       } else {
-        _currentAnimation = resources.bodyAnimation(BodyAnimationState.idle);
+        _currentAnimation = resources.bodyAnimation(
+          BodyAnimationState.idle,
+          facing: facing,
+        );
       }
       _ticker = _currentAnimation?.createTicker();
     }
