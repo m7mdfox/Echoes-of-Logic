@@ -14,121 +14,133 @@
       "left": -800,
       "top": -600,
       "width": 1600,
-      "height": 70
+      "height": 64
     },
     {
       "left": -800,
-      "top": 540,
+      "top": 488,
       "width": 1600,
-      "height": 60
+      "height": 112
     },
     {
-      "left": -168,
-      "top": -421,
-      "width": 66,
-      "height": 36
+      "left": -706,
+      "top": -312,
+      "width": 213,
+      "height": 169
     },
     {
-      "left": 284,
-      "top": -403,
-      "width": 66,
-      "height": 36
+      "left": -407,
+      "top": -278,
+      "width": 83,
+      "height": 112
     },
     {
-      "left": -448,
-      "top": -371,
-      "width": 66,
-      "height": 36
+      "left": -476,
+      "top": -418,
+      "width": 179,
+      "height": 95
     },
     {
-      "left": 40,
-      "top": -331,
-      "width": 66,
-      "height": 36
+      "left": -196,
+      "top": -468,
+      "width": 180,
+      "height": 98
     },
     {
-      "left": -226,
-      "top": -217,
-      "width": 66,
-      "height": 36
+      "left": 12,
+      "top": -378,
+      "width": 180,
+      "height": 96
     },
     {
-      "left": 320,
-      "top": -197,
-      "width": 66,
-      "height": 36
+      "left": -255,
+      "top": -264,
+      "width": 180,
+      "height": 95
     },
     {
-      "left": -546,
-      "top": 197,
-      "width": 66,
-      "height": 36
+      "left": 255,
+      "top": -450,
+      "width": 180,
+      "height": 95
     },
     {
-      "left": 252,
-      "top": 201,
-      "width": 66,
-      "height": 36
+      "left": 42,
+      "top": -260,
+      "width": 131,
+      "height": 120
     },
     {
-      "left": 534,
-      "top": 217,
-      "width": 66,
-      "height": 36
+      "left": 292,
+      "top": -244,
+      "width": 180,
+      "height": 96
     },
     {
-      "left": -20,
-      "top": 309,
-      "width": 66,
-      "height": 36
+      "left": 511,
+      "top": -501,
+      "width": 207,
+      "height": 205
     },
     {
-      "left": -596,
-      "top": 345,
-      "width": 66,
-      "height": 36
+      "left": 505,
+      "top": -209,
+      "width": 234,
+      "height": 103
     },
     {
-      "left": -320,
-      "top": 349,
-      "width": 66,
-      "height": 36
+      "left": -338,
+      "top": -185,
+      "width": 29,
+      "height": 25
     },
     {
-      "left": 428,
-      "top": 359,
-      "width": 66,
-      "height": 36
+      "left": -80,
+      "top": 78,
+      "width": 104,
+      "height": 114
     },
     {
-      "left": -703,
-      "top": -309,
-      "width": 208,
-      "height": 53
+      "left": -574,
+      "top": 150,
+      "width": 181,
+      "height": 98
     },
     {
-      "left": 547,
-      "top": -492,
-      "width": 153,
-      "height": 66
+      "left": 222,
+      "top": 154,
+      "width": 184,
+      "height": 96
     },
     {
-      "left": -403,
-      "top": -237,
-      "width": 75,
-      "height": 69
+      "left": 506,
+      "top": 170,
+      "width": 180,
+      "height": 97
     },
     {
-      "left": 482,
-      "top": -170,
-      "width": 281,
-      "height": 51
+      "left": -49,
+      "top": 261,
+      "width": 182,
+      "height": 96
     },
     {
-      "left": -208,
-      "top": 546,
-      "width": 192,
-      "height": 36
+      "left": -624,
+      "top": 298,
+      "width": 179,
+      "height": 95
+    },
+    {
+      "left": -349,
+      "top": 301,
+      "width": 180,
+      "height": 96
+    },
+    {
+      "left": 400,
+      "top": 312,
+      "width": 179,
+      "height": 95
     }
   ],
   "backgroundImageAsset": "assets/maps/regions/pathmere/Village_1.png"

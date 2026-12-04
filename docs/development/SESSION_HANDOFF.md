@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-04 (Phase 3C.1 — Pathmere Village_1 map integration)
+Last updated: 2026-12-04 (Phase 3C.2 — Full building/sign/perimeter collision areas)
 
 - Branch: `main`.
 - Latest commit: `f1d865de1a548ed69e875379d958a097d3d0e9a4` —
@@ -301,6 +301,18 @@ stuck/idle against obstacles, not cutting through geometry.
   in `Positioned.fill` inside a `Stack`; `SafeArea` is applied only to the back
   button and status indicator overlays.
 
+### 3B.1.4 correction (same phase, no new phase)
+
+- Restored translucent dark background paint `Color(0x66101820)` and translucent
+  light knob paint `Color(0xCCE6E2D3)` in `VirtualJoystick`.
+- `_applyScale` now updates both `radius` and `size` (`Vector2.all(radius * 2)`)
+  for `background` and `knob`, and keeps `knobRadius` strictly smaller than
+  `background.radius` (34*s + 22*s <= 56*s) so the knob travels inside the outer
+  circle.
+- Added size/paint/travel consistency assertions to
+  `test/widget/virtual_joystick_test.dart`. Test count 293.
+- Validation: format exit 0, analyze 0 issues, tests 293 passed, debug APK built.
+
 ### 3B.1.2 correction (same phase, no new phase)
 
 - Root cause: animation state used an exact-zero check (`Vector2.isZero()`) on the resolver
@@ -310,6 +322,18 @@ stuck/idle against obstacles, not cutting through geometry.
   moving when the resolved step exceeds it. Idle preserves the last facing.
 - Added regression tests for blocked movement, stopping distance, facing preservation, noise
   immunity, and walking while catching up. Test count 280.
+
+### Phase 3C.2 — Full building, sign, and perimeter solid collision (uncommitted)
+
+- Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
+  bounding boxes measured from `Village_1.png` (22 solid areas: top/bottom perimeters,
+  13 mint houses, left storefront, bakery, cafe, two-story wooden house, welcome sign,
+  shop tent, lamp post).
+- Top perimeter height 64px, bottom perimeter starts at pixel y=1088 (world top 488).
+- Spawn remains (450, 0); Turin trailing spawn (450, -48) clear of all solids.
+- Strengthened `pathmere_world_definition_test.dart`: >=18 solids, no duplicates,
+  sample centers blocked, road corridor and spawns walkable.
+- Validation: format exit 0, analyze 0 issues, tests 296 passed, debug APK built.
 
 ### Phase 3C.1 — Pathmere Village_1 map integration (uncommitted)
 

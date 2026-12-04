@@ -1,18 +1,23 @@
 import 'dart:io';
 
 import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('pathmere village world definition', () {
-    test('parses the authored JSON with 1600x1200 bounds and clear spawns', () {
+    late final WorldDefinition definition;
+
+    setUpAll(() {
       final file = File('assets/maps/regions/pathmere/pathmere_village_1.json');
       final source = file.readAsStringSync();
       const codec = WorldDefinitionJsonCodec();
-      final definition = codec.decode(source);
+      definition = codec.decode(source);
+    });
 
+    test('parses the authored JSON with 1600x1200 bounds and clear spawns', () {
       expect(definition.id, 'pathmere_village_1');
       expect(definition.bounds.width, closeTo(1600, 1e-9));
       expect(definition.bounds.height, closeTo(1200, 1e-9));
@@ -33,6 +38,60 @@ void main() {
       final turinX = definition.spawnPoint.x;
       final turinY = definition.spawnPoint.y - 48;
       expect(inAnySolid(turinX, turinY), isFalse);
+    });
+
+    test('contains full-structure solids (at least 18, no duplicates)', () {
+      expect(definition.solidAreas.length, greaterThanOrEqualTo(18));
+      expect(
+        definition.solidAreas
+            .map((s) => (s.left, s.top, s.width, s.height))
+            .toSet()
+            .length,
+        definition.solidAreas.length,
+      );
+    });
+
+    test('blocks sample points inside structures and borders', () {
+      bool inAnySolid(double x, double y) => definition.solidAreas.any(
+        (s) => x >= s.left && x < s.right && y >= s.top && y < s.bottom,
+      );
+
+      // Top and bottom perimeter borders.
+      expect(inAnySolid(0, -568), isTrue);
+      expect(inAnySolid(0, 544), isTrue);
+
+      // Full building/sign bounding boxes (sample centers).
+      expect(inAnySolid(-599.5, -227.5), isTrue); // left storefront
+      expect(inAnySolid(-365.5, -222), isTrue); // bakery
+      expect(inAnySolid(-386.5, -370.5), isTrue); // mint house
+      expect(inAnySolid(12, -330), isTrue); // mint house
+      expect(inAnySolid(107.5, -200), isTrue); // cafe
+      expect(inAnySolid(614.5, -398.5), isTrue); // wooden house
+      expect(inAnySolid(622, -157.5), isTrue); // welcome sign
+      expect(inAnySolid(-28, 135), isTrue); // shop tent
+      expect(inAnySolid(-574 + 90, 150 + 49), isTrue); // south mint house
+    });
+
+    test('keeps the main road corridor and spawns walkable', () {
+      bool inAnySolid(double x, double y) => definition.solidAreas.any(
+        (s) => x >= s.left && x < s.right && y >= s.top && y < s.bottom,
+      );
+
+      for (var x = -700; x <= 700; x += 50) {
+        expect(
+          inAnySolid(x.toDouble(), 0),
+          isFalse,
+          reason: 'road blocked at $x',
+        );
+      }
+      expect(
+        inAnySolid(definition.spawnPoint.x, definition.spawnPoint.y),
+        isFalse,
+      );
+      expect(
+        inAnySolid(definition.spawnPoint.x, definition.spawnPoint.y - 48),
+        isFalse,
+      );
     });
   });
 }
