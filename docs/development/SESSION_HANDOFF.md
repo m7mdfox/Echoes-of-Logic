@@ -1,16 +1,17 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 4A.1 — Interactive triggers and dialogue foundation)
+Last updated: 2026-12-05 (Phase 4B.1 — Overworld HUD and inventory shell)
 
 - Branch: `main`.
-- Latest commit: `1c214e2` —
-  `fix(world): expand Pathmere solid areas to full building and sign bounds`
-  (Phase 3C.2). Phase 3B.1.4 is `968aaf5`.
+- Latest commit: `77e6d60` —
+  `feat(dialogue): add world interaction triggers and dialogue overlay system`
+  (Phase 4A.1). Phase 3C.2 is `1c214e2`.
 - Origin: no commits pushed in this session; local `main` is ahead of
-  `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 4A.1 interaction zones,
-  dialogue content, command channel, engine proximity/gating, dialogue UI, and
-  tests. Nothing was staged, committed or pushed by the agent.
+  `origin/main` by one commit.
+- Working tree: **modified and uncommitted** — Phase 4B.1 movement gate,
+  optional world HUD metadata, inventory domain/controller, HUD and inventory
+  overlays, screen wiring and tests. Nothing was staged, committed or pushed by
+  the agent.
 
 ## How to use this document
 
@@ -359,6 +360,44 @@ stuck/idle against obstacles, not cutting through geometry.
 - Validation: format exit 0, analyze 0 issues, 332 tests passed, debug APK
   built.
 
+### Phase 4B.1 — Overworld HUD and inventory shell (uncommitted)
+
+- `MovementGate` (`lib/core/commands/movement_gate.dart`) is now the single
+  movement-pause coordinator. Each overlay pauses with its own owner token and
+  the engine receives `SetPlayerMovementEnabled` only on the 0 -> 1 and 1 -> 0
+  transitions, so closing one overlay can never resume movement another still
+  holds. `movementGateProvider` binds it to `gameCommandBusProvider`, and
+  `DialogueController` pauses/resumes through the gate (`this` as owner) instead
+  of sending the command directly.
+- `WorldDefinition` gained optional `displayName` and `objectiveLabel`
+  (optional, blank rejected). The schema v1 codec parses them
+  backward-compatibly: absent fields stay `null`, present labels are trimmed,
+  and failures report `$.displayName` / `$.objectiveLabel` with `invalid_type`
+  or `invalid_value`. Pathmere is authored as `Pathmere` /
+  `Explore the village`; no schema bump was needed.
+- New pure-Dart inventory feature: `domain/item_effect.dart` (sealed
+  `ItemEffect`, `RestoreHealthEffect`), `domain/inventory_item.dart`,
+  `domain/inventory_stack.dart`, and `application/inventory_controller.dart`
+  (`InventoryState` with `stacks`, `selectedItemId`, `isOpen`, `selected`,
+  `isEmpty`, `canUseSelected`; `InventoryController` with `open`, `close`,
+  `add`, `select`, `consumeSelected`). The bag starts genuinely empty: nothing
+  seeds items, and nothing applies a consumed effect yet (that belongs to the
+  future health/combat system).
+- `OverworldHudOverlay` renders the `Region — Objective` pill plus an Inventory
+  button in the top-right `SafeArea`; `InventoryOverlay` renders a modal scrim
+  and panel with either the empty state or the stack list, selected item details,
+  a Use button disabled unless the selection has an effect, and Close. Both
+  reuse the dialogue panel's `deepSlate`/`ember`/`parchment` language.
+- `GameScreen` hides the HUD and the Interact button while the inventory is open,
+  mounts the inventory only when no dialogue is visible (and vice versa), and
+  schedules `close()` by microtask on unmount so movement cannot stay paused.
+- No changes to `PlayerComponent`, `TurinComponent`, `VirtualJoystick`,
+  `EchoesGame`, or any asset loader. No item JSON loader, NPCs, quest tracking or
+  combat were added.
+- Validation: `dart format --output=none --set-exit-if-changed lib test` 0
+  changed (143 files), `flutter analyze` 0 issues, `flutter test` 373 passed,
+  `flutter build apk --debug` succeeded.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (uncommitted)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -541,7 +580,7 @@ In `docs/architecture/project_structure.md` (found during 3A.4.3; the
 
 ## Next recommended task
 
-Review the uncommitted Phase 4A.1 changes, then await planner decision.
+Review the uncommitted Phase 4B.1 changes, then await planner decision.
 
 ## Session close-out rules
 

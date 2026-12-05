@@ -90,6 +90,42 @@ void main() {
     });
   });
 
+  group('optional HUD metadata', () {
+    test('decodes trimmed display name and objective label', () {
+      final json = baseJson()
+        ..['displayName'] = '  Pathmere  '
+        ..['objectiveLabel'] = 'Explore the village';
+
+      final definition = codec.decode(jsonEncode(json));
+
+      expect(definition.displayName, 'Pathmere');
+      expect(definition.objectiveLabel, 'Explore the village');
+    });
+
+    test('defaults both labels to null when omitted', () {
+      final definition = codec.decode(jsonEncode(baseJson()));
+
+      expect(definition.displayName, isNull);
+      expect(definition.objectiveLabel, isNull);
+    });
+
+    test('rejects a non-string label', () {
+      expectFailure(
+        source: jsonEncode(baseJson()..['displayName'] = 5),
+        code: 'invalid_type',
+        path: r'$.displayName',
+      );
+    });
+
+    test('rejects a blank label', () {
+      expectFailure(
+        source: jsonEncode(baseJson()..['objectiveLabel'] = '   '),
+        code: 'invalid_value',
+        path: r'$.objectiveLabel',
+      );
+    });
+  });
+
   group('malformed input', () {
     test('rejects malformed JSON text', () {
       final failure = decodeFailure('{"schemaVersion":');

@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "pathmere_village_1",
+  "displayName": "Pathmere",
+  "objectiveLabel": "Explore the village",
   "bounds": {
     "width": 1600,
     "height": 1200

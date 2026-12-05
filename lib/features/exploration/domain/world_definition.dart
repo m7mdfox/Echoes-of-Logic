@@ -22,6 +22,8 @@ final class WorldDefinition {
     Iterable<WorldInteractionZone> interactionZones =
         const <WorldInteractionZone>[],
     this.backgroundImageAsset,
+    this.displayName,
+    this.objectiveLabel,
   }) : _solidAreas = List<WorldSolidArea>.unmodifiable(solidAreas),
        _interactionZones = List<WorldInteractionZone>.unmodifiable(
          interactionZones,
@@ -56,6 +58,14 @@ final class WorldDefinition {
         );
       }
     }
+    _requireNonBlankLabel(displayName, 'displayName');
+    _requireNonBlankLabel(objectiveLabel, 'objectiveLabel');
+  }
+
+  static void _requireNonBlankLabel(String? value, String name) {
+    if (value != null && value.trim().isEmpty) {
+      throw ArgumentError.value(value, name, 'must not be blank');
+    }
   }
 
   /// Stable identity of the world, used to tell definitions apart.
@@ -75,6 +85,18 @@ final class WorldDefinition {
   /// domain layer only stores the path string; loading and ownership live in
   /// the engine/application layers.
   final String? backgroundImageAsset;
+
+  /// Optional player-facing region name shown by the overworld HUD.
+  ///
+  /// `null` means the world content does not name its region; presentation then
+  /// falls back to whatever else is authored. The domain only stores the text.
+  final String? displayName;
+
+  /// Optional player-facing objective line shown by the overworld HUD.
+  ///
+  /// `null` when no objective is authored yet; no objective state is tracked
+  /// here because quest tracking is not implemented.
+  final String? objectiveLabel;
 
   /// Solid areas in definition order. Overlapping areas are allowed; exact
   /// duplicates are rejected by the constructor.

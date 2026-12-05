@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers/game_providers.dart';
-import '../../../core/commands/game_command.dart';
 import '../domain/dialogue_sequence.dart';
 
 /// An open dialogue and its current line.
@@ -19,8 +18,8 @@ final class DialogueSession {
 /// Loads dialogue content and owns the current dialogue session.
 ///
 /// Movement is paused only after a sequence loads successfully, then resumed
-/// when the dialogue closes. The engine receives that intent through
-/// [GameCommandBus], never through a Flutter widget reaching into Flame.
+/// when the dialogue closes. The pause is held through `MovementGate`, so an
+/// open inventory keeps movement paused even if the dialogue closes first.
 final class DialogueController extends AsyncNotifier<DialogueSession?> {
   int _openRequestId = 0;
 
@@ -40,9 +39,7 @@ final class DialogueController extends AsyncNotifier<DialogueSession?> {
       if (requestId != _openRequestId) {
         return;
       }
-      ref
-          .read(gameCommandBusProvider)
-          .send(const SetPlayerMovementEnabled(enabled: false));
+      ref.read(movementGateProvider).pause(this);
       state = AsyncData<DialogueSession?>(
         DialogueSession(sequence: sequence, lineIndex: 0),
       );
@@ -78,9 +75,7 @@ final class DialogueController extends AsyncNotifier<DialogueSession?> {
     final wasOpen = state.value != null;
     state = const AsyncData<DialogueSession?>(null);
     if (wasOpen) {
-      ref
-          .read(gameCommandBusProvider)
-          .send(const SetPlayerMovementEnabled(enabled: true));
+      ref.read(movementGateProvider).resume(this);
     }
   }
 }

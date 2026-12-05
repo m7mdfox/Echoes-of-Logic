@@ -31,6 +31,8 @@ final class WorldDefinitionJsonCodec {
     'solidAreas',
     'interactionZones',
     'backgroundImageAsset',
+    'displayName',
+    'objectiveLabel',
   ];
   static const List<String> _boundsFields = <String>['width', 'height'];
   static const List<String> _spawnFields = <String>['x', 'y'];
@@ -87,6 +89,8 @@ final class WorldDefinitionJsonCodec {
     final backgroundImageAsset = root.containsKey('backgroundImageAsset')
         ? readJsonString(root, 'backgroundImageAsset', jsonDocumentRoot)
         : null;
+    final displayName = _decodeOptionalLabel(root, 'displayName');
+    final objectiveLabel = _decodeOptionalLabel(root, 'objectiveLabel');
 
     return _buildDefinition(
       id: id,
@@ -95,7 +99,28 @@ final class WorldDefinitionJsonCodec {
       solidAreas: solidAreas,
       interactionZones: interactionZones,
       backgroundImageAsset: backgroundImageAsset,
+      displayName: displayName,
+      objectiveLabel: objectiveLabel,
     );
+  }
+
+  /// Reads an optional player-facing label, `null` when the field is omitted.
+  ///
+  /// Present labels are trimmed, and a blank one is rejected rather than
+  /// rendered as an empty HUD pill.
+  String? _decodeOptionalLabel(Map<String, Object?> root, String key) {
+    if (!root.containsKey(key)) {
+      return null;
+    }
+    final path = jsonChildPath(jsonDocumentRoot, key);
+    final label = readJsonString(root, key, jsonDocumentRoot).trim();
+    if (label.isEmpty) {
+      throw ContentFailure(
+        '$path: expected a non-empty string',
+        code: 'invalid_value',
+      );
+    }
+    return label;
   }
 
   WorldBounds _decodeBounds(Map<String, Object?> map) {
@@ -196,6 +221,8 @@ final class WorldDefinitionJsonCodec {
     required List<WorldSolidArea> solidAreas,
     required List<WorldInteractionZone> interactionZones,
     String? backgroundImageAsset,
+    String? displayName,
+    String? objectiveLabel,
   }) {
     try {
       return WorldDefinition(
@@ -205,6 +232,8 @@ final class WorldDefinitionJsonCodec {
         solidAreas: solidAreas,
         interactionZones: interactionZones,
         backgroundImageAsset: backgroundImageAsset,
+        displayName: displayName,
+        objectiveLabel: objectiveLabel,
       );
     } on ArgumentError catch (error) {
       throw invalidJsonValue(_definitionPath(error), error);
@@ -224,6 +253,8 @@ final class WorldDefinitionJsonCodec {
     'spawnPoint' => r'$.spawn',
     'solidAreas' => r'$.solidAreas',
     'interactionZones' => r'$.interactionZones',
+    'displayName' => r'$.displayName',
+    'objectiveLabel' => r'$.objectiveLabel',
     _ => jsonDocumentRoot,
   };
 }

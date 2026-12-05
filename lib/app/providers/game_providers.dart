@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/commands/game_command_bus.dart';
+import '../../core/commands/movement_gate.dart';
 import '../../core/events/game_event_bus.dart';
 import '../../data/repositories/asset_dialogue_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
@@ -32,6 +33,14 @@ final gameCommandBusProvider = Provider<GameCommandBus>((ref) {
   ref.onDispose(bus.dispose);
   return bus;
 });
+
+/// Coordinates player-movement pauses requested by independent overlays.
+///
+/// Dialogue and inventory pause with their own owner token, so closing one
+/// never resumes movement the other still holds paused.
+final movementGateProvider = Provider<MovementGate>(
+  (ref) => MovementGate(ref.watch(gameCommandBusProvider)),
+);
 
 /// Loads authored world content from the bundled asset pipeline.
 ///

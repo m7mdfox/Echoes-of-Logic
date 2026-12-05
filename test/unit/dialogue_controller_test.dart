@@ -123,6 +123,29 @@ void main() {
     expect(commands, isEmpty);
   });
 
+  test('closing dialogue keeps movement paused for another owner', () async {
+    final container = containerWith(_FakeDialogueRepository());
+    final controller = container.read(dialogueControllerProvider.notifier);
+    final gate = container.read(movementGateProvider);
+
+    gate.pause('inventory');
+    await controller.open('pathmere_welcome_sign');
+    await flushCommands();
+
+    expect(commands, hasLength(1), reason: 'pause is already held');
+
+    controller.close();
+    await flushCommands();
+
+    expect(commands, hasLength(1), reason: 'inventory still holds the pause');
+
+    gate.resume('inventory');
+    await flushCommands();
+
+    expect(commands, hasLength(2));
+    expect((commands.last as SetPlayerMovementEnabled).enabled, isTrue);
+  });
+
   test('close while loading cancels the late load', () async {
     final repository = _FakeDialogueRepository();
     final container = containerWith(repository);

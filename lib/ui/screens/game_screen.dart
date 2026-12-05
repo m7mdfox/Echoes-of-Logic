@@ -12,9 +12,12 @@ import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
 import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/exploration/domain/world_definition.dart';
+import '../../features/inventory/application/inventory_controller.dart';
 import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
 import '../overlays/dialogue_overlay.dart';
+import '../overlays/inventory_overlay.dart';
+import '../overlays/overworld_hud_overlay.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
@@ -83,11 +86,14 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   EchoesGame? _game;
   late final DialogueController _dialogueController;
   bool _dialogueOpen = false;
+  late final InventoryController _inventoryController;
+  bool _inventoryOpen = false;
 
   @override
   void initState() {
     super.initState();
     _dialogueController = ref.read(dialogueControllerProvider.notifier);
+    _inventoryController = ref.read(inventoryControllerProvider.notifier);
     _loadResources();
   }
 
@@ -206,6 +212,12 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       final controller = _dialogueController;
       Future<void>.microtask(controller.close);
     }
+    // Same pattern for the inventory: releasing its movement pause cannot run
+    // during unmount, so it is scheduled after the frame.
+    if (_inventoryOpen) {
+      final inventoryController = _inventoryController;
+      Future<void>.microtask(inventoryController.close);
+    }
     _eventSubscription?.cancel();
     // Reaches only a game that never got a `GameWidget`. In the normal path the
     // game widget is already disposed here — children unmount before their
@@ -238,6 +250,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     final dialogueVisible =
         dialogue.isLoading || dialogue.hasError || dialogue.value != null;
     _dialogueOpen = dialogueVisible;
+    final inventory = ref.watch(inventoryControllerProvider);
+    final inventoryOpen = inventory.isOpen;
+    _inventoryOpen = inventoryOpen;
     final activeInteraction = _activeInteraction;
     return Stack(
       children: <Widget>[
@@ -260,7 +275,21 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
             ),
           ),
         ),
-        if (activeInteraction != null && !dialogueVisible)
+        if (!dialogueVisible && !inventoryOpen)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, right: 24),
+                child: OverworldHudOverlay(
+                  displayName: widget.definition.displayName,
+                  objectiveLabel: widget.definition.objectiveLabel,
+                  onOpenInventory: _inventoryController.open,
+                ),
+              ),
+            ),
+          ),
+        if (activeInteraction != null && !dialogueVisible && !inventoryOpen)
           SafeArea(
             child: Align(
               alignment: Alignment.bottomRight,
@@ -276,6 +305,13 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
                 ),
               ),
             ),
+          ),
+        if (inventoryOpen && !dialogueVisible)
+          InventoryOverlay(
+            state: inventory,
+            onSelect: _inventoryController.select,
+            onUse: _inventoryController.consumeSelected,
+            onClose: _inventoryController.close,
           ),
         if (dialogueVisible)
           DialogueOverlay(

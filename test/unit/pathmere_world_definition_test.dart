@@ -19,6 +19,8 @@ void main() {
 
     test('parses the authored JSON with 1600x1200 bounds and clear spawns', () {
       expect(definition.id, 'pathmere_village_1');
+      expect(definition.displayName, 'Pathmere');
+      expect(definition.objectiveLabel, 'Explore the village');
       expect(definition.bounds.width, closeTo(1600, 1e-9));
       expect(definition.bounds.height, closeTo(1200, 1e-9));
       expect(
