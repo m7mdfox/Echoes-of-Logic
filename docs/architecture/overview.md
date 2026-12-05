@@ -12,20 +12,22 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the intended structure. Only the Phase 1 shell exists
-in code; later sections state explicitly what is planned.
+This document describes the architecture as implemented through Phase 4B.1
+(overworld HUD and inventory shell). Sections that are still planned say so
+explicitly.
 
 ## Layers
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ Presentation                                                 │
-│   lib/app, lib/ui, features/*/presentation                   │
-│   Flutter widgets, screens, overlays, Riverpod state          │
+│   lib/app, lib/ui, features/*/application                    │
+│   Flutter widgets, screens, overlays, Riverpod state         │
 ├──────────────────────────────────────────────────────────────┤
 │ Game engine                                                  │
 │   lib/game                                                   │
-│   Flame game, world, camera, input, collision, effects       │
+│   Flame game, world, characters, camera, input, collision,   │
+│   interaction, movement, effects                             │
 ├──────────────────────────────────────────────────────────────┤
 │ Domain                                                       │
 │   features/*/domain                                          │
@@ -34,7 +36,8 @@ in code; later sections state explicitly what is planned.
 ├──────────────────────────────────────────────────────────────┤
 │ Data                                                         │
 │   lib/data                                                   │
-│   Drift database, DTOs, datasources, repository implementations│
+│   Repository implementations, schema-v1 codecs, asset byte   │
+│   and text sources, image decoding (Drift/SQLite planned)    │
 ├──────────────────────────────────────────────────────────────┤
 │ Platform services                                            │
 │   lib/services                                               │
@@ -42,33 +45,37 @@ in code; later sections state explicitly what is planned.
 ├──────────────────────────────────────────────────────────────┤
 │ Core                                                         │
 │   lib/core                                                   │
-│   Constants, failures, events, extensions, utilities         │
+│   Constants, failures, events, commands, extensions, utils   │
 └──────────────────────────────────────────────────────────────┘
 ```
 
 ### Responsibilities
 
-**Presentation (`lib/app`, `lib/ui`, `features/*/presentation`)** owns Flutter
+**Presentation (`lib/app`, `lib/ui`, `features/*/application`)** owns Flutter
 widgets, layout, accessibility, routing and application state. It renders
 `AsyncValue`s, collects input and issues explicit commands. It does not contain
 game rules, database access or direct manipulation of Flame components.
 
 **Game engine (`lib/game`)** owns everything that must run inside the Flame
-update loop: the `FlameGame`, world composition, camera behaviour, input
-adapters, collision detection and visual effects. It is a technical layer, not
-a home for game rules. It depends on domain contracts, never on Flutter
-widgets, repositories or a database.
+update loop: the `FlameGame`, world composition, character rendering, camera
+behaviour, input adapters, collision detection, interaction proximity,
+companion movement and visual effects. It is a technical layer, not a home for
+game rules. It depends on domain contracts, never on Flutter widgets,
+repositories or a database.
 
 **Domain (`features/*/domain`)** is pure Dart. It defines entities, value
 objects, invariants, combat/quest/dialogue rules and repository interfaces. It
 has no Flutter, Flame, Drift or HTTP imports. Domain code is the most heavily
 unit-tested layer.
 
-**Data (`lib/data`)** implements persistence and serialization: Drift tables
-and DAOs under `database/`, DTOs under `models/`, JSON/file loaders under
-`datasources/`, repository implementations under `repositories/`, and
-encode/decode helpers under `serialization/`. It maps infrastructure errors
-into `AppFailure` types from `lib/core/errors/`.
+**Data (`lib/data`)** implements content access and serialization:
+repository implementations under `repositories/`
+(`AssetWorldDefinitionRepository`, `AssetCharacterAnimationRepository`,
+`AssetCharacterImageRepository`, `AssetDialogueRepository`); schema-v1 codecs
+and JSON reading helpers under `serialization/`; `AssetByteSource` and
+`ImageDecoder` under `services/`. Drift tables and DAOs (`database/`) and
+persistence DTOs (`models/`) are reserved for the save layer. It maps
+infrastructure errors into `AppFailure` types from `lib/core/errors/`.
 
 **Platform services (`lib/services`)** wrap device capabilities with narrow
 interfaces: audio playback, save coordination, asset catalogues, connectivity
@@ -76,8 +83,8 @@ probing and future cloud synchronisation. Services are injected through
 Riverpod, never called as global singletons.
 
 **Core (`lib/core`)** contains dependency-free building blocks: constants,
-route paths, typed failures, the game event contract and small utilities.
-Nothing in `core` may import `features`, `data` or `ui`.
+route paths, typed failures, the event and command contracts, and small
+utilities. Nothing in `core` may import `features`, `data` or `ui`.
 
 ## Flutter UI ↔ Flame communication
 
@@ -85,33 +92,40 @@ The boundary is deliberate and bidirectional only through explicit contracts.
 
 ### Engine → UI
 
-The engine publishes immutable events to `GameEventBus`
-(`lib/core/events/`). In Phase 1 the bus carries `GameReady` when
-`EchoesGame.onLoad` completes. `GameScreen` subscribes with a `StreamBuilder`
-and the bus is provided by `gameEventBusProvider`.
+The engine publishes immutable events to `GameEventBus` (`lib/core/events/`),
+provided by `gameEventBusProvider`. `EchoesGame` emits `GameReady` when
+`onLoad` completes and `GameLoadFailed` on setup failure;
+`InteractionAvailable` and `InteractionUnavailable` report walk-up trigger
+changes carrying only the trigger id, dialogue id and prompt label.
+`_WorldGameViewState` subscribes with `eventBus.events.listen(_onGameEvent)` and
+folds each event into widget state.
 
-Future events (dialogue opened, quest updated, combat started) are added as
-new `GameEvent` subtypes. They must carry plain data or domain entities, never
-Flame component references.
+New events (quest updated, combat started) are added as further `GameEvent`
+subtypes. They must carry plain data or domain entities, never Flame component
+references.
 
 ### UI → engine
 
-UI-originated intent (pause, interact, open inventory) will go through an
-application-level command/controller object created by `lib/app/providers/`.
-Screens call commands; commands validate and forward to the game session.
-Screens must not call `find`, mutate component fields or reach into the Flame
-component tree.
+UI-originated intent travels the other way through `lib/core/commands/`:
 
-Phase 1 establishes only the engine-to-UI direction. The command channel is
-introduced when the first interaction exists, so no speculative abstraction is
-shipped now.
+| Type | Responsibility |
+| --- | --- |
+| `GameCommand` | Sealed command contract. `SetPlayerMovementEnabled` is the only command today. |
+| `GameCommandBus` | Broadcast channel; `EchoesGame` subscribes and applies commands. |
+| `MovementGate` | Coordinates pauses from independent owners and sends a command only on the 0 -> 1 and 1 -> 0 transitions. |
+
+Screens never call `find`, mutate component fields or reach into the Flame
+component tree. They go through controllers (`DialogueController`,
+`InventoryController`) that own UI-facing state and translate intent into
+commands. `movementGateProvider` holds the shared gate, so closing a dialogue
+cannot resume movement that an open inventory still holds.
 
 ### Hosting
 
-`GameWidget` is hosted by `GameScreen`. Flutter widgets can be layered above
-the game as overlays (`lib/ui/overlays/`), which is the intended place for HUD,
-dialogue boxes and menus. Overlays read application state; they do not own
-simulation state.
+`GameWidget` is hosted by `GameScreen`. Flutter widgets are layered above the
+game as overlays in `lib/ui/overlays/`: `OverworldHudOverlay` (region/objective
+pill and inventory button), `DialogueOverlay` and `InventoryOverlay`. Overlays
+read application state and report intent; they do not own simulation state.
 
 ## Keeping domain logic engine-independent
 
@@ -127,7 +141,8 @@ simulation state.
 ## Repositories
 
 - A repository contract is declared in the owning feature's domain layer
-  (for example `features/inventory/domain/inventory_repository.dart`).
+  (for example `features/exploration/domain/world_definition_repository.dart`
+  or `features/dialogue/domain/dialogue_repository.dart`).
 - Implementations live in `lib/data/repositories/` and depend on datasources.
 - Riverpod providers in `lib/app/providers/` or feature presentation code bind
   the interface to an implementation.
@@ -135,6 +150,21 @@ simulation state.
   cloud sync layer can swap data sources without touching features.
 - Repositories return domain entities or typed `AppFailure`s; raw JSON and
   Drift rows never cross into presentation.
+
+## Composition layer (`lib/app/loaders/`)
+
+`lib/app/loaders/` is the only place that binds `lib/data/` adapters to
+`lib/game/` contracts, because neither layer may import the other:
+
+| Loader | Binds |
+| --- | --- |
+| `AssetCharacterAnimationResourcesLoader` | `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`, `RootBundleAssetTextSource`, `RootBundleAssetByteSource`, `FlutterImageDecoder` → `CharacterAnimationResources` |
+| `AssetMapImageLoader` | `RootBundleAssetByteSource`, `FlutterImageDecoder` → `ui.Image` for the world map |
+
+Loaders cache nothing and hand ownership to the caller: `GameScreen` transfers
+character resources to `EchoesGame` and disposes anything it still owns on a
+failure path. `characterAnimationResourcesLoaderProvider` and
+`mapImageLoaderProvider` expose them to the screen.
 
 ## Offline-first persistence (planned)
 
@@ -153,9 +183,9 @@ Offline play is the primary experience; cloud sync is optional.
 5. `AppConstants.saveSchemaVersion` marks the starting point for Drift
    migrations and save-file versioning.
 
-None of the persistence or synchronisation code exists in Phase 1. The
-drift/database dependency is intentionally deferred until the save model is
-approved.
+No persistence or synchronisation code exists yet: the bag starts empty in
+memory and nothing is saved between sessions. The Drift/SQLite dependency is
+intentionally deferred until the save model is approved.
 
 ## Dependency rules summary
 
@@ -165,7 +195,8 @@ approved.
 | `features/*/domain` | `core` |
 | `data` | domain contracts, `core`, storage/network packages |
 | `game` | domain contracts, `core`, Flame |
-| `ui`, `app` | features, domain, `core`, Flutter, Riverpod, GoRouter |
+| `ui` | features, domain, `core`, Flutter, Riverpod, GoRouter |
+| `app` | everything above; composition root and `lib/app/loaders/` may bind `data` to `game` |
 | `services` | `core`, platform packages |
 
 Forbidden: `domain → game`, `domain → ui`, `game → data`, `ui → game
@@ -175,8 +206,10 @@ components`, `core → any feature`.
 
 `main.dart` initialises Flutter, locks landscape orientation and installs a
 `ProviderScope`. `EchoesOfLogicApp` reads `appRouterProvider` and configures
-`MaterialApp.router`. `GameScreen` creates the `EchoesGame` with the injected
-`GameEventBus`. All dependencies flow inward from this composition root.
+`MaterialApp.router`. `GameScreen` watches `worldDefinitionProvider`, loads the
+map image and both character resource sets through `lib/app/loaders/`, then
+constructs `EchoesGame` with the shared `GameEventBus` and `GameCommandBus`. All
+dependencies flow inward from this composition root.
 
 ## Resolved foundation versions
 

@@ -1,17 +1,16 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 4B.1 — Overworld HUD and inventory shell)
+Last updated: 2026-12-05 (Phase 4C.1 — README, constant and architecture docs synced)
 
 - Branch: `main`.
-- Latest commit: `77e6d60` —
-  `feat(dialogue): add world interaction triggers and dialogue overlay system`
-  (Phase 4A.1). Phase 3C.2 is `1c214e2`.
+- Latest commit: `4210913` —
+  `feat(hud): add overworld HUD, inventory shell, and movement pause gate`
+  (Phase 4B.1). Phase 4A.1 is `77e6d60`.
 - Origin: no commits pushed in this session; local `main` is ahead of
-  `origin/main` by one commit.
-- Working tree: **modified and uncommitted** — Phase 4B.1 movement gate,
-  optional world HUD metadata, inventory domain/controller, HUD and inventory
-  overlays, screen wiring and tests. Nothing was staged, committed or pushed by
-  the agent.
+  `origin/main` by two commits.
+- Working tree: **modified and uncommitted** — Phase 4C.1 documentation and
+  `AppConstants.phaseLabel` sync, plus its boot-test assertion. Nothing was
+  staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -324,7 +323,7 @@ stuck/idle against obstacles, not cutting through geometry.
 - Added regression tests for blocked movement, stopping distance, facing preservation, noise
   immunity, and walking while catching up. Test count 280.
 
-### Phase 4A.1 — Interactive triggers and data-driven dialogue foundation (uncommitted)
+### Phase 4A.1 — Interactive triggers and data-driven dialogue foundation (`77e6d60`)
 
 - Added a second explicit boundary channel: `GameCommandBus` plus sealed
   `GameCommand` in `lib/core/commands/`. `gameCommandBusProvider` is
@@ -360,7 +359,7 @@ stuck/idle against obstacles, not cutting through geometry.
 - Validation: format exit 0, analyze 0 issues, 332 tests passed, debug APK
   built.
 
-### Phase 4B.1 — Overworld HUD and inventory shell (uncommitted)
+### Phase 4B.1 — Overworld HUD and inventory shell (`4210913`)
 
 - `MovementGate` (`lib/core/commands/movement_gate.dart`) is now the single
   movement-pause coordinator. Each overlay pauses with its own owner token and
@@ -398,7 +397,7 @@ stuck/idle against obstacles, not cutting through geometry.
   changed (143 files), `flutter analyze` 0 issues, `flutter test` 373 passed,
   `flutter build apk --debug` succeeded.
 
-### Phase 3C.2 — Full building, sign, and perimeter solid collision (uncommitted)
+### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
   bounding boxes measured from `Village_1.png` (22 solid areas: top/bottom perimeters,
@@ -456,6 +455,11 @@ stuck/idle against obstacles, not cutting through geometry.
 | Phase 3A.4.3.1 — `CharacterImageSet` moved to `lib/services/assets` | `991865b` (rename) + `078afa6` (imports and doc) | Type now at `lib/services/assets/character_image_set.dart` (byte-identical); five imports repointed; `project_structure.md` `services/assets/` bullet updated. `lib/game` no longer imports `lib/data`. |
 | Phase 3A.6 — Protagonist directional idle | `a3dacb9` | Four facing-specific idle entries plus an idle facing requirement in the protagonist manifest; player idle selection follows `_facing`; tests and handoff updated. |
 | Phase 3B.1 — Turin companion trailing follow | uncommitted | Generalized loader to `loadCharacter(id)`; new `TurinComponent` with directional idle/walk from own movement; `CompanionFollow` trailing-follow helper; `EchoesGame`/`GameScreen` load and dispose both characters; tests updated. |
+| Phase 3C.2 — Full-structure solids | `1c214e2` | Pathmere solid areas replaced with full building/sign/perimeter bounds measured from `Village_1.png`. |
+| Phase 4A.1 — Interaction triggers and dialogue | `77e6d60` | `GameCommand`/`GameCommandBus`, interaction events, optional `interactionZones`, dialogue domain/codec/repository/controller, dialogue overlay, welcome-sign content. |
+| Phase 4B.1 — Overworld HUD and inventory shell | `4210913` | `MovementGate`, optional `displayName`/`objectiveLabel`, inventory domain and controller, `OverworldHudOverlay`, `InventoryOverlay`, screen wiring, 41 new tests. |
+| Phase 4C.0 — Documentation drift audit | none (read-only) | Audited README, `AppConstants`, `overview.md`, `project_structure.md`; no files modified. |
+| Phase 4C.1 — Documentation and constant sync | uncommitted | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
 together contain the move, the `project_structure.md` line, this handoff rewrite
@@ -510,14 +514,19 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-04, working tree includes uncommitted Phase 3A.6)
+## Test baseline (verified 2026-12-05, Phase 4C.1)
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 100 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 143 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+288: All tests passed!`, exit 0 |
+| `flutter test` | `+373: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
+
+The count grew 288 -> 332 -> 373 across Phases 3C.2, 4A.1 and 4B.1; the phase
+sections below record which tests each phase added. `app_boot_test.dart` also
+asserts `AppConstants.phaseLabel` since 4C.1, so a stale milestone label now
+fails the suite.
 
 Phase 3A.6 moved the count from 262 to 265 and touched four test files:
 `player_animation_test.dart` (initial idle is `idle/down`; stopping after walking in
@@ -550,10 +559,14 @@ the test; the codec was correct and unchanged.
    folders are in `pubspec.yaml`), but they are intentional: do not delete them.
    The four `idle/idle_<facing>` pairs are now referenced by the protagonist
    manifest (Phase 3A.6) and are not part of this list.
-2. **Documentation drift:** `README.md` and `AppConstants.phaseLabel` still
-   describe Phase 1, and `docs/architecture/overview.md` /
-   `project_structure.md` describe earlier code states; only this handoff is kept
-   current by request. See "Doc drift not yet fixed" below.
+2. **Documentation status:** `README.md`, `AppConstants.phaseLabel`,
+   `docs/architecture/overview.md` and `docs/architecture/project_structure.md`
+   were synchronised with the Phase 4B.1 codebase in Phase 4C.1. Re-check them
+   when a phase changes a layer boundary, the asset registration or the test
+   count. Remaining known stale copy is user-facing UI text, not architecture
+   documentation: the `HomeScreen` footer ("No gameplay implemented yet") and
+   its `OPEN ENGINE SHELL` button label were deliberately left unchanged in
+   4C.1 and need a separate UI decision.
 3. **Unapproved design areas:** tile data/tile size, final world size and solid
    layout, long-term collision approach (custom resolver vs Flame hitboxes),
    puzzle mechanics, and the save/Drift model remain undecided.
@@ -562,25 +575,25 @@ the test; the codec was correct and unchanged.
    which is how the 3A.4.3.1 move ended up split across two commits (see the
    completed-phases note above).
 
-## Doc drift not yet fixed
+## Documentation status (Phase 4C.1)
 
-In `docs/architecture/project_structure.md` (found during 3A.4.3; the
-`services/assets/` bullet was the only line updated in 3A.4.3.1):
+The drift audited in Phase 4C.0 is fixed for the four documents below. This
+section replaces the former "Doc drift not yet fixed" list.
 
-- "no assets are shipped yet and therefore nothing is registered under
-  `flutter.assets`" — nine asset folders are registered in `pubspec.yaml`.
-- "`game/echoes_game.dart` — root `FlameGame`; currently an empty world shell" —
-  it now builds the world from `WorldDefinition`.
-- "Current tests: `game_event_bus_test.dart` (unit) and `app_boot_test.dart`
-  (widget)" — the suite is 265 tests.
-- `data/` lists `datasources/`, while the tree has `lib/data/services/`
-  (`asset_byte_source.dart`, `image_decoder.dart`).
-- `data/models/` is described as "persistence DTOs" — its only model was
-  `CharacterImageSet`, which is now in `lib/services/assets/`.
+| Document | Now states |
+| --- | --- |
+| `README.md` | Phase 4B status, the six implemented systems, the explicit unimplemented list, and JSON pipeline present / Drift planned |
+| `lib/core/constants/app_constants.dart` | `phaseLabel = 'Phase 4B · Overworld & HUD'`, asserted by `test/widget/app_boot_test.dart` |
+| `docs/architecture/overview.md` | `core/commands/` and events with the real listener subscription (no `StreamBuilder`), `app/loaders/` composition layer, `data/services` + `serialization` + `repositories`, a real repository example, planned persistence |
+| `docs/architecture/project_structure.md` | ground-truth tree, 12 registered asset folders, populated vs reserved feature roots, `application/` layer convention, 42 unit / 17 widget / 1 support files and 373 tests |
+
+Architecture documents are kept current with each phase from 4C.1 onward; the
+handoff no longer tracks a separate drift list.
 
 ## Next recommended task
 
-Review the uncommitted Phase 4B.1 changes, then await planner decision.
+Review the uncommitted Phase 4C.1 documentation and constant changes, then await
+planner decision.
 
 ## Session close-out rules
 
