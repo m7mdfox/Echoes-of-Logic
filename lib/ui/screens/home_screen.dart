@@ -5,10 +5,11 @@ import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_routes.dart';
 import '../theme/app_theme.dart';
 
-/// Placeholder landing screen for the foundation phase.
+/// Landing screen: the entry point into the overworld.
 ///
-/// It exists to prove theming, Riverpod bootstrapping and GoRouter navigation.
-/// It is not the final game menu and contains no gameplay.
+/// It proves theming, Riverpod bootstrapping and GoRouter navigation, and its
+/// single action routes into the game screen, which loads Pathmere Village. It
+/// owns no gameplay state.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -45,11 +46,13 @@ class HomeScreen extends StatelessWidget {
               FilledButton.icon(
                 onPressed: () => context.go(AppRoutes.game),
                 icon: const Icon(Icons.arrow_forward, size: 18),
-                label: const Text('OPEN ENGINE SHELL'),
+                label: const Text('ENTER PATHMERE'),
               ),
               const SizedBox(height: 14),
               Text(
-                'No gameplay implemented yet',
+                'Explore Pathmere Village and uncover the secrets of the '
+                'World of Computing.',
+                textAlign: TextAlign.center,
                 style: textTheme.bodySmall?.copyWith(
                   color: AppColors.mist.withValues(alpha: 0.6),
                 ),

@@ -1,16 +1,16 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 4C.1 — README, constant and architecture docs synced)
+Last updated: 2026-12-05 (Phase 4C.2 — HomeScreen entry copy)
 
 - Branch: `main`.
-- Latest commit: `4210913` —
-  `feat(hud): add overworld HUD, inventory shell, and movement pause gate`
-  (Phase 4B.1). Phase 4A.1 is `77e6d60`.
+- Latest commit: `a18fdd3` —
+  `docs: sync README, architecture docs, handoff, and phaseLabel to Phase 4B`
+  (Phase 4C.1). Phase 4B.1 is `4210913`.
 - Origin: no commits pushed in this session; local `main` is ahead of
-  `origin/main` by two commits.
-- Working tree: **modified and uncommitted** — Phase 4C.1 documentation and
-  `AppConstants.phaseLabel` sync, plus its boot-test assertion. Nothing was
-  staged, committed or pushed by the agent.
+  `origin/main` by three commits.
+- Working tree: **modified and uncommitted** — Phase 4C.2 `HomeScreen` entry copy
+  and its boot-test assertions. Nothing was staged, committed or pushed by the
+  agent.
 
 ## How to use this document
 
@@ -459,7 +459,8 @@ stuck/idle against obstacles, not cutting through geometry.
 | Phase 4A.1 — Interaction triggers and dialogue | `77e6d60` | `GameCommand`/`GameCommandBus`, interaction events, optional `interactionZones`, dialogue domain/codec/repository/controller, dialogue overlay, welcome-sign content. |
 | Phase 4B.1 — Overworld HUD and inventory shell | `4210913` | `MovementGate`, optional `displayName`/`objectiveLabel`, inventory domain and controller, `OverworldHudOverlay`, `InventoryOverlay`, screen wiring, 41 new tests. |
 | Phase 4C.0 — Documentation drift audit | none (read-only) | Audited README, `AppConstants`, `overview.md`, `project_structure.md`; no files modified. |
-| Phase 4C.1 — Documentation and constant sync | uncommitted | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
+| Phase 4C.1 — Documentation and constant sync | `a18fdd3` | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
+| Phase 4C.2 — HomeScreen entry copy | uncommitted | "OPEN ENGINE SHELL" -> "ENTER PATHMERE"; "No gameplay implemented yet" -> Pathmere entry sentence; boot test asserts the new copy and the absence of the old strings. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
 together contain the move, the `project_structure.md` line, this handoff rewrite
@@ -563,10 +564,9 @@ the test; the codec was correct and unchanged.
    `docs/architecture/overview.md` and `docs/architecture/project_structure.md`
    were synchronised with the Phase 4B.1 codebase in Phase 4C.1. Re-check them
    when a phase changes a layer boundary, the asset registration or the test
-   count. Remaining known stale copy is user-facing UI text, not architecture
-   documentation: the `HomeScreen` footer ("No gameplay implemented yet") and
-   its `OPEN ENGINE SHELL` button label were deliberately left unchanged in
-   4C.1 and need a separate UI decision.
+   count. The one remaining stale user-facing string, the `HomeScreen` footer
+   and button label, was replaced in Phase 4C.2 ("ENTER PATHMERE" plus the
+   Pathmere entry sentence), and the boot test now asserts both.
 3. **Unapproved design areas:** tile data/tile size, final world size and solid
    layout, long-term collision approach (custom resolver vs Flame hitboxes),
    puzzle mechanics, and the save/Drift model remain undecided.
@@ -592,8 +592,8 @@ handoff no longer tracks a separate drift list.
 
 ## Next recommended task
 
-Review the uncommitted Phase 4C.1 documentation and constant changes, then await
-planner decision.
+Review the uncommitted Phase 4C.2 `HomeScreen` copy changes, then await planner
+decision.
 
 ## Session close-out rules
 
