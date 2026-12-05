@@ -52,21 +52,35 @@ final class DialogueController extends AsyncNotifier<DialogueSession?> {
   }
 
   /// Advances to the next line, closing after the final line.
+  ///
+  /// Reading past the final line also advances the sequence's linked quest
+  /// step, if it names one; closing early does not, so a conversation the
+  /// player abandons never completes an objective.
   void advance() {
     final session = state.value;
     if (session == null) {
       return;
     }
-    if (session.isLastLine) {
+    final nextIndex = session.lineIndex + 1;
+    if (nextIndex >= session.sequence.lines.length) {
+      _recordQuestObjective(session.sequence);
       close();
       return;
     }
     state = AsyncData<DialogueSession?>(
-      DialogueSession(
-        sequence: session.sequence,
-        lineIndex: session.lineIndex + 1,
-      ),
+      DialogueSession(sequence: session.sequence, lineIndex: nextIndex),
     );
+  }
+
+  void _recordQuestObjective(DialogueSequence sequence) {
+    final questId = sequence.questId;
+    final questStepId = sequence.questStepId;
+    if (questId == null || questStepId == null) {
+      return;
+    }
+    ref
+        .read(questControllerProvider.notifier)
+        .recordObjective(questId, questStepId);
   }
 
   /// Closes the dialogue and restores player movement if it was paused.

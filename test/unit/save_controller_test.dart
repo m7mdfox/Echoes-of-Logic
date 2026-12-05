@@ -5,9 +5,13 @@ import 'package:echoes_of_logic/features/exploration/domain/world_definition.dar
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/inventory/application/inventory_controller.dart';
 import 'package:echoes_of_logic/features/inventory/domain/inventory_item.dart';
+import 'package:echoes_of_logic/features/quests/application/quest_controller.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_definition.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_step.dart';
 import 'package:echoes_of_logic/features/save/application/save_controller.dart';
 import 'package:echoes_of_logic/features/save/domain/game_save_snapshot.dart';
 import 'package:echoes_of_logic/features/save/domain/save_item_entry.dart';
+import 'package:echoes_of_logic/features/save/domain/save_quest_entry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,7 +58,7 @@ void main() {
     await container.read(saveControllerProvider.notifier).saveNow();
 
     final saved = repository.slots['primary']!;
-    expect(saved.schemaVersion, 1);
+    expect(saved.schemaVersion, 2);
     expect(saved.regionId, 'pathmere_village_1');
     expect(saved.playerX, 120.5);
     expect(saved.playerY, -40);
@@ -95,7 +99,7 @@ void main() {
 
   test('prepareContinue queues the stored snapshot', () async {
     repository.slots['primary'] = GameSaveSnapshot(
-      schemaVersion: 1,
+      schemaVersion: 2,
       slotId: 'primary',
       regionId: 'pathmere_village_1',
       playerX: 5,
@@ -137,7 +141,7 @@ void main() {
     'startNewGame deletes the slot and clears the queued snapshot',
     () async {
       repository.slots['primary'] = GameSaveSnapshot(
-        schemaVersion: 1,
+        schemaVersion: 2,
         slotId: 'primary',
         regionId: 'pathmere_village_1',
         playerX: 5,
@@ -154,6 +158,55 @@ void main() {
       expect(container.read(pendingRestoreProvider), isNull);
     },
   );
+
+  test('saveNow persists quest progress and startNewGame resets it', () async {
+    QuestController? managedQuestController;
+    final questContainer = ProviderContainer(
+      overrides: [
+        saveRepositoryProvider.overrideWithValue(repository),
+        worldDefinitionProvider.overrideWith((ref) async => definition),
+        questControllerProvider.overrideWith(() {
+          managedQuestController ??= QuestController();
+          return managedQuestController!;
+        }),
+      ],
+    );
+    addTearDown(questContainer.dispose);
+    final questController = questContainer.read(
+      questControllerProvider.notifier,
+    );
+    questController.initialize(<QuestDefinition>[
+      QuestDefinition(
+        id: 'pathmere_chapter_1',
+        displayName: 'Pathmere',
+        steps: <QuestStep>[
+          QuestStep(id: 'read_welcome_sign', objective: 'Explore the village'),
+        ],
+      ),
+    ]);
+    questController.recordObjective('pathmere_chapter_1', 'read_welcome_sign');
+
+    await questContainer.read(worldDefinitionProvider.future);
+    questContainer.read(playerPositionProvider.notifier).record(1, 2);
+    await questContainer.read(saveControllerProvider.notifier).saveNow();
+
+    final saved = repository.slots['primary']!;
+    expect(saved.quests, hasLength(1));
+    expect(
+      saved.quests.single,
+      SaveQuestEntry(
+        questId: 'pathmere_chapter_1',
+        status: 'completed',
+        stepIndex: 0,
+      ),
+    );
+
+    await questContainer.read(saveControllerProvider.notifier).startNewGame();
+    expect(
+      questController.state.progressFor('pathmere_chapter_1')!.status.name,
+      'active',
+    );
+  });
 
   test('position tracker records and clears positions', () {
     container.read(playerPositionProvider.notifier).record(3, 4);

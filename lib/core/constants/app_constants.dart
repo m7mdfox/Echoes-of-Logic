@@ -20,5 +20,9 @@ abstract final class AppConstants {
   /// It is written into each save row and compared on load, so an incompatible
   /// save surfaces a `StorageFailure` instead of being decoded incorrectly.
   /// Bump it whenever the persisted shape changes and add a migration.
-  static const int saveSchemaVersion = 1;
+  ///
+  /// Revision 2 added the `quests_json` column. `SaveDatabase.onUpgrade` adds it
+  /// to existing databases and rewrites their rows to this revision with empty
+  /// quest progress, so a v1 save keeps its region, position and inventory.
+  static const int saveSchemaVersion = 2;
 }

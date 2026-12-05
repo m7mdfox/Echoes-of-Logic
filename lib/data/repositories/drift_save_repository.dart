@@ -6,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/errors/app_failure.dart';
 import '../../features/save/domain/game_save_snapshot.dart';
 import '../../features/save/domain/save_item_entry.dart';
+import '../../features/save/domain/save_quest_entry.dart';
 import '../../features/save/domain/save_repository.dart';
 import '../database/save_database.dart';
 
@@ -24,7 +25,7 @@ final class DriftSaveRepository implements SaveRepository {
     final rows = await _read(
       () => _database
           .customSelect(
-            'SELECT region_id, player_x, player_y, items_json, '
+            'SELECT region_id, player_x, player_y, items_json, quests_json, '
             'schema_version, updated_at_utc FROM '
             '${SaveDatabase.saveSlotsTable} WHERE slot_id = ? LIMIT 1',
             variables: <Variable<Object>>[Variable.withString(slotId)],
@@ -42,14 +43,15 @@ final class DriftSaveRepository implements SaveRepository {
     await _write(
       () => _database.customStatement(
         'INSERT OR REPLACE INTO ${SaveDatabase.saveSlotsTable} '
-        '(slot_id, region_id, player_x, player_y, items_json, schema_version, '
-        'updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
+        'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         <Object?>[
           snapshot.slotId,
           snapshot.regionId,
           snapshot.playerX,
           snapshot.playerY,
           _encodeItems(snapshot.inventoryItems),
+          _encodeQuests(snapshot.quests),
           snapshot.schemaVersion,
           snapshot.updatedAtUtc.millisecondsSinceEpoch,
         ],
@@ -91,6 +93,7 @@ final class DriftSaveRepository implements SaveRepository {
       );
     }
     final items = _decodeItems(row.read<String>('items_json'));
+    final quests = _decodeQuests(row.read<String>('quests_json'));
     try {
       return GameSaveSnapshot(
         schemaVersion: version,
@@ -99,6 +102,7 @@ final class DriftSaveRepository implements SaveRepository {
         playerX: row.read<double>('player_x'),
         playerY: row.read<double>('player_y'),
         inventoryItems: items,
+        quests: quests,
         updatedAtUtc: DateTime.fromMillisecondsSinceEpoch(
           row.read<int>('updated_at_utc'),
           isUtc: true,
@@ -136,6 +140,40 @@ final class DriftSaveRepository implements SaveRepository {
     } catch (error, stackTrace) {
       throw StorageFailure(
         'The saved inventory could not be decoded: $error',
+        code: 'save_corrupt',
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  String _encodeQuests(List<SaveQuestEntry> quests) {
+    return jsonEncode(<Map<String, Object>>[
+      for (final quest in quests)
+        <String, Object>{
+          'id': quest.questId,
+          'status': quest.status,
+          'stepIndex': quest.stepIndex,
+        },
+    ]);
+  }
+
+  List<SaveQuestEntry> _decodeQuests(String source) {
+    try {
+      final decoded = jsonDecode(source);
+      if (decoded is! List<Object?>) {
+        throw const FormatException('quest progress is not a JSON array');
+      }
+      return <SaveQuestEntry>[
+        for (final entry in decoded)
+          SaveQuestEntry(
+            questId: (entry as Map<String, Object?>)['id']! as String,
+            status: entry['status']! as String,
+            stepIndex: (entry['stepIndex']! as num).toInt(),
+          ),
+      ];
+    } catch (error, stackTrace) {
+      throw StorageFailure(
+        'The saved quest progress could not be decoded: $error',
         code: 'save_corrupt',
         stackTrace: stackTrace,
       );

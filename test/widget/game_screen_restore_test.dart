@@ -9,9 +9,13 @@ import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/inventory/application/inventory_controller.dart';
 import 'package:echoes_of_logic/features/inventory/domain/inventory_item.dart';
 import 'package:echoes_of_logic/features/inventory/domain/item_catalog.dart';
+import 'package:echoes_of_logic/features/quests/application/quest_controller.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_definition.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_step.dart';
 import 'package:echoes_of_logic/features/save/application/save_controller.dart';
 import 'package:echoes_of_logic/features/save/domain/game_save_snapshot.dart';
 import 'package:echoes_of_logic/features/save/domain/save_item_entry.dart';
+import 'package:echoes_of_logic/features/save/domain/save_quest_entry.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,6 +71,21 @@ void main() {
         gameCommandBusProvider.overrideWithValue(commandBus),
         saveRepositoryProvider.overrideWithValue(FakeSaveRepository()),
         itemCatalogProvider.overrideWithValue(ItemCatalog.of([herb])),
+        questDefinitionsProvider.overrideWith(
+          (ref) async => <QuestDefinition>[
+            QuestDefinition(
+              id: 'pathmere_chapter_1',
+              displayName: 'Pathmere',
+              steps: <QuestStep>[
+                QuestStep(
+                  id: 'read_welcome_sign',
+                  objective: 'Explore the village',
+                ),
+              ],
+            ),
+          ],
+        ),
+        questControllerProvider.overrideWith(() => QuestController()),
       ],
     );
     addTearDown(container.dispose);
@@ -75,7 +94,7 @@ void main() {
         .read(pendingRestoreProvider.notifier)
         .set(
           GameSaveSnapshot(
-            schemaVersion: 1,
+            schemaVersion: 2,
             slotId: 'primary',
             regionId: 'pathmere_probe',
             playerX: 300,
@@ -83,6 +102,13 @@ void main() {
             inventoryItems: <SaveItemEntry>[
               SaveItemEntry(itemId: 'herb', quantity: 2),
               SaveItemEntry(itemId: 'not-authored', quantity: 1),
+            ],
+            quests: <SaveQuestEntry>[
+              SaveQuestEntry(
+                questId: 'pathmere_chapter_1',
+                status: 'completed',
+                stepIndex: 0,
+              ),
             ],
             updatedAtUtc: DateTime.utc(2026, 12, 5),
           ),
@@ -109,6 +135,14 @@ void main() {
     expect(positions.last.x, closeTo(300, 1e-4));
     expect(positions.last.y, closeTo(-50, 1e-4));
     expect(container.read(pendingRestoreProvider), isNull);
+    expect(
+      container
+          .read(questControllerProvider)
+          .progressFor('pathmere_chapter_1')!
+          .status
+          .name,
+      'completed',
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

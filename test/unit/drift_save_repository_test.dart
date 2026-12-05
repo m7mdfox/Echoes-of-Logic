@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/data/database/save_database.dart';
@@ -5,6 +8,7 @@ import 'package:echoes_of_logic/data/repositories/drift_save_repository.dart';
 import 'package:echoes_of_logic/features/save/domain/game_save_snapshot.dart';
 import 'package:echoes_of_logic/features/save/domain/save_item_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   late SaveDatabase database;
@@ -25,7 +29,7 @@ void main() {
     DateTime? updatedAtUtc,
   }) {
     return GameSaveSnapshot(
-      schemaVersion: 1,
+      schemaVersion: 2,
       slotId: slotId,
       regionId: regionId,
       playerX: playerX,
@@ -56,7 +60,7 @@ void main() {
   });
 
   test('returns null for an unsaved slot', () async {
-    expect(await repository.load('primary'), isNull);
+    expect(await repository.load('primary'), isA<Null>());
     expect(await repository.hasSave('primary'), isFalse);
   });
 
@@ -80,7 +84,7 @@ void main() {
   test('deletes a slot and tolerates deleting an absent one', () async {
     await repository.save(snapshot());
     await repository.delete('primary');
-    expect(await repository.load('primary'), isNull);
+    expect(await repository.load('primary'), isA<Null>());
 
     await repository.delete('primary');
   });
@@ -96,9 +100,9 @@ void main() {
   test('rejects an unsupported stored schema revision', () async {
     await database.customStatement(
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
-      '(slot_id, region_id, player_x, player_y, items_json, schema_version, '
-      'updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 99, 0],
+      '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
+      'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', '[]', 99, 0],
     );
 
     expect(
@@ -110,9 +114,9 @@ void main() {
   test('rejects a corrupt inventory payload', () async {
     await database.customStatement(
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
-      '(slot_id, region_id, player_x, player_y, items_json, schema_version, '
-      'updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', 1, 0],
+      '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
+      'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 2, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -121,11 +125,86 @@ void main() {
   test('rejects a non-finite stored position', () async {
     await database.customStatement(
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
-      '(slot_id, region_id, player_x, player_y, items_json, schema_version, '
-      'updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', 1, 0],
+      '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
+      'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 2, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
   });
+
+  test('rejects corrupt quest progress', () async {
+    await database.customStatement(
+      'INSERT INTO ${SaveDatabase.saveSlotsTable} '
+      '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
+      'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 2, 0],
+    );
+
+    expect(() => repository.load('primary'), storageFailure('save_corrupt'));
+  });
+
+  test('migrates a v1 database to v2 with empty quests', () async {
+    final tempDir = await Directory.systemTemp.createTemp('eol_save_migration');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final file = File(p.join(tempDir.path, 'legacy.sqlite'));
+
+    final legacy = _LegacySaveDatabase(NativeDatabase(file));
+    await legacy.customSelect('SELECT 1').get();
+    await legacy.customStatement(
+      'INSERT INTO ${SaveDatabase.saveSlotsTable} '
+      '(slot_id, region_id, player_x, player_y, items_json, schema_version, '
+      'updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      <Object?>['primary', 'pathmere_village_1', 1, 2, '[]', 1, 0],
+    );
+    await legacy.close();
+
+    final migrated = SaveDatabase(NativeDatabase(file));
+    final migratedRepository = DriftSaveRepository(migrated);
+    addTearDown(migrated.close);
+
+    final loaded = await migratedRepository.load('primary');
+    expect(loaded, isA<GameSaveSnapshot>());
+    expect(loaded!.regionId, 'pathmere_village_1');
+    expect(loaded.playerX, closeTo(1, 1e-9));
+    expect(loaded.quests, isEmpty);
+
+    final rows = await migrated
+        .customSelect(
+          'SELECT schema_version, quests_json FROM ${SaveDatabase.saveSlotsTable} '
+          'WHERE slot_id = ?',
+          variables: <Variable<Object>>[Variable.withString('primary')],
+        )
+        .get();
+    expect(rows.single.read<int>('schema_version'), 2);
+    expect(rows.single.read<String>('quests_json'), '[]');
+  });
+}
+
+class _LegacySaveDatabase extends GeneratedDatabase {
+  _LegacySaveDatabase(super.executor);
+
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      const <TableInfo<Table, Object?>>[];
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator migrator) async {
+      await migrator.database.customStatement('''
+CREATE TABLE ${SaveDatabase.saveSlotsTable} (
+  slot_id TEXT PRIMARY KEY NOT NULL,
+  region_id TEXT NOT NULL,
+  player_x REAL NOT NULL,
+  player_y REAL NOT NULL,
+  items_json TEXT NOT NULL,
+  schema_version INTEGER NOT NULL,
+  updated_at_utc INTEGER NOT NULL
+)
+''');
+    },
+  );
 }

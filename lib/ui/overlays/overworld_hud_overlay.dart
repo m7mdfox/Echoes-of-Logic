@@ -5,14 +5,16 @@ import '../theme/app_theme.dart';
 /// Top-right overworld HUD: the current region objective and the inventory
 /// entry point.
 ///
-/// Presentation only. The objective text is authored world content and the
-/// widget reports taps; it owns no state and has no Flame imports.
+/// Presentation only. The objective text is authored world content or the
+/// active quest step supplied by the screen, and the widget reports taps; it
+/// owns no state and has no Flame imports.
 class OverworldHudOverlay extends StatelessWidget {
   const OverworldHudOverlay({
     super.key,
     required this.displayName,
     required this.objectiveLabel,
     required this.onOpenInventory,
+    this.activeObjectiveLabel,
   });
 
   /// Authored region name, when the world defines one.
@@ -21,12 +23,21 @@ class OverworldHudOverlay extends StatelessWidget {
   /// Authored objective line, when the world defines one.
   final String? objectiveLabel;
 
+  /// Objective of the active quest's current step, when a quest is active.
+  ///
+  /// Takes precedence over [objectiveLabel] so the HUD tracks quest progress,
+  /// and falls back to the authored world objective when no quest is active.
+  final String? activeObjectiveLabel;
+
   final VoidCallback onOpenInventory;
 
-  /// `Region — Objective`, or whichever of the two is authored.
+  /// `Region — Objective`, or whichever parts are authored.
   String? get _objectiveText {
     final region = displayName?.trim();
-    final objective = objectiveLabel?.trim();
+    final active = activeObjectiveLabel?.trim();
+    final objective = active != null && active.isNotEmpty
+        ? active
+        : objectiveLabel?.trim();
     final hasRegion = region != null && region.isNotEmpty;
     final hasObjective = objective != null && objective.isNotEmpty;
     if (hasRegion && hasObjective) {

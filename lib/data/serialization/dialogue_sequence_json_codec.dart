@@ -19,6 +19,8 @@ final class DialogueSequenceJsonCodec {
     'id',
     'speaker',
     'lines',
+    'questId',
+    'questStepId',
   ];
 
   DialogueSequence decode(String source) {
@@ -52,17 +54,57 @@ final class DialogueSequenceJsonCodec {
       lines.add(value);
     }
 
+    final questId = _decodeOptionalString(root, 'questId');
+    final questStepId = _decodeOptionalString(root, 'questStepId');
+    if (questId != null && questStepId == null) {
+      throw ContentFailure(
+        '${jsonChildPath(jsonDocumentRoot, 'questStepId')}: required when '
+        'questId is present',
+        code: 'missing_field',
+      );
+    }
+    if (questStepId != null && questId == null) {
+      throw ContentFailure(
+        '${jsonChildPath(jsonDocumentRoot, 'questId')}: required when '
+        'questStepId is present',
+        code: 'missing_field',
+      );
+    }
+
     try {
-      return DialogueSequence(id: id, speaker: speaker, lines: lines);
+      return DialogueSequence(
+        id: id,
+        speaker: speaker,
+        lines: lines,
+        questId: questId,
+        questStepId: questStepId,
+      );
     } on ArgumentError catch (error) {
       throw invalidJsonValue(_definitionPath(error), error);
     }
+  }
+
+  /// Reads an optional non-blank string, rejecting blank values at their path.
+  String? _decodeOptionalString(Map<String, Object?> root, String key) {
+    if (!root.containsKey(key)) {
+      return null;
+    }
+    final value = readJsonString(root, key, jsonDocumentRoot);
+    if (value.trim().isEmpty) {
+      throw ContentFailure(
+        '${jsonChildPath(jsonDocumentRoot, key)}: must not be empty',
+        code: 'invalid_value',
+      );
+    }
+    return value.trim();
   }
 
   String _definitionPath(ArgumentError error) => switch (error.name) {
     'id' => r'$.id',
     'speaker' => r'$.speaker',
     'lines' => r'$.lines',
+    'questId' => r'$.questId',
+    'questStepId' => r'$.questStepId',
     _ => jsonDocumentRoot,
   };
 }

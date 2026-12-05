@@ -15,6 +15,10 @@ import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_point.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../features/inventory/domain/inventory_stack.dart';
+import '../../features/quests/application/quest_controller.dart';
+import '../../features/quests/domain/quest_definition.dart';
+import '../../features/quests/domain/quest_progress.dart';
+import '../../features/quests/domain/quest_status.dart';
 import '../../features/save/application/save_controller.dart';
 import '../../features/save/domain/game_save_snapshot.dart';
 import '../../game/characters/character_animation_resources.dart';
@@ -93,6 +97,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   late final InventoryController _inventoryController;
   bool _inventoryOpen = false;
   late final PlayerPositionTracker _positionTracker;
+  late final QuestController _questController;
 
   /// Snapshot this session restores, read once so later navigation cannot
   /// change the starting state of an already running world.
@@ -104,6 +109,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     _dialogueController = ref.read(dialogueControllerProvider.notifier);
     _inventoryController = ref.read(inventoryControllerProvider.notifier);
     _positionTracker = ref.read(playerPositionProvider.notifier);
+    _questController = ref.read(questControllerProvider.notifier);
     _pendingRestore = ref.read(pendingRestoreProvider);
     if (_pendingRestore != null) {
       // One-shot: a later session must not restore the same snapshot again.
@@ -184,6 +190,16 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
       _game = game;
       _eventSubscription = eventBus.events.listen(_onGameEvent);
+      // Quest content is not required to build the engine; load it afterwards
+      // so a slow or failing quest asset never blocks the world, and seed the
+      // controller once it resolves. Failures are swallowed here because the
+      // world is already playable and the HUD keeps its authored fallback.
+      ref.read(questDefinitionsProvider.future).then((definitions) {
+        if (!mounted) {
+          return;
+        }
+        _initializeQuests(definitions);
+      });
       setState(() {
         _resourcesLoading = false;
       });
@@ -202,6 +218,28 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         _resourcesLoading = false;
       });
     }
+  }
+
+  /// Seeds quest progress from content plus any pending restore.
+  ///
+  /// Restored entries are applied through `QuestController.initialize`, which
+  /// drops quests or step indexes the content no longer contains, and the
+  /// initial Chapter 1 quest becomes active when no restored progress exists.
+  void _initializeQuests(List<QuestDefinition> definitions) {
+    final restore = _pendingRestore;
+    final restored = <QuestProgress>[];
+    if (restore != null) {
+      for (final entry in restore.quests) {
+        restored.add(
+          QuestProgress(
+            questId: entry.questId,
+            status: QuestStatus.values.byName(entry.status),
+            stepIndex: entry.stepIndex,
+          ),
+        );
+      }
+    }
+    _questController.initialize(definitions, restoredProgress: restored);
   }
 
   /// Restores the saved bag, keeping only items the catalog can resolve.
@@ -294,6 +332,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     final inventoryOpen = inventory.isOpen;
     _inventoryOpen = inventoryOpen;
     final saveStatus = ref.watch(saveControllerProvider);
+    final questState = ref.watch(questControllerProvider);
     final activeInteraction = _activeInteraction;
     return Stack(
       children: <Widget>[
@@ -325,6 +364,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
                 child: OverworldHudOverlay(
                   displayName: widget.definition.displayName,
                   objectiveLabel: widget.definition.objectiveLabel,
+                  activeObjectiveLabel: questState.activeObjectiveLabel,
                   onOpenInventory: _inventoryController.open,
                 ),
               ),

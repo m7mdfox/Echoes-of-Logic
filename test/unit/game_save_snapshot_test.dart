@@ -1,5 +1,6 @@
 import 'package:echoes_of_logic/features/save/domain/game_save_snapshot.dart';
 import 'package:echoes_of_logic/features/save/domain/save_item_entry.dart';
+import 'package:echoes_of_logic/features/save/domain/save_quest_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -11,6 +12,7 @@ void main() {
     double playerY = -8,
     DateTime? updatedAtUtc,
     List<SaveItemEntry> items = const <SaveItemEntry>[],
+    List<SaveQuestEntry> quests = const <SaveQuestEntry>[],
   }) {
     return GameSaveSnapshot(
       schemaVersion: schemaVersion,
@@ -19,6 +21,7 @@ void main() {
       playerX: playerX,
       playerY: playerY,
       inventoryItems: items,
+      quests: quests,
       updatedAtUtc: updatedAtUtc ?? DateTime.utc(2026, 12, 5, 12),
     );
   }
@@ -114,6 +117,84 @@ void main() {
           ],
         ),
         throwsArgumentError,
+      );
+    });
+
+    test('rejects duplicate quest ids', () {
+      expect(
+        () => snapshot(
+          quests: <SaveQuestEntry>[
+            SaveQuestEntry(questId: 'q', status: 'active', stepIndex: 0),
+            SaveQuestEntry(questId: 'q', status: 'completed', stepIndex: 0),
+          ],
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('exposes an unmodifiable quest list', () {
+      final created = snapshot(
+        quests: <SaveQuestEntry>[
+          SaveQuestEntry(questId: 'q', status: 'active', stepIndex: 0),
+        ],
+      );
+
+      expect(
+        () => created.quests.add(
+          SaveQuestEntry(questId: 'q2', status: 'active', stepIndex: 0),
+        ),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('compares quests by value', () {
+      final created = snapshot(
+        quests: <SaveQuestEntry>[
+          SaveQuestEntry(questId: 'q', status: 'active', stepIndex: 1),
+        ],
+      );
+
+      expect(
+        created,
+        snapshot(
+          quests: <SaveQuestEntry>[
+            SaveQuestEntry(questId: 'q', status: 'active', stepIndex: 1),
+          ],
+        ),
+      );
+      expect(
+        created,
+        isNot(
+          snapshot(
+            quests: <SaveQuestEntry>[
+              SaveQuestEntry(questId: 'q', status: 'completed', stepIndex: 1),
+            ],
+          ),
+        ),
+      );
+    });
+  });
+
+  group('SaveQuestEntry', () {
+    test('validates status and index', () {
+      expect(
+        () => SaveQuestEntry(questId: '  ', status: 'active', stepIndex: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => SaveQuestEntry(questId: 'q', status: 'bogus', stepIndex: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => SaveQuestEntry(questId: 'q', status: 'active', stepIndex: -1),
+        throwsArgumentError,
+      );
+    });
+
+    test('compares by value', () {
+      expect(
+        SaveQuestEntry(questId: 'q', status: 'active', stepIndex: 2),
+        SaveQuestEntry(questId: 'q', status: 'active', stepIndex: 2),
       );
     });
   });

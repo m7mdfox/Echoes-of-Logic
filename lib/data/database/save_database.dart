@@ -55,10 +55,26 @@ CREATE TABLE $saveSlotsTable (
   player_x REAL NOT NULL,
   player_y REAL NOT NULL,
   items_json TEXT NOT NULL,
+  quests_json TEXT NOT NULL,
   schema_version INTEGER NOT NULL,
   updated_at_utc INTEGER NOT NULL
 )
 ''');
+    },
+    onUpgrade: (Migrator migrator, int from, int to) async {
+      if (from < 2) {
+        // Revision 2 added quest progress. Existing rows keep their region,
+        // position and inventory and start with an empty quest list, and are
+        // rewritten to the new revision so the row-level check in
+        // `DriftSaveRepository` accepts them.
+        await migrator.database.customStatement(
+          'ALTER TABLE $saveSlotsTable ADD COLUMN quests_json TEXT NOT NULL '
+          'DEFAULT \'[]\'',
+        );
+        await migrator.database.customStatement(
+          'UPDATE $saveSlotsTable SET schema_version = 2, quests_json = \'[]\'',
+        );
+      }
     },
   );
 }

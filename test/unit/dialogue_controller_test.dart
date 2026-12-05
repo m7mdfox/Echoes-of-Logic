@@ -5,6 +5,9 @@ import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/features/dialogue/application/dialogue_controller.dart';
 import 'package:echoes_of_logic/features/dialogue/domain/dialogue_repository.dart';
 import 'package:echoes_of_logic/features/dialogue/domain/dialogue_sequence.dart';
+import 'package:echoes_of_logic/features/quests/application/quest_controller.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_definition.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_step.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -159,4 +162,101 @@ void main() {
     expect(container.read(dialogueControllerProvider).value, isNull);
     expect(commands, isEmpty);
   });
+
+  test(
+    'advancing past the final line completes the linked quest step',
+    () async {
+      QuestController? managedQuestController;
+      final questRepository = _QuestLinkedDialogueRepository();
+      final container = ProviderContainer(
+        overrides: [
+          dialogueRepositoryProvider.overrideWithValue(questRepository),
+          gameCommandBusProvider.overrideWithValue(commandBus),
+          questControllerProvider.overrideWith(() {
+            managedQuestController ??= QuestController();
+            return managedQuestController!;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      final questController = container.read(questControllerProvider.notifier);
+      questController.initialize(<QuestDefinition>[
+        QuestDefinition(
+          id: 'pathmere_chapter_1',
+          displayName: 'Pathmere',
+          steps: <QuestStep>[
+            QuestStep(
+              id: 'read_welcome_sign',
+              objective: 'Explore the village',
+            ),
+          ],
+        ),
+      ]);
+
+      final controller = container.read(dialogueControllerProvider.notifier);
+      await controller.open('pathmere_welcome_sign');
+      await flushCommands();
+
+      controller.advance();
+      controller.advance();
+      await flushCommands();
+
+      expect(container.read(dialogueControllerProvider).value, isNull);
+      expect(
+        questController.state.progressFor('pathmere_chapter_1')!.status.name,
+        'completed',
+      );
+    },
+  );
+
+  test('closing early does not complete the linked quest step', () async {
+    QuestController? managedQuestController;
+    final questRepository = _QuestLinkedDialogueRepository();
+    final container = ProviderContainer(
+      overrides: [
+        dialogueRepositoryProvider.overrideWithValue(questRepository),
+        gameCommandBusProvider.overrideWithValue(commandBus),
+        questControllerProvider.overrideWith(() {
+          managedQuestController ??= QuestController();
+          return managedQuestController!;
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+    final questController = container.read(questControllerProvider.notifier);
+    questController.initialize(<QuestDefinition>[
+      QuestDefinition(
+        id: 'pathmere_chapter_1',
+        displayName: 'Pathmere',
+        steps: <QuestStep>[
+          QuestStep(id: 'read_welcome_sign', objective: 'Explore the village'),
+        ],
+      ),
+    ]);
+
+    final controller = container.read(dialogueControllerProvider.notifier);
+    await controller.open('pathmere_welcome_sign');
+    await flushCommands();
+
+    controller.close();
+    await flushCommands();
+
+    expect(
+      questController.state.progressFor('pathmere_chapter_1')!.status.name,
+      'active',
+    );
+  });
+}
+
+class _QuestLinkedDialogueRepository implements DialogueRepository {
+  @override
+  Future<DialogueSequence> loadDialogue(String dialogueId) async {
+    return DialogueSequence(
+      id: dialogueId,
+      speaker: 'Welcome Sign',
+      lines: <String>['First line', 'Second line'],
+      questId: 'pathmere_chapter_1',
+      questStepId: 'read_welcome_sign',
+    );
+  }
 }

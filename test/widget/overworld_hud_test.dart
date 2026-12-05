@@ -73,6 +73,41 @@ void main() {
     expect(find.byKey(const Key('inventory-button')), findsOneWidget);
   });
 
+  testWidgets('prefers the active quest objective over the authored one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        OverworldHudOverlay(
+          displayName: 'Pathmere',
+          objectiveLabel: 'Explore the village',
+          activeObjectiveLabel: 'Read the welcome sign',
+          onOpenInventory: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Pathmere — Read the welcome sign'), findsOneWidget);
+    expect(find.text('Pathmere — Explore the village'), findsNothing);
+  });
+
+  testWidgets('falls back to the authored objective without an active one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        OverworldHudOverlay(
+          displayName: 'Pathmere',
+          objectiveLabel: 'Explore the village',
+          activeObjectiveLabel: null,
+          onOpenInventory: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Pathmere — Explore the village'), findsOneWidget);
+  });
+
   testWidgets('reports inventory taps', (tester) async {
     var taps = 0;
 

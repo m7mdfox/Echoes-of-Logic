@@ -5,12 +5,16 @@ import '../../core/commands/movement_gate.dart';
 import '../../core/events/game_event_bus.dart';
 import '../../data/database/save_database.dart';
 import '../../data/repositories/asset_dialogue_repository.dart';
+import '../../data/repositories/asset_quest_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
 import '../../data/repositories/drift_save_repository.dart';
 import '../../features/dialogue/domain/dialogue_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
 import '../../features/inventory/domain/item_catalog.dart';
+import '../../features/quests/application/quest_controller.dart';
+import '../../features/quests/domain/quest_definition.dart';
+import '../../features/quests/domain/quest_repository.dart';
 import '../../features/save/domain/save_repository.dart';
 import '../../game/characters/character_animation_resources_loader.dart';
 import '../../game/world/map_image_loader.dart';
@@ -82,6 +86,28 @@ final itemCatalogProvider = Provider<ItemCatalog>((ref) => const ItemCatalog());
 /// Loads a world map image from an asset path.
 final mapImageLoaderProvider = Provider<MapImageLoader>(
   (ref) => AssetMapImageLoader(),
+);
+
+/// Loads authored quest definitions from bundled JSON assets.
+final questRepositoryProvider = Provider<QuestRepository>(
+  (ref) => AssetQuestRepository(textSource: const RootBundleAssetTextSource()),
+);
+
+/// The authored quest content the game screen plays.
+///
+/// Automatic retries are disabled for the same reason as
+/// [worldDefinitionProvider]: bundled content failures are deterministic.
+final questDefinitionsProvider = FutureProvider<List<QuestDefinition>>(
+  (ref) => ref.watch(questRepositoryProvider).loadQuests(),
+  retry: (retryCount, error) => null,
+);
+
+/// Owns the running game's quest progress.
+///
+/// Application-scoped like the save controller: the HUD watches it, dialogue
+/// advances it and `SaveController` reads and resets it.
+final questControllerProvider = NotifierProvider<QuestController, QuestState>(
+  QuestController.new,
 );
 
 /// Loads authored dialogue sequences from bundled JSON assets.

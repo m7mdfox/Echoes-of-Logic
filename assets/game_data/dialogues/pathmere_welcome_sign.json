@@ -6,5 +6,7 @@
     "Welcome to Pathmere Village, traveller.",
     "Pathmere's paths, bridges and signposts form the transport network that connects every corner of the village.",
     "Follow the markers and you will always find your way back to the road."
-  ]
+  ],
+  "questId": "pathmere_chapter_1",
+  "questStepId": "read_welcome_sign"
 }

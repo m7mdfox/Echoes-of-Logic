@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 5A.2 — Documentation sync for the local save)
+Last updated: 2026-12-05 (Phase 6A.1 — Quest & Objective Progression Foundation)
 
 - Branch: `main`.
 - Latest commit: `28f81a5` —
@@ -438,6 +438,38 @@ stuck/idle against obstacles, not cutting through geometry.
 Phase 5A.2 then synchronised `phaseLabel` and the four architecture
 documents with this codebase; it changed documentation only.
 
+### Phase 6A.1 — Quest & Objective Progression Foundation (uncommitted)
+
+- Pure quest domain in `lib/features/quests/domain/` (`QuestStatus`, `QuestStep`,
+  `QuestDefinition`, `QuestProgress`, `QuestRepository`) with zero cross-feature
+  domain imports; pure save-domain `SaveQuestEntry`.
+- Quest content codec (`lib/data/serialization/quest_definition_json_codec.dart`,
+  schema v1) plus `AssetQuestRepository` loading
+  `assets/game_data/quests/pathmere_chapter_1.json` (registered in `pubspec.yaml`).
+- `QuestController` (`Notifier<QuestState>`) loads definitions, applies restored
+  progress, auto-activates `pathmere_chapter_1` on world load until NPC
+  quest-givers exist, records objectives idempotently, and resets for new games.
+- `DialogueSequence` gained optional paired `questId`/`questStepId`; codec parses
+  them backward-compatibly; `pathmere_welcome_sign.json` carries the trigger;
+  `DialogueController.advance()` fires `recordObjective` only when advancing past
+  the final line (not on `close()`).
+- `OverworldHudOverlay` prefers `activeObjectiveLabel`, falling back to
+  `WorldDefinition.objectiveLabel`; `GameScreen` initializes quests from loaded
+  definitions plus restored entries and passes the active label to the HUD.
+- Save schema bumped to v2: `quests_json TEXT NOT NULL DEFAULT '[]'`, `onUpgrade`
+  migrates v1 rows with `quests_json = '[]'`; `GameSaveSnapshot` and
+  `SaveQuestEntry` persist/restore quest progress; `SaveController` includes
+  quest progress in `saveNow()`, forwards restored quests, and resets quests in
+  `startNewGame()`.
+- Providers wired: `questRepositoryProvider`, `questDefinitionsProvider`,
+  `questControllerProvider`.
+- Tests: new quest domain/codec/repository/controller tests plus extensions to
+  dialogue, snapshot, drift (v1->v2 migration and corrupt quests), save
+  controller, HUD, and GameScreen restore tests. `pathmere_chapter_1` starts
+  active on world load until NPC quest-givers exist.
+- Validation: format 0 changed, analyze 0 issues, 455 tests passed, debug APK
+  built.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -562,9 +594,9 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 157 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 171 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+412: All tests passed!`, exit 0 |
+| `flutter test` | `+455: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
 
 The count grew 288 -> 332 -> 373 -> 412 across Phases 3C.2, 4A.1, 4B.1 and

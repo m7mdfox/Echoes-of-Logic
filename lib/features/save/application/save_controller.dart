@@ -6,8 +6,10 @@ import '../../../core/errors/app_failure.dart';
 import '../../../core/events/game_event.dart';
 import '../../exploration/domain/world_point.dart';
 import '../../inventory/application/inventory_controller.dart';
+import '../../quests/domain/quest_progress.dart';
 import '../domain/game_save_snapshot.dart';
 import '../domain/save_item_entry.dart';
+import '../domain/save_quest_entry.dart';
 
 /// Stage of the most recent save attempt.
 enum SavePhase { idle, saving, saved, failed }
@@ -108,8 +110,8 @@ final hasSaveProvider = FutureProvider<bool>(
 /// Writes and restores the single local save slot.
 ///
 /// Saving captures what exists today: region identity, the player's world
-/// position and the carried item ids with quantities. Nothing is sent off the
-/// device, so the game stays playable offline.
+/// position, the carried item ids with quantities and quest progress. Nothing is
+/// sent off the device, so the game stays playable offline.
 final class SaveController extends Notifier<SaveStatus> {
   bool _disposed = false;
 
@@ -119,7 +121,7 @@ final class SaveController extends Notifier<SaveStatus> {
     return const SaveStatus();
   }
 
-  /// Persists the current region, position and inventory.
+  /// Persists the current region, position, inventory and quest progress.
   ///
   /// Reports [SavePhase.failed] with the failure message when the world is not
   /// loaded yet or the write fails; it never throws into the widget tree.
@@ -138,6 +140,10 @@ final class SaveController extends Notifier<SaveStatus> {
     }
 
     final inventory = ref.read(inventoryControllerProvider);
+    final questProgress = ref
+        .read(questControllerProvider)
+        .progressByQuestId
+        .values;
     final snapshot = GameSaveSnapshot(
       schemaVersion: AppConstants.saveSchemaVersion,
       slotId: AppConstants.primarySaveSlot,
@@ -147,6 +153,9 @@ final class SaveController extends Notifier<SaveStatus> {
       inventoryItems: <SaveItemEntry>[
         for (final stack in inventory.stacks)
           SaveItemEntry(itemId: stack.item.id, quantity: stack.quantity),
+      ],
+      quests: <SaveQuestEntry>[
+        for (final progress in questProgress) _toSaveEntry(progress),
       ],
       updatedAtUtc: DateTime.now().toUtc(),
     );
@@ -195,10 +204,13 @@ final class SaveController extends Notifier<SaveStatus> {
 
   /// Clears the slot so a new game never resumes the previous journey.
   ///
-  /// A failed delete is reported in [state] but does not stop the new game,
-  /// because the next save overwrites the slot anyway.
+  /// Quest progress is reset here as well: quest state is application-scoped,
+  /// so without this a fresh world would inherit the previous run's completed
+  /// objectives. A failed delete is reported in [state] but does not stop the
+  /// new game, because the next save overwrites the slot anyway.
   Future<void> startNewGame() async {
     ref.read(pendingRestoreProvider.notifier).clear();
+    ref.read(questControllerProvider.notifier).reset();
     try {
       await ref
           .read(saveRepositoryProvider)
@@ -212,6 +224,12 @@ final class SaveController extends Notifier<SaveStatus> {
     }
   }
 }
+
+SaveQuestEntry _toSaveEntry(QuestProgress progress) => SaveQuestEntry(
+  questId: progress.questId,
+  status: progress.status.name,
+  stepIndex: progress.stepIndex,
+);
 
 final saveControllerProvider = NotifierProvider<SaveController, SaveStatus>(
   SaveController.new,

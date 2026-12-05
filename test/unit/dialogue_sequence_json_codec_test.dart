@@ -97,4 +97,43 @@ void main() {
       path: r'$.speaker',
     );
   });
+
+  test('decodes an optional quest trigger pair', () {
+    final json = baseJson()
+      ..['questId'] = 'pathmere_chapter_1'
+      ..['questStepId'] = 'read_welcome_sign';
+    final sequence = codec.decode(jsonEncode(json));
+    expect(sequence.questId, 'pathmere_chapter_1');
+    expect(sequence.questStepId, 'read_welcome_sign');
+  });
+
+  test('rejects a partial quest trigger pair', () {
+    expectFailure(
+      source: jsonEncode(baseJson()..['questId'] = 'pathmere_chapter_1'),
+      code: 'missing_field',
+      path: r'$.questStepId',
+    );
+    expectFailure(
+      source: jsonEncode(baseJson()..['questStepId'] = 'read_welcome_sign'),
+      code: 'missing_field',
+      path: r'$.questId',
+    );
+  });
+
+  test('rejects blank quest trigger values', () {
+    final json = baseJson()
+      ..['questId'] = '   '
+      ..['questStepId'] = 'read_welcome_sign';
+    expectFailure(
+      source: jsonEncode(json),
+      code: 'invalid_value',
+      path: r'$.questId',
+    );
+  });
+
+  test('leaves the trigger null when both are absent', () {
+    final sequence = codec.decode(jsonEncode(baseJson()));
+    expect(sequence.questId, isNull);
+    expect(sequence.questStepId, isNull);
+  });
 }
