@@ -18,3 +18,26 @@ final class GameLoadFailed extends GameEvent {
   /// Non-sensitive diagnostic text suitable for logs and tests.
   final String message;
 }
+
+/// The player entered an interaction zone.
+///
+/// The payload is plain data: the UI uses [dialogueId] to load content and
+/// [promptLabel] to label the Interact action. No Flame component is exposed.
+final class InteractionAvailable extends GameEvent {
+  const InteractionAvailable({
+    required this.triggerId,
+    required this.dialogueId,
+    required this.promptLabel,
+  });
+
+  final String triggerId;
+  final String dialogueId;
+  final String promptLabel;
+}
+
+/// The player left the interaction zone identified by [triggerId].
+final class InteractionUnavailable extends GameEvent {
+  const InteractionUnavailable({required this.triggerId});
+
+  final String triggerId;
+}

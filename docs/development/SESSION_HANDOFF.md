@@ -1,16 +1,16 @@
 # Session Handoff
 
-Last updated: 2026-12-04 (Phase 3C.2 — Full building/sign/perimeter collision areas)
+Last updated: 2026-12-05 (Phase 4A.1 — Interactive triggers and dialogue foundation)
 
 - Branch: `main`.
-- Latest commit: `f1d865de1a548ed69e875379d958a097d3d0e9a4` —
-  `feat: add Turin companion with trailing follow behavior` (Phase 3B.1).
-  Phase 3A.6 and 3A.6.1 are included in the preceding commit `a3dacb9`.
-- Origin: `origin/main` is at `e1152c8` (`protagomist idle pngs`); local `main`
-  is 2 commits ahead. No commits pushed in this session.
-- Working tree: **modified and uncommitted** — 3B.1.1 (feet anchor) and 3B.1.2
-  (animation sync) corrections plus this handoff. Nothing was staged, committed
-  or pushed by the agent.
+- Latest commit: `1c214e2` —
+  `fix(world): expand Pathmere solid areas to full building and sign bounds`
+  (Phase 3C.2). Phase 3B.1.4 is `968aaf5`.
+- Origin: no commits pushed in this session; local `main` is ahead of
+  `origin/main`.
+- Working tree: **modified and uncommitted** — Phase 4A.1 interaction zones,
+  dialogue content, command channel, engine proximity/gating, dialogue UI, and
+  tests. Nothing was staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -323,6 +323,42 @@ stuck/idle against obstacles, not cutting through geometry.
 - Added regression tests for blocked movement, stopping distance, facing preservation, noise
   immunity, and walking while catching up. Test count 280.
 
+### Phase 4A.1 — Interactive triggers and data-driven dialogue foundation (uncommitted)
+
+- Added a second explicit boundary channel: `GameCommandBus` plus sealed
+  `GameCommand` in `lib/core/commands/`. `gameCommandBusProvider` is
+  application-scoped and disposes with the provider scope.
+- Added `InteractionAvailable` / `InteractionUnavailable` game events carrying
+  trigger ID, dialogue ID, and prompt label; no Flame component is exposed.
+- Exploration domain now has `WorldInteractionZone` (validated ID, bounds,
+  dialogue ID, prompt label) and deterministic first-match
+  `InteractionZoneLocator`. `WorldDefinition` accepts optional
+  `interactionZones` (default empty), exposes an unmodifiable list, and rejects
+  duplicate zone IDs.
+- Schema v1 world codec parses optional `interactionZones` with nested
+  `bounds: {left, top, width, height}` and dotted `ContentFailure` paths.
+  Documents without the field still parse unchanged.
+- Added pure dialogue domain (`DialogueSequence`, `DialogueRepository`), a
+  schema v1 `DialogueSequenceJsonCodec`, and `AssetDialogueRepository` loading
+  `assets/game_data/dialogues/<id>.json`.
+- Added `pathmere_welcome_sign` dialogue and a matching interaction zone just
+  south of the Pathmere welcome-sign solid (`left: 505, top: -106, width: 234,
+  height: 86`), so the zone is walkable and does not overlap the sign.
+- `EchoesGame` accepts an optional `GameCommandBus`, gates the existing player
+  input closure (`_movementEnabled ? joystick.relativeDelta : Vector2.zero()`),
+  and updates `InteractionProximityTracker` from the player's collision-body
+  center. Interaction events fire only on entry/exit transitions.
+  `PlayerComponent` and `VirtualJoystick` are unchanged.
+- `DialogueController` (`AsyncNotifier`) loads first, pauses movement only after
+  a successful load, advances lines, and resumes movement on close. Closing
+  during a load cancels the late result; load failures do not pause movement.
+- `GameScreen` renders a landscape-friendly `SafeArea` Interact button and
+  mounts `DialogueOverlay` (speaker, current line, progress, Next/Close). Screen
+  disposal schedules dialogue cleanup after unmount, avoiding provider
+  modification during widget teardown.
+- Validation: format exit 0, analyze 0 issues, 332 tests passed, debug APK
+  built.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (uncommitted)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -505,7 +541,7 @@ In `docs/architecture/project_structure.md` (found during 3A.4.3; the
 
 ## Next recommended task
 
-Review the uncommitted Phase 3B.1 changes, then await planner decision.
+Review the uncommitted Phase 4A.1 changes, then await planner decision.
 
 ## Session close-out rules
 

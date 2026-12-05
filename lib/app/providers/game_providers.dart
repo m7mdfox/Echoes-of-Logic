@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/commands/game_command_bus.dart';
 import '../../core/events/game_event_bus.dart';
+import '../../data/repositories/asset_dialogue_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
+import '../../features/dialogue/domain/dialogue_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
 import '../../game/characters/character_animation_resources_loader.dart';
@@ -20,6 +23,16 @@ final gameEventBusProvider = Provider<GameEventBus>((ref) {
   return bus;
 });
 
+/// Single application-scoped channel for UI-to-engine commands.
+///
+/// Widgets send commands through this bus; the Flame engine subscribes. This
+/// keeps Flutter code from reaching into game components.
+final gameCommandBusProvider = Provider<GameCommandBus>((ref) {
+  final bus = GameCommandBus();
+  ref.onDispose(bus.dispose);
+  return bus;
+});
+
 /// Loads authored world content from the bundled asset pipeline.
 ///
 /// Asset paths and JSON decoding stay behind this contract, so the application
@@ -34,6 +47,12 @@ final worldDefinitionRepositoryProvider = Provider<WorldDefinitionRepository>(
 /// Loads a world map image from an asset path.
 final mapImageLoaderProvider = Provider<MapImageLoader>(
   (ref) => AssetMapImageLoader(),
+);
+
+/// Loads authored dialogue sequences from bundled JSON assets.
+final dialogueRepositoryProvider = Provider<DialogueRepository>(
+  (ref) =>
+      AssetDialogueRepository(textSource: const RootBundleAssetTextSource()),
 );
 
 /// The world definition the game screen will play.

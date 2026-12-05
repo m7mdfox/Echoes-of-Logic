@@ -10,9 +10,11 @@ import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
+import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
+import '../overlays/dialogue_overlay.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
@@ -71,6 +73,7 @@ class _WorldGameView extends ConsumerStatefulWidget {
 class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   StreamSubscription<GameEvent>? _eventSubscription;
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
+  InteractionAvailable? _activeInteraction;
 
   Object? _resourceError;
   bool _resourcesLoading = true;
@@ -78,10 +81,13 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   // The engine this state created, kept so `dispose` can release protagonist
   // resources for a game that never reached a `GameWidget`.
   EchoesGame? _game;
+  late final DialogueController _dialogueController;
+  bool _dialogueOpen = false;
 
   @override
   void initState() {
     super.initState();
+    _dialogueController = ref.read(dialogueControllerProvider.notifier);
     _loadResources();
   }
 
@@ -128,10 +134,12 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
       // Ownership transfer point.
       final eventBus = ref.read(gameEventBusProvider);
+      final commandBus = ref.read(gameCommandBusProvider);
       final EchoesGame game;
       try {
         game = EchoesGame(
           eventBus: eventBus,
+          commandBus: commandBus,
           worldDefinition: widget.definition,
           protagonistResources: protagonistResources,
           turinResources: turinResources,
@@ -171,18 +179,33 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       return;
     }
 
-    final nextLifecycle = switch (event) {
-      GameReady() => _EngineLifecycle.ready,
-      GameLoadFailed() => _EngineLifecycle.failed,
-    };
-
-    if (nextLifecycle != _lifecycle) {
-      setState(() => _lifecycle = nextLifecycle);
+    switch (event) {
+      case GameReady():
+        if (_lifecycle != _EngineLifecycle.ready) {
+          setState(() => _lifecycle = _EngineLifecycle.ready);
+        }
+      case GameLoadFailed():
+        if (_lifecycle != _EngineLifecycle.failed) {
+          setState(() => _lifecycle = _EngineLifecycle.failed);
+        }
+      case InteractionAvailable():
+        setState(() => _activeInteraction = event);
+      case InteractionUnavailable():
+        if (_activeInteraction?.triggerId == event.triggerId) {
+          setState(() => _activeInteraction = null);
+        }
     }
   }
 
   @override
   void dispose() {
+    // Provider state cannot be modified during unmount. Schedule cleanup after
+    // the frame; the controller ignores late loads after `close`. When no
+    // dialogue is open this does nothing, so ordinary navigation is unchanged.
+    if (_dialogueOpen) {
+      final controller = _dialogueController;
+      Future<void>.microtask(controller.close);
+    }
     _eventSubscription?.cancel();
     // Reaches only a game that never got a `GameWidget`. In the normal path the
     // game widget is already disposed here — children unmount before their
@@ -211,6 +234,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       );
     }
     final game = _game!;
+    final dialogue = ref.watch(dialogueControllerProvider);
+    final dialogueVisible =
+        dialogue.isLoading || dialogue.hasError || dialogue.value != null;
+    _dialogueOpen = dialogueVisible;
+    final activeInteraction = _activeInteraction;
     return Stack(
       children: <Widget>[
         Positioned.fill(
@@ -232,6 +260,31 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
             ),
           ),
         ),
+        if (activeInteraction != null && !dialogueVisible)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 24, bottom: 20),
+                child: FilledButton.icon(
+                  key: const Key('interact-button'),
+                  onPressed: () => ref
+                      .read(dialogueControllerProvider.notifier)
+                      .open(activeInteraction.dialogueId),
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  label: Text(activeInteraction.promptLabel),
+                ),
+              ),
+            ),
+          ),
+        if (dialogueVisible)
+          DialogueOverlay(
+            state: dialogue,
+            onAdvance: () =>
+                ref.read(dialogueControllerProvider.notifier).advance(),
+            onClose: () =>
+                ref.read(dialogueControllerProvider.notifier).close(),
+          ),
       ],
     );
   }

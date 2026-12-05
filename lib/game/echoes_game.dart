@@ -1,20 +1,25 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import '../core/commands/game_command.dart';
+import '../core/commands/game_command_bus.dart';
 import '../core/events/game_event.dart';
 import '../core/events/game_event_bus.dart';
 import '../features/exploration/domain/development_world_definition.dart';
 import '../features/exploration/domain/player_spawn_validator.dart';
 import '../features/exploration/domain/world_definition.dart';
+import '../features/exploration/domain/world_point.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
 import 'components/player_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
+import 'interaction/interaction_proximity_tracker.dart';
 import 'movement/companion_follow.dart';
 import 'movement/player_movement.dart';
 import 'world/solid_obstacle.dart';
@@ -33,12 +38,14 @@ import 'world/world_geometry.dart';
 class EchoesGame extends FlameGame {
   EchoesGame({
     required GameEventBus eventBus,
+    GameCommandBus? commandBus,
     PlayerMovement playerMovement = const PlayerMovement(),
     WorldDefinition? worldDefinition,
     CharacterAnimationResources? protagonistResources,
     CharacterAnimationResources? turinResources,
     ui.Image? worldMapImage,
   }) : _eventBus = eventBus,
+       _commandBus = commandBus,
        _playerMovement = playerMovement,
        _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
        _protagonistResources = protagonistResources,
@@ -50,6 +57,9 @@ class EchoesGame extends FlameGame {
       worldBounds: _worldBounds,
       obstacles: _solidObstacleBounds,
     );
+    _interactionTracker = InteractionProximityTracker(
+      zones: _worldDefinition.interactionZones,
+    );
   }
 
   static const double _cameraZoom = 2;
@@ -58,11 +68,16 @@ class EchoesGame extends FlameGame {
   static const PlayerSpawnValidator _spawnValidator = PlayerSpawnValidator();
 
   final GameEventBus _eventBus;
+  final GameCommandBus? _commandBus;
   final PlayerMovement _playerMovement;
   final WorldDefinition _worldDefinition;
   late final WorldBounds _worldBounds;
   late final List<Rect> _solidObstacleBounds;
   late final PlayerCollisionResolver _collisionResolver;
+  late final InteractionProximityTracker _interactionTracker;
+  PlayerComponent? _player;
+  StreamSubscription<GameCommand>? _commandSubscription;
+  bool _movementEnabled = true;
   bool _readyEmitted = false;
   CharacterAnimationResources? _protagonistResources;
   CharacterAnimationResources? _turinResources;
@@ -96,7 +111,8 @@ class EchoesGame extends FlameGame {
       final joystick = VirtualJoystick();
       final player = PlayerComponent(
         movement: _playerMovement,
-        readInput: () => joystick.relativeDelta,
+        readInput: () =>
+            _movementEnabled ? joystick.relativeDelta : Vector2.zero(),
         collisionResolver: _collisionResolver,
         position: Vector2(
           _worldDefinition.spawnPoint.x,
@@ -112,6 +128,7 @@ class EchoesGame extends FlameGame {
         right: body.right,
         bottom: body.bottom,
       );
+      _player = player;
 
       if (_worldMapImage != null) {
         final sprite = Sprite(_worldMapImage!);
@@ -159,6 +176,8 @@ class EchoesGame extends FlameGame {
         CameraBoundsBehavior(clamp: CameraClamp(worldBounds: _worldBounds)),
       );
 
+      _commandSubscription = _commandBus?.commands.listen(_onCommand);
+
       if (!_readyEmitted) {
         _readyEmitted = true;
         _eventBus.emit(const GameReady());
@@ -172,6 +191,43 @@ class EchoesGame extends FlameGame {
         ),
       );
       Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  void _onCommand(GameCommand command) {
+    if (command is SetPlayerMovementEnabled) {
+      _movementEnabled = command.enabled;
+    }
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    final player = _player;
+    if (player == null) {
+      return;
+    }
+
+    final center = player.collisionBody.center;
+    final transition = _interactionTracker.update(
+      WorldPoint(x: center.dx, y: center.dy),
+    );
+    if (!transition.changed) {
+      return;
+    }
+
+    final current = transition.current;
+    final previous = transition.previous;
+    if (current != null) {
+      _eventBus.emit(
+        InteractionAvailable(
+          triggerId: current.id,
+          dialogueId: current.dialogueId,
+          promptLabel: current.promptLabel,
+        ),
+      );
+    } else if (previous != null) {
+      _eventBus.emit(InteractionUnavailable(triggerId: previous.id));
     }
   }
 
@@ -200,6 +256,8 @@ class EchoesGame extends FlameGame {
   @override
   void onRemove() {
     super.onRemove();
+    _commandSubscription?.cancel();
+    _commandSubscription = null;
     disposeProtagonistResources();
     disposeTurinResources();
     disposeWorldMapImage();

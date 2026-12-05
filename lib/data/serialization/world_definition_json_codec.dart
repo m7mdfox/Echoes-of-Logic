@@ -4,6 +4,7 @@ import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/data/serialization/json_reader.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_solid_area.dart';
 
@@ -28,11 +29,24 @@ final class WorldDefinitionJsonCodec {
     'bounds',
     'spawn',
     'solidAreas',
+    'interactionZones',
     'backgroundImageAsset',
   ];
   static const List<String> _boundsFields = <String>['width', 'height'];
   static const List<String> _spawnFields = <String>['x', 'y'];
   static const List<String> _solidFields = <String>[
+    'left',
+    'top',
+    'width',
+    'height',
+  ];
+  static const List<String> _interactionZoneFields = <String>[
+    'id',
+    'bounds',
+    'dialogueId',
+    'promptLabel',
+  ];
+  static const List<String> _interactionBoundsFields = <String>[
     'left',
     'top',
     'width',
@@ -65,6 +79,11 @@ final class WorldDefinitionJsonCodec {
     final solidAreas = _decodeSolids(
       readJsonList(root, 'solidAreas', jsonDocumentRoot),
     );
+    final interactionZones = root.containsKey('interactionZones')
+        ? _decodeInteractionZones(
+            readJsonList(root, 'interactionZones', jsonDocumentRoot),
+          )
+        : const <WorldInteractionZone>[];
     final backgroundImageAsset = root.containsKey('backgroundImageAsset')
         ? readJsonString(root, 'backgroundImageAsset', jsonDocumentRoot)
         : null;
@@ -74,6 +93,7 @@ final class WorldDefinitionJsonCodec {
       bounds: bounds,
       spawnPoint: spawnPoint,
       solidAreas: solidAreas,
+      interactionZones: interactionZones,
       backgroundImageAsset: backgroundImageAsset,
     );
   }
@@ -121,11 +141,60 @@ final class WorldDefinitionJsonCodec {
     return solidAreas;
   }
 
+  List<WorldInteractionZone> _decodeInteractionZones(List<Object?> values) {
+    const path = r'$.interactionZones';
+    final zones = <WorldInteractionZone>[];
+    for (var index = 0; index < values.length; index++) {
+      final itemPath = '$path[$index]';
+      final map = readJsonObject(values[index], itemPath);
+      rejectUnknownJsonFields(map, _interactionZoneFields, itemPath);
+      final id = readJsonString(map, 'id', itemPath);
+      final bounds = _decodeInteractionBounds(
+        readJsonObjectField(map, 'bounds', itemPath),
+        '$itemPath.bounds',
+      );
+      final dialogueId = readJsonString(map, 'dialogueId', itemPath);
+      final promptLabel = readJsonString(map, 'promptLabel', itemPath);
+      try {
+        zones.add(
+          WorldInteractionZone(
+            id: id,
+            bounds: bounds,
+            dialogueId: dialogueId,
+            promptLabel: promptLabel,
+          ),
+        );
+      } on ArgumentError catch (error) {
+        throw invalidJsonValue(_interactionZonePath(itemPath, error), error);
+      }
+    }
+    return zones;
+  }
+
+  WorldBounds _decodeInteractionBounds(Map<String, Object?> map, String path) {
+    rejectUnknownJsonFields(map, _interactionBoundsFields, path);
+    final left = readJsonNumber(map, 'left', path);
+    final top = readJsonNumber(map, 'top', path);
+    final width = readJsonNumber(map, 'width', path);
+    final height = readJsonNumber(map, 'height', path);
+    try {
+      return WorldBounds(
+        left: left,
+        top: top,
+        right: left + width,
+        bottom: top + height,
+      );
+    } on ArgumentError catch (error) {
+      throw invalidJsonValue(path, error);
+    }
+  }
+
   WorldDefinition _buildDefinition({
     required String id,
     required WorldBounds bounds,
     required WorldPoint spawnPoint,
     required List<WorldSolidArea> solidAreas,
+    required List<WorldInteractionZone> interactionZones,
     String? backgroundImageAsset,
   }) {
     try {
@@ -134,6 +203,7 @@ final class WorldDefinitionJsonCodec {
         bounds: bounds,
         spawnPoint: spawnPoint,
         solidAreas: solidAreas,
+        interactionZones: interactionZones,
         backgroundImageAsset: backgroundImageAsset,
       );
     } on ArgumentError catch (error) {
@@ -141,10 +211,19 @@ final class WorldDefinitionJsonCodec {
     }
   }
 
+  String _interactionZonePath(String itemPath, ArgumentError error) =>
+      switch (error.name) {
+        'id' => '$itemPath.id',
+        'dialogueId' => '$itemPath.dialogueId',
+        'promptLabel' => '$itemPath.promptLabel',
+        _ => itemPath,
+      };
+
   String _definitionPath(ArgumentError error) => switch (error.name) {
     'id' => r'$.id',
     'spawnPoint' => r'$.spawn',
     'solidAreas' => r'$.solidAreas',
+    'interactionZones' => r'$.interactionZones',
     _ => jsonDocumentRoot,
   };
 }

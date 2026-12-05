@@ -65,6 +65,7 @@ flutter:
     - assets/maps/development/
     - assets/maps/regions/pathmere/
     - assets/game_data/characters/
+    - assets/game_data/dialogues/
     - assets/images/characters/protagonist/animations/body/idle/
     - assets/images/characters/protagonist/animations/body/walk/
     - assets/images/characters/protagonist/animations/body/attack/

@@ -1,0 +1,100 @@
+import 'dart:convert';
+
+import 'package:echoes_of_logic/core/errors/app_failure.dart';
+import 'package:echoes_of_logic/data/serialization/dialogue_sequence_json_codec.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const codec = DialogueSequenceJsonCodec();
+
+  Map<String, Object?> baseJson() => <String, Object?>{
+    'schemaVersion': 1,
+    'id': 'pathmere_welcome_sign',
+    'speaker': 'Welcome Sign',
+    'lines': <Object?>['Welcome to Pathmere.', 'Follow the markers.'],
+  };
+
+  ContentFailure decodeFailure(String source) {
+    try {
+      codec.decode(source);
+    } on ContentFailure catch (failure) {
+      return failure;
+    }
+    fail('Expected a ContentFailure for: $source');
+  }
+
+  void expectFailure({
+    required String source,
+    required String code,
+    required String path,
+  }) {
+    final failure = decodeFailure(source);
+    expect(failure.code, code, reason: 'source: $source');
+    expect(failure.message, startsWith('$path:'), reason: failure.message);
+  }
+
+  test('decodes a valid dialogue sequence', () {
+    final sequence = codec.decode(jsonEncode(baseJson()));
+
+    expect(sequence.id, 'pathmere_welcome_sign');
+    expect(sequence.speaker, 'Welcome Sign');
+    expect(sequence.lines, hasLength(2));
+    expect(sequence.lines.first, 'Welcome to Pathmere.');
+  });
+
+  test('rejects unknown root fields', () {
+    final json = baseJson()..['portrait'] = 'normal';
+    expectFailure(
+      source: jsonEncode(json),
+      code: 'unknown_field',
+      path: r'$.portrait',
+    );
+  });
+
+  test('rejects missing fields with path-specific failures', () {
+    final cases = <({String path, String Function() source})>[
+      (
+        path: r'$.speaker',
+        source: () => jsonEncode(baseJson()..remove('speaker')),
+      ),
+      (path: r'$.lines', source: () => jsonEncode(baseJson()..remove('lines'))),
+      (
+        path: r'$.lines[0]',
+        source: () {
+          final json = baseJson();
+          (json['lines']! as List<Object?>)[0] = 5;
+          return jsonEncode(json);
+        },
+      ),
+    ];
+
+    for (final testCase in cases) {
+      expectFailure(
+        source: testCase.source(),
+        code: testCase.path == r'$.lines[0]' ? 'invalid_type' : 'missing_field',
+        path: testCase.path,
+      );
+    }
+  });
+
+  test('rejects empty or blank lines with their index', () {
+    expectFailure(
+      source: jsonEncode(baseJson()..['lines'] = <Object?>['Hi', '   ']),
+      code: 'invalid_value',
+      path: r'$.lines[1]',
+    );
+    expectFailure(
+      source: jsonEncode(baseJson()..['lines'] = <Object?>[]),
+      code: 'invalid_value',
+      path: r'$.lines',
+    );
+  });
+
+  test('rejects a blank speaker at its path', () {
+    expectFailure(
+      source: jsonEncode(baseJson()..['speaker'] = '   '),
+      code: 'invalid_value',
+      path: r'$.speaker',
+    );
+  });
+}
