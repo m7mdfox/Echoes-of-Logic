@@ -1,0 +1,24 @@
+{ "frames": {
+   "walk_up.ase": {
+    "frame": { "x": 0, "y": 0, "w": 188, "h": 58 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 188, "h": 58 },
+    "sourceSize": { "w": 188, "h": 58 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://github.com/LibreSprite/LibreSprite/",
+  "version": "1.3",
+  "image": "C:\\Users\\minec\\OneDrive\\Documents\\AAST\\Semester 7\\Architecture\\Echoes Of Logic\\nia\\animation\\walk\\walk_up.png",
+  "format": "RGBA8888",
+  "size": { "w": 188, "h": 58 },
+  "scale": "1",
+  "frameTags": [
+  ],
+  "layers": [
+   { "name": "Layer 1", "opacity": 255, "blendMode": "normal" }
+  ]
+ }
+}
