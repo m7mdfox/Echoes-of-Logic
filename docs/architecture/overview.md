@@ -12,8 +12,8 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 4B.1
-(overworld HUD and inventory shell). Sections that are still planned say so
+This document describes the architecture as implemented through Phase 5A.1
+(offline-first local save persistence). Sections that are still planned say so
 explicitly.
 
 ## Layers
@@ -37,7 +37,7 @@ explicitly.
 │ Data                                                         │
 │   lib/data                                                   │
 │   Repository implementations, schema-v1 codecs, asset byte   │
-│   and text sources, image decoding (Drift/SQLite planned)    │
+│   and text sources, image decoding, Drift save database      │
 ├──────────────────────────────────────────────────────────────┤
 │ Platform services                                            │
 │   lib/services                                               │
@@ -68,13 +68,15 @@ objects, invariants, combat/quest/dialogue rules and repository interfaces. It
 has no Flutter, Flame, Drift or HTTP imports. Domain code is the most heavily
 unit-tested layer.
 
-**Data (`lib/data`)** implements content access and serialization:
-repository implementations under `repositories/`
+**Data (`lib/data`)** implements content access, serialization and local
+persistence: repository implementations under `repositories/`
 (`AssetWorldDefinitionRepository`, `AssetCharacterAnimationRepository`,
-`AssetCharacterImageRepository`, `AssetDialogueRepository`); schema-v1 codecs
-and JSON reading helpers under `serialization/`; `AssetByteSource` and
-`ImageDecoder` under `services/`. Drift tables and DAOs (`database/`) and
-persistence DTOs (`models/`) are reserved for the save layer. It maps
+`AssetCharacterImageRepository`, `AssetDialogueRepository`,
+`DriftSaveRepository`); schema-v1 codecs and JSON reading helpers under
+`serialization/`; `AssetByteSource` and `ImageDecoder` under `services/`; and
+the hand-written Drift `SaveDatabase` with its single `save_slots` table under
+`database/`. Persistence DTOs (`models/`) and `datasources/` stay reserved,
+because a save row maps directly to the domain `GameSaveSnapshot`. It maps
 infrastructure errors into `AppFailure` types from `lib/core/errors/`.
 
 **Platform services (`lib/services`)** wrap device capabilities with narrow
@@ -97,6 +99,12 @@ provided by `gameEventBusProvider`. `EchoesGame` emits `GameReady` when
 `onLoad` completes and `GameLoadFailed` on setup failure;
 `InteractionAvailable` and `InteractionUnavailable` report walk-up trigger
 changes carrying only the trigger id, dialogue id and prompt label.
+`PlayerPositionChanged` reports the player's world position once on load, at most
+every 0.25 s while moving at least one world unit, and immediately when
+movement pauses; the screen mirrors it into `playerPositionProvider` so a save
+takes the same position the simulation used. `EchoesGame` also accepts an
+optional `initialPlayerPosition`, validates it with the same spawn validator and
+falls back to the authored spawn when the restored position is blocked.
 `_WorldGameViewState` subscribes with `eventBus.events.listen(_onGameEvent)` and
 folds each event into widget state.
 
@@ -116,8 +124,9 @@ UI-originated intent travels the other way through `lib/core/commands/`:
 
 Screens never call `find`, mutate component fields or reach into the Flame
 component tree. They go through controllers (`DialogueController`,
-`InventoryController`) that own UI-facing state and translate intent into
-commands. `movementGateProvider` holds the shared gate, so closing a dialogue
+`InventoryController`, `SaveController`) that own UI-facing state and translate
+intent into commands or repository calls. Saving is a `SaveRepository` write
+issued by `SaveController`, never a Flame component or widget touching Drift. `movementGateProvider` holds the shared gate, so closing a dialogue
 cannot resume movement that an open inventory still holds.
 
 ### Hosting
@@ -126,6 +135,20 @@ cannot resume movement that an open inventory still holds.
 game as overlays in `lib/ui/overlays/`: `OverworldHudOverlay` (region/objective
 pill and inventory button), `DialogueOverlay` and `InventoryOverlay`. Overlays
 read application state and report intent; they do not own simulation state.
+
+## Feature modules
+
+| Feature | Layers | Responsibility |
+| --- | --- | --- |
+| `exploration` | `domain` | World definition, bounds, solids, interaction zones, spawn validation |
+| `characters` | `domain` | Animation manifests, atlases, requirements, facings, portraits |
+| `dialogue` | `domain`, `application` | Dialogue sequences, repository contract, `DialogueController` |
+| `inventory` | `domain`, `application` | Items, stacks, effects, `ItemCatalog`, `InventoryController` |
+| `save` | `domain`, `application` | `GameSaveSnapshot`, `SaveItemEntry`, `SaveRepository`, `SaveController` |
+
+Each feature exposes only its domain contracts and presentation providers.
+`save` depends on the `exploration` and `inventory` domain types, not the
+reverse, so the engine never knows how a save is stored.
 
 ## Keeping domain logic engine-independent
 
@@ -166,26 +189,49 @@ character resources to `EchoesGame` and disposes anything it still owns on a
 failure path. `characterAnimationResourcesLoaderProvider` and
 `mapImageLoaderProvider` expose them to the screen.
 
-## Offline-first persistence (planned)
+## Local save persistence and sync
 
-Offline play is the primary experience; cloud sync is optional.
+Offline play is the primary experience; cloud sync is optional. The primary
+save slot ships today.
 
-1. Local SQLite (Drift) is the source of truth for save data, inventory, quest
-   state and world flags.
-2. Bundled JSON under `assets/game_data/` provides read-only authored content
-   (characters, items, dialogues, quests, puzzles). Loaders validate and map it
-   into domain entities; malformed content becomes `ContentFailure`.
-3. Repositories read local storage first. A future synchronisation service
-   runs in `lib/services/synchronization/`, using change tracking/outbox
-   records and connectivity checks from `lib/services/connectivity/`.
-4. Sync failures never block gameplay. The sync layer is optional and must be
-   able to run after long offline periods.
-5. `AppConstants.saveSchemaVersion` marks the starting point for Drift
-   migrations and save-file versioning.
+**Shipped (Phase 5A.1, `28f81a5`)**
 
-No persistence or synchronisation code exists yet: the bag starts empty in
-memory and nothing is saved between sessions. The Drift/SQLite dependency is
-intentionally deferred until the save model is approved.
+- `SaveDatabase` (`lib/data/database/save_database.dart`) is a hand-written
+  Drift database with one table, `save_slots`: `slot_id` (primary key),
+  `region_id`, `player_x`, `player_y`, `items_json`, `schema_version` and
+  `updated_at_utc`. Production opens it lazily over
+  `getApplicationDocumentsDirectory()`; tests inject
+  `NativeDatabase.memory()`. No code generation, DAOs or DTOs exist.
+- `DriftSaveRepository` implements the domain `SaveRepository` with
+  parameterised SQL and maps SQLite errors, corrupt item JSON and a schema
+  mismatch to `StorageFailure` (`save_read_failed`, `save_write_failed`,
+  `save_version_mismatch`, `save_corrupt`).
+- `GameSaveSnapshot` and `SaveItemEntry` are pure domain values validated on
+  construction. `AppConstants.primarySaveSlot` names the single slot and
+  `AppConstants.saveSchemaVersion = 1` is written into every row and compared
+  on load.
+- `SaveController` builds a snapshot from the loaded world, the mirrored
+  position (`playerPositionProvider`, fed by `PlayerPositionChanged`) and the
+  inventory stacks, then writes it when the inventory shows **SAVE**. The
+  `hasSaveProvider` probe decides whether `HomeScreen` offers **CONTINUE**;
+  **CONTINUE** loads the row into `pendingRestoreProvider`, and
+  **ENTER PATHMERE** deletes it and starts a new game.
+- `GameScreen` consumes the pending restore exactly once: it resolves item ids
+  through `ItemCatalog`, replaces the bag with
+  `InventoryController.replaceAll`, and passes the saved coordinates as
+  `EchoesGame.initialPlayerPosition`. `ItemCatalog` is empty until item
+  content is authored, so ids it cannot resolve are dropped instead of
+  failing the load.
+
+**Planned (not implemented)**
+
+1. Multi-slot selection UI and slots beyond `primary`.
+2. Quest state, world flags and puzzle progress persistence.
+3. A synchronisation service in `lib/services/synchronization/` with change
+   tracking/outbox records and connectivity checks from
+   `lib/services/connectivity/`. Sync failures must never block gameplay, and
+   the layer must tolerate long offline periods.
+4. `lib/services/save/` stays reserved for cross-feature save orchestration.
 
 ## Dependency rules summary
 
@@ -207,9 +253,12 @@ components`, `core → any feature`.
 `main.dart` initialises Flutter, locks landscape orientation and installs a
 `ProviderScope`. `EchoesOfLogicApp` reads `appRouterProvider` and configures
 `MaterialApp.router`. `GameScreen` watches `worldDefinitionProvider`, loads the
-map image and both character resource sets through `lib/app/loaders/`, then
-constructs `EchoesGame` with the shared `GameEventBus` and `GameCommandBus`. All
-dependencies flow inward from this composition root.
+map image and both character resource sets through `lib/app/loaders/`, applies a
+pending save restore, then constructs `EchoesGame` with the shared
+`GameEventBus` and `GameCommandBus`. All dependencies flow inward from this
+composition root: `saveDatabaseProvider` and `saveRepositoryProvider` bind the
+Drift implementation, and a **SAVE** from the inventory reaches it through
+`SaveController`.
 
 ## Resolved foundation versions
 

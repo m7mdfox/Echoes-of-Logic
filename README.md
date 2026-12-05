@@ -4,11 +4,15 @@ A 2D top-down pixel-art RPG for phones and tablets, built with Flutter and
 Flame. Echoes of Logic is designed for offline play first, with optional cloud
 synchronisation planned as a non-essential capability.
 
-> **Status: Phase 4B — Overworld & HUD.** The repository ships a playable
-> Pathmere overworld: an authored map with bounds and solid collision, animated
-> protagonist and companion, walk-up interaction triggers with JSON-backed
-> dialogue, an overworld HUD and an inventory shell. NPCs, quests, combat,
-> puzzles, audio and local persistence are still unimplemented.
+> **Status: Phase 5A — Overworld & Local Save.** The repository ships a
+> playable Pathmere overworld: an authored map with bounds and solid collision,
+> animated protagonist and companion, walk-up interaction triggers with
+> JSON-backed dialogue, an overworld HUD and an inventory shell, plus
+> offline-first local save persistence through Drift/SQLite. A single save slot
+> stores the region, player position and item quantities, with **SAVE** in the
+> inventory and **CONTINUE** / **ENTER PATHMERE** on the home screen. NPCs,
+> quests, combat, puzzles, item catalog content, audio and cloud
+> synchronisation are still unimplemented.
 
 ## Technology stack
 
@@ -19,7 +23,8 @@ synchronisation planned as a non-essential capability.
 | 2D game engine | Flame |
 | Application state | Riverpod |
 | Navigation | GoRouter |
-| Local persistence | Drift + SQLite (planned, not yet added) |
+| Local persistence | Drift + SQLite — single `primary` save slot (`saveSchemaVersion = 1`) |
+| Cloud synchronisation | Not yet added (future, optional) |
 | Data-driven content | JSON world, character and dialogue content (schema v1 codecs) |
 | Tests | `flutter_test` (widget + unit) |
 
@@ -90,7 +95,7 @@ flutter build ios --debug   # macOS only
 
 ## Current development phase
 
-**Phase 4B — Overworld & HUD.** Implemented:
+**Phase 5A — Overworld & Local Save.** Implemented:
 
 - a landscape Flutter shell hosting a Flame `EchoesGame` through `GameScreen`,
   with Riverpod application state and GoRouter navigation;
@@ -106,7 +111,11 @@ flutter build ios --debug   # macOS only
   dialogue in a landscape overlay;
 - an overworld HUD showing the authored region and objective
   (`Pathmere — Explore the village`) and an inventory overlay that starts empty,
-  lists collected items, and pauses movement while open.
+  lists collected items, pauses movement while open, and offers **SAVE**;
+- offline-first local save persistence through Drift/SQLite: the single
+  `primary` slot (`saveSchemaVersion = 1`) stores the region id, player
+  position and item quantities, **CONTINUE** resumes from it and **ENTER
+  PATHMERE** starts a new game, deleting the stored slot.
 
 Not implemented yet:
 
@@ -114,7 +123,9 @@ Not implemented yet:
 - quests and quest tracking;
 - combat and the dodge joystick, including health and item-effect resolution;
 - puzzles;
-- local Drift/SQLite persistence and save slots;
+- item catalog content (the restored catalog is empty, so no item stacks can be
+  recreated yet);
+- additional save slots, save-slot selection UI and cloud synchronisation;
 - audio.
 
 See the architecture documents for the boundaries future phases must respect.

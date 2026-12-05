@@ -27,9 +27,9 @@ echoes_of_logic/
 │   ├── app/{app.dart,loaders,providers,router}/
 │   ├── core/{commands,constants,errors,events,extensions,utils}/
 │   ├── game/{camera,characters,collision,components,effects,input,interaction,movement,world}/
-│   ├── features/{characters,dialogue,exploration,inventory}/
+│   ├── features/{characters,dialogue,exploration,inventory,save}/
 │   ├── features/{abilities,combat,navigation_map,progression,puzzles,quests,status_effects}/ (reserved)
-│   ├── data/{repositories,serialization,services}/
+│   ├── data/{database,repositories,serialization,services}/
 │   ├── services/assets/
 │   └── ui/{overlays,screens,theme,widgets}/
 ├── test/{unit,widget,support,integration}/
@@ -155,7 +155,8 @@ Populated roots:
 | `characters` | Animation domain: manifests, atlases, requirements, facings, portraits, reactions, validation |
 | `exploration` | `WorldDefinition`, bounds, points, solids, interaction zones, spawn validation, zone lookup |
 | `dialogue` | `DialogueSequence`, `DialogueRepository` and `DialogueController` |
-| `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack` and `InventoryController` |
+| `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
+| `save` | `SaveItemEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
 
 Still reserved (`.gitkeep` only): `abilities`, `combat`, `navigation_map`,
 `progression`, `puzzles`, `quests`, `status_effects`.
@@ -168,12 +169,14 @@ providers, never through another feature's internal widgets.
 
 Shared persistence and content infrastructure.
 
-- `database/` — Drift database, tables, DAOs and migrations (reserved).
-- `models/` — persistence DTOs (reserved; no models exist yet).
+- `database/` — `SaveDatabase`, the codegen-free Drift database with its single
+  `save_slots` table and `onCreate` migration; no DAOs exist.
+- `models/` — persistence DTOs (reserved; save rows map straight to domain
+  values, so no models exist yet).
 - `datasources/` — local/remote data access (reserved).
 - `repositories/` — `AssetWorldDefinitionRepository`,
   `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`,
-  `AssetDialogueRepository`.
+  `AssetDialogueRepository` and `DriftSaveRepository`.
 - `serialization/` — `WorldDefinitionJsonCodec`,
   `CharacterAnimationManifestJsonCodec`, `AsepriteAtlasJsonCodec`,
   `DialogueSequenceJsonCodec` and the shared `json_reader` helpers.
@@ -202,15 +205,18 @@ Flutter presentation shared by features.
 
 ## `test/`
 
-- `unit/` — 42 files: domain rules, codecs, repositories, controllers, buses
-  and pure game helpers.
-- `widget/` — 17 files: screens and widgets with Riverpod overrides.
-- `support/` — shared test helpers (`character_animation_test_support.dart`).
+- `unit/` — 45 files: domain rules, codecs, repositories, controllers, buses,
+  the Drift save repository and pure game helpers.
+- `widget/` — 20 files: screens and widgets with Riverpod overrides.
+- `support/` — shared test helpers (`character_animation_test_support.dart`,
+  `fake_save_repository.dart`).
 - `integration/` — reserved for app-level flows.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 373 tests, all passing (Phase 4B.1 baseline).
+The suite runs 412 tests across 157 formatted Dart files, all passing
+(Phase 5A.1 baseline). Drift tests open `SaveDatabase` on
+`NativeDatabase.memory()`, so no file or platform channel is needed.
 
 ## `docs/`
 

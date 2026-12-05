@@ -1,17 +1,17 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 5A.1 — Local save persistence foundation)
+Last updated: 2026-12-05 (Phase 5A.2 — Documentation sync for the local save)
 
 - Branch: `main`.
-- Latest commit: `2de9b22` —
-  `feat(ui): update HomeScreen entry copy for Pathmere` (Phase 4C.2).
-  Phase 4C.1 is `a18fdd3`.
+- Latest commit: `28f81a5` —
+  `feat(save): add Drift SQLite save persistence and Continue/New Game flow`
+  (Phase 5A.1). Phase 4C.2 is `2de9b22`.
 - Origin: no commits pushed in this session; local `main` is ahead of
-  `origin/main` by four commits.
-- Working tree: **modified and uncommitted** — Phase 5A.1 drift save layer,
-  engine position/restore support, save controller and providers, HUD/inventory
-  and home-screen entry points, tests and `pubspec.yaml`. Nothing was staged,
-  committed or pushed by the agent.
+  `origin/main` by five commits.
+- Working tree: **modified and uncommitted** — Phase 5A.2 documentation sync
+  only (`README.md`, `AppConstants.phaseLabel`,
+  `docs/architecture/overview.md`, `docs/architecture/project_structure.md`
+  and this handoff). Nothing was staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -398,7 +398,7 @@ stuck/idle against obstacles, not cutting through geometry.
   changed (143 files), `flutter analyze` 0 issues, `flutter test` 373 passed,
   `flutter build apk --debug` succeeded.
 
-### Phase 5A.1 — Local save persistence foundation (uncommitted)
+### Phase 5A.1 — Local save persistence foundation (`28f81a5`)
 
 - Dependencies: `drift ^2.35.4`, `path_provider ^2.1.6`, `path ^1.9.1`. No
   `sqlite3_flutter_libs` (sqlite3 3.x bundles SQLite through build hooks) and no
@@ -434,6 +434,9 @@ stuck/idle against obstacles, not cutting through geometry.
   skipped).
 - Validation: format 157 files / 0 changed, analyze 0 issues, 412 tests passed,
   debug APK built.
+
+Phase 5A.2 then synchronised `phaseLabel` and the four architecture
+documents with this codebase; it changed documentation only.
 
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
@@ -499,7 +502,8 @@ stuck/idle against obstacles, not cutting through geometry.
 | Phase 4C.0 — Documentation drift audit | none (read-only) | Audited README, `AppConstants`, `overview.md`, `project_structure.md`; no files modified. |
 | Phase 4C.1 — Documentation and constant sync | `a18fdd3` | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
 | Phase 4C.2 — HomeScreen entry copy | `2de9b22` | "OPEN ENGINE SHELL" -> "ENTER PATHMERE"; "No gameplay implemented yet" -> Pathmere entry sentence; boot test asserts the new copy and the absence of the old strings. |
-| Phase 5A.1 — Local save persistence foundation | uncommitted | Drift/SQLite save layer, `GameSaveSnapshot` domain, engine position events and restore spawn, `SaveController`, SAVE in the inventory, CONTINUE on the home screen, 39 new tests. |
+| Phase 5A.1 — Local save persistence foundation | `28f81a5` | Drift/SQLite save layer, `GameSaveSnapshot` domain, engine position events and restore spawn, `SaveController`, SAVE in the inventory, CONTINUE on the home screen, 39 new tests. |
+| Phase 5A.2 — Documentation sync for the local save | uncommitted | `phaseLabel` now `Phase 5A · Overworld & Local Save`; README, `overview.md`, `project_structure.md` and this handoff describe the shipped Drift save layer, the `save` feature and the 412-test baseline. Documentation only. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
 together contain the move, the `project_structure.md` line, this handoff rewrite
@@ -554,7 +558,7 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-05, Phase 5A.1)
+## Test baseline (verified 2026-12-05, Phase 5A.2)
 
 | Command | Output |
 | --- | --- |
@@ -606,11 +610,10 @@ the test; the codec was correct and unchanged.
    manifest (Phase 3A.6) and are not part of this list.
 2. **Documentation status:** `README.md`, `AppConstants.phaseLabel`,
    `docs/architecture/overview.md` and `docs/architecture/project_structure.md`
-   were synchronised with the Phase 4B.1 codebase in Phase 4C.1. Re-check them
-   when a phase changes a layer boundary, the asset registration or the test
-   count. The one remaining stale user-facing string, the `HomeScreen` footer
-   and button label, was replaced in Phase 4C.2 ("ENTER PATHMERE" plus the
-   Pathmere entry sentence), and the boot test now asserts both.
+   were synchronised with the Phase 5A.1 codebase in Phase 5A.2. Re-check them
+   when a phase changes a layer boundary, the asset registration, the save shape
+   or the test count. `test/widget/app_boot_test.dart` asserts the phase label,
+   the Pathmere entry copy and the absence of the old strings.
 3. **Unapproved design areas:** tile data/tile size, final world size and solid
    layout, long-term collision approach (custom resolver vs Flame hitboxes), and
    puzzle mechanics remain undecided. The save model is now fixed for the single
@@ -621,25 +624,25 @@ the test; the codec was correct and unchanged.
    which is how the 3A.4.3.1 move ended up split across two commits (see the
    completed-phases note above).
 
-## Documentation status (Phase 4C.1)
+## Documentation status (Phase 5A.2)
 
 The drift audited in Phase 4C.0 is fixed for the four documents below. This
 section replaces the former "Doc drift not yet fixed" list.
 
 | Document | Now states |
 | --- | --- |
-| `README.md` | Phase 4B status, the six implemented systems, the explicit unimplemented list, and JSON pipeline present / Drift planned |
-| `lib/core/constants/app_constants.dart` | `phaseLabel = 'Phase 4B · Overworld & HUD'`, asserted by `test/widget/app_boot_test.dart` |
-| `docs/architecture/overview.md` | `core/commands/` and events with the real listener subscription (no `StreamBuilder`), `app/loaders/` composition layer, `data/services` + `serialization` + `repositories`, a real repository example, planned persistence |
-| `docs/architecture/project_structure.md` | ground-truth tree, 12 registered asset folders, populated vs reserved feature roots, `application/` layer convention, 42 unit / 17 widget / 1 support files and 373 tests |
+| `README.md` | Phase 5A status, the seven implemented systems including the Drift/SQLite single-slot save, the explicit unimplemented list, and JSON pipeline plus Drift save present / cloud sync not yet added |
+| `lib/core/constants/app_constants.dart` | `phaseLabel = 'Phase 5A · Overworld & Local Save'`, asserted by `test/widget/app_boot_test.dart` |
+| `docs/architecture/overview.md` | `core/commands/` and events with the real listener subscription (no `StreamBuilder`), `PlayerPositionChanged` and `initialPlayerPosition`, the `save` feature with `SaveDatabase` / `DriftSaveRepository` / `SaveController` / `pendingRestoreProvider`, and planned multi-slot and sync work |
+| `docs/architecture/project_structure.md` | ground-truth tree with `data/database/` and `features/save/`, 12 registered asset folders, populated vs reserved feature roots, `application/` layer convention, 45 unit / 20 widget / 2 support files and 412 tests |
 
 Architecture documents are kept current with each phase from 4C.1 onward; the
 handoff no longer tracks a separate drift list.
 
 ## Next recommended task
 
-Review the uncommitted Phase 5A.1 save-persistence changes, then await planner
-decision.
+Review the uncommitted Phase 5A.2 documentation changes on top of `28f81a5`, then
+await planner decision.
 
 ## Session close-out rules
 
