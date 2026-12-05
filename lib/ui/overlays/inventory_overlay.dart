@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../features/inventory/domain/inventory_stack.dart';
+import '../../features/save/application/save_controller.dart';
 import '../theme/app_theme.dart';
 
 /// Landscape-friendly inventory shell layered above the Flame game.
@@ -16,12 +17,16 @@ class InventoryOverlay extends StatelessWidget {
     required this.onSelect,
     required this.onUse,
     required this.onClose,
+    required this.onSave,
+    this.saveStatus = const SaveStatus(),
   });
 
   final InventoryState state;
   final ValueChanged<String?> onSelect;
   final VoidCallback onUse;
   final VoidCallback onClose;
+  final VoidCallback onSave;
+  final SaveStatus saveStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +68,13 @@ class InventoryOverlay extends StatelessWidget {
                       else
                         _ItemArea(state: state, onSelect: onSelect),
                       const SizedBox(height: 12),
-                      _Actions(state: state, onUse: onUse, onClose: onClose),
+                      _Actions(
+                        state: state,
+                        onUse: onUse,
+                        onClose: onClose,
+                        onSave: onSave,
+                        saveStatus: saveStatus,
+                      ),
                     ],
                   ),
                 ),
@@ -241,11 +252,15 @@ class _Actions extends StatelessWidget {
     required this.state,
     required this.onUse,
     required this.onClose,
+    required this.onSave,
+    required this.saveStatus,
   });
 
   final InventoryState state;
   final VoidCallback onUse;
   final VoidCallback onClose;
+  final VoidCallback onSave;
+  final SaveStatus saveStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -253,10 +268,31 @@ class _Actions extends StatelessWidget {
       horizontal: 20,
       vertical: 12,
     );
+    final feedback = saveStatus.feedbackLabel;
+    final theme = Theme.of(context);
 
     return Row(
       children: <Widget>[
-        const Spacer(),
+        Expanded(
+          child: Text(
+            feedback ?? '',
+            key: const Key('inventory-save-status'),
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: saveStatus.phase == SavePhase.failed
+                  ? theme.colorScheme.error
+                  : AppColors.ember,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        FilledButton(
+          key: const Key('inventory-save-button'),
+          onPressed: saveStatus.isSaving ? null : onSave,
+          style: FilledButton.styleFrom(padding: buttonPadding),
+          child: Text(saveStatus.isSaving ? 'SAVING…' : 'SAVE'),
+        ),
+        const SizedBox(width: 12),
         FilledButton(
           key: const Key('inventory-use-button'),
           onPressed: state.canUseSelected ? onUse : null,

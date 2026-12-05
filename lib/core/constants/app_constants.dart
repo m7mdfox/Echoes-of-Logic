@@ -9,9 +9,16 @@ abstract final class AppConstants {
   /// with the handoff entry when a phase changes what the repository ships.
   static const String phaseLabel = 'Phase 4B · Overworld & HUD';
 
-  /// State schema version for future local saves.
+  /// Slot identity used by the single local save written today.
   ///
-  /// Persistence is not implemented yet; the constant documents the starting
-  /// point for migrations when the save layer is introduced.
+  /// Multi-slot selection is not implemented; the id exists so save rows and
+  /// repository calls never use string literals.
+  static const String primarySaveSlot = 'primary';
+
+  /// State schema version stored with every local save.
+  ///
+  /// It is written into each save row and compared on load, so an incompatible
+  /// save surfaces a `StorageFailure` instead of being decoded incorrectly.
+  /// Bump it whenever the persisted shape changes and add a migration.
   static const int saveSchemaVersion = 1;
 }

@@ -36,6 +36,7 @@ void main() {
           onSelect: (_) {},
           onUse: () {},
           onClose: () {},
+          onSave: () {},
         ),
       ),
     );
@@ -65,6 +66,7 @@ void main() {
           onSelect: (_) {},
           onUse: () {},
           onClose: () {},
+          onSave: () {},
         ),
       ),
     );
@@ -98,6 +100,7 @@ void main() {
           onSelect: (_) {},
           onUse: () {},
           onClose: () {},
+          onSave: () {},
         ),
       ),
     );
@@ -125,6 +128,7 @@ void main() {
           onSelect: selected.add,
           onUse: () => uses++,
           onClose: () => closes++,
+          onSave: () {},
         ),
       ),
     );

@@ -1,16 +1,17 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 4C.2 — HomeScreen entry copy)
+Last updated: 2026-12-05 (Phase 5A.1 — Local save persistence foundation)
 
 - Branch: `main`.
-- Latest commit: `a18fdd3` —
-  `docs: sync README, architecture docs, handoff, and phaseLabel to Phase 4B`
-  (Phase 4C.1). Phase 4B.1 is `4210913`.
+- Latest commit: `2de9b22` —
+  `feat(ui): update HomeScreen entry copy for Pathmere` (Phase 4C.2).
+  Phase 4C.1 is `a18fdd3`.
 - Origin: no commits pushed in this session; local `main` is ahead of
-  `origin/main` by three commits.
-- Working tree: **modified and uncommitted** — Phase 4C.2 `HomeScreen` entry copy
-  and its boot-test assertions. Nothing was staged, committed or pushed by the
-  agent.
+  `origin/main` by four commits.
+- Working tree: **modified and uncommitted** — Phase 5A.1 drift save layer,
+  engine position/restore support, save controller and providers, HUD/inventory
+  and home-screen entry points, tests and `pubspec.yaml`. Nothing was staged,
+  committed or pushed by the agent.
 
 ## How to use this document
 
@@ -397,6 +398,43 @@ stuck/idle against obstacles, not cutting through geometry.
   changed (143 files), `flutter analyze` 0 issues, `flutter test` 373 passed,
   `flutter build apk --debug` succeeded.
 
+### Phase 5A.1 — Local save persistence foundation (uncommitted)
+
+- Dependencies: `drift ^2.35.4`, `path_provider ^2.1.6`, `path ^1.9.1`. No
+  `sqlite3_flutter_libs` (sqlite3 3.x bundles SQLite through build hooks) and no
+  `drift_dev`/`build_runner`: the single table is hand-written SQL, and
+  `NativeDatabase.memory()` was verified working under `flutter test` on this
+  host before any schema code was written.
+- Pure domain: `features/save/domain/` (`GameSaveSnapshot`, `SaveItemEntry`,
+  `SaveRepository`) plus `features/inventory/domain/item_catalog.dart`. No
+  Flutter, Flame, `dart:ui`, `core` or drift imports.
+- Persistence: `SaveDatabase` takes an injected `QueryExecutor` and opens a
+  `LazyDatabase` over `getApplicationDocumentsDirectory()` in production. It
+  creates `save_slots (slot_id TEXT PRIMARY KEY, region_id, player_x, player_y,
+  items_json, schema_version, updated_at_utc)` with `customStatement`.
+  `DriftSaveRepository` uses parameterised SQL and maps SQLite errors, corrupt
+  item JSON and schema mismatch to `StorageFailure` codes `save_read_failed`,
+  `save_write_failed`, `save_version_mismatch`, `save_corrupt`.
+- Engine: `EchoesGame` accepts `initialPlayerPosition`, validates it with the
+  existing `PlayerSpawnValidator`, and falls back to the authored spawn when a
+  restored position is blocked. It emits `PlayerPositionChanged` once on load,
+  at most every 0.25 s while moving at least one world unit, and immediately
+  when movement is paused. `PlayerComponent` and `TurinComponent` are unchanged.
+- Application: `SaveController` (`saveNow`, `prepareContinue`, `startNewGame`)
+  writes region id, position, and item ids/quantities into the single `primary`
+  slot; `playerPositionProvider` mirrors engine events,
+  `pendingRestoreProvider` carries a restore into the next session, and
+  `hasSaveProvider` backs the home screen. `InventoryController.replaceAll`
+  swaps the bag when restoring.
+- UI: `InventoryOverlay` gains SAVE with `SAVED` / error feedback;
+  `HomeScreen` shows **CONTINUE** above an outlined **ENTER PATHMERE** when a
+  save exists, and a new game deletes the slot; `GameScreen` forwards position
+  events and applies a pending restore once, resolving item ids through
+  `ItemCatalog` (empty until item content is authored, so unknown ids are
+  skipped).
+- Validation: format 157 files / 0 changed, analyze 0 issues, 412 tests passed,
+  debug APK built.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -460,7 +498,8 @@ stuck/idle against obstacles, not cutting through geometry.
 | Phase 4B.1 — Overworld HUD and inventory shell | `4210913` | `MovementGate`, optional `displayName`/`objectiveLabel`, inventory domain and controller, `OverworldHudOverlay`, `InventoryOverlay`, screen wiring, 41 new tests. |
 | Phase 4C.0 — Documentation drift audit | none (read-only) | Audited README, `AppConstants`, `overview.md`, `project_structure.md`; no files modified. |
 | Phase 4C.1 — Documentation and constant sync | `a18fdd3` | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
-| Phase 4C.2 — HomeScreen entry copy | uncommitted | "OPEN ENGINE SHELL" -> "ENTER PATHMERE"; "No gameplay implemented yet" -> Pathmere entry sentence; boot test asserts the new copy and the absence of the old strings. |
+| Phase 4C.2 — HomeScreen entry copy | `2de9b22` | "OPEN ENGINE SHELL" -> "ENTER PATHMERE"; "No gameplay implemented yet" -> Pathmere entry sentence; boot test asserts the new copy and the absence of the old strings. |
+| Phase 5A.1 — Local save persistence foundation | uncommitted | Drift/SQLite save layer, `GameSaveSnapshot` domain, engine position events and restore spawn, `SaveController`, SAVE in the inventory, CONTINUE on the home screen, 39 new tests. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
 together contain the move, the `project_structure.md` line, this handoff rewrite
@@ -515,19 +554,24 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-05, Phase 4C.1)
+## Test baseline (verified 2026-12-05, Phase 5A.1)
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 143 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 157 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+373: All tests passed!`, exit 0 |
+| `flutter test` | `+412: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
 
-The count grew 288 -> 332 -> 373 across Phases 3C.2, 4A.1 and 4B.1; the phase
-sections below record which tests each phase added. `app_boot_test.dart` also
-asserts `AppConstants.phaseLabel` since 4C.1, so a stale milestone label now
-fails the suite.
+The count grew 288 -> 332 -> 373 -> 412 across Phases 3C.2, 4A.1, 4B.1 and
+5A.1; the phase sections below record which tests each phase added.
+`app_boot_test.dart` also asserts `AppConstants.phaseLabel` since 4C.1, and it
+overrides `saveRepositoryProvider` so the home screen's save probe never touches
+real SQLite.
+
+Drift tests use `SaveDatabase(NativeDatabase.memory())`; no file is written and
+no platform channel is involved, so they run in `flutter test` without extra
+native setup.
 
 Phase 3A.6 moved the count from 262 to 265 and touched four test files:
 `player_animation_test.dart` (initial idle is `idle/down`; stopping after walking in
@@ -568,8 +612,10 @@ the test; the codec was correct and unchanged.
    and button label, was replaced in Phase 4C.2 ("ENTER PATHMERE" plus the
    Pathmere entry sentence), and the boot test now asserts both.
 3. **Unapproved design areas:** tile data/tile size, final world size and solid
-   layout, long-term collision approach (custom resolver vs Flame hitboxes),
-   puzzle mechanics, and the save/Drift model remain undecided.
+   layout, long-term collision approach (custom resolver vs Flame hitboxes), and
+   puzzle mechanics remain undecided. The save model is now fixed for the single
+   `primary` slot (region id, player position, item ids/quantities); multi-slot
+   selection, cloud sync and quest/flag persistence are still unapproved.
 4. **Commit hygiene:** stage by name (`git add <path>`) so unrelated
    work-in-progress never rides along; `git mv` stages the rename automatically,
    which is how the 3A.4.3.1 move ended up split across two commits (see the
@@ -592,7 +638,7 @@ handoff no longer tracks a separate drift list.
 
 ## Next recommended task
 
-Review the uncommitted Phase 4C.2 `HomeScreen` copy changes, then await planner
+Review the uncommitted Phase 5A.1 save-persistence changes, then await planner
 decision.
 
 ## Session close-out rules

@@ -118,6 +118,35 @@ final class InventoryController extends Notifier<InventoryState> {
     );
   }
 
+  /// Replaces the carried stacks wholesale, used when restoring a save.
+  ///
+  /// Duplicate item ids are rejected so [InventoryState]'s uniqueness invariant
+  /// holds. The current selection is kept when it is still carried, otherwise
+  /// the first restored stack is selected (or nothing when the bag is empty).
+  void replaceAll(Iterable<InventoryStack> stacks) {
+    final updated = List<InventoryStack>.of(stacks);
+    final ids = <String>{};
+    for (final stack in updated) {
+      if (!ids.add(stack.item.id)) {
+        throw ArgumentError.value(
+          stack.item.id,
+          'stacks',
+          'must not contain duplicate item ids',
+        );
+      }
+    }
+    final selection = state.selectedItemId;
+    final selectionSurvives = selection != null && ids.contains(selection);
+    final nextSelection = selectionSurvives
+        ? selection
+        : (updated.isEmpty ? null : updated.first.item.id);
+    state = state.copyWith(
+      stacks: updated,
+      selectedItemId: nextSelection,
+      clearSelection: nextSelection == null,
+    );
+  }
+
   /// Selects the stack with [itemId], or clears the selection when `null`.
   ///
   /// Unknown identities are ignored so the panel cannot select an absent stack.

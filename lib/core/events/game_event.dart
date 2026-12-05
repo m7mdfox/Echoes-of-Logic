@@ -41,3 +41,17 @@ final class InteractionUnavailable extends GameEvent {
 
   final String triggerId;
 }
+
+/// The player's current world position.
+///
+/// Reported once after the world loads, then at most every 0.25 seconds while
+/// the player moves at least one world unit, and immediately when movement is
+/// paused so a save captures the exact resting position. Carries plain doubles:
+/// no Flame component or vector is exposed to the application layer.
+final class PlayerPositionChanged extends GameEvent {
+  const PlayerPositionChanged({required this.x, required this.y});
+
+  /// Player component position in world space (the sprite's visual centre).
+  final double x;
+  final double y;
+}

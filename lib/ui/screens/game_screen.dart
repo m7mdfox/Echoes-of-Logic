@@ -12,7 +12,11 @@ import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
 import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/exploration/domain/world_definition.dart';
+import '../../features/exploration/domain/world_point.dart';
 import '../../features/inventory/application/inventory_controller.dart';
+import '../../features/inventory/domain/inventory_stack.dart';
+import '../../features/save/application/save_controller.dart';
+import '../../features/save/domain/game_save_snapshot.dart';
 import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
 import '../overlays/dialogue_overlay.dart';
@@ -88,12 +92,25 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   bool _dialogueOpen = false;
   late final InventoryController _inventoryController;
   bool _inventoryOpen = false;
+  late final PlayerPositionTracker _positionTracker;
+
+  /// Snapshot this session restores, read once so later navigation cannot
+  /// change the starting state of an already running world.
+  GameSaveSnapshot? _pendingRestore;
 
   @override
   void initState() {
     super.initState();
     _dialogueController = ref.read(dialogueControllerProvider.notifier);
     _inventoryController = ref.read(inventoryControllerProvider.notifier);
+    _positionTracker = ref.read(playerPositionProvider.notifier);
+    _pendingRestore = ref.read(pendingRestoreProvider);
+    if (_pendingRestore != null) {
+      // One-shot: a later session must not restore the same snapshot again.
+      Future<void>.microtask(
+        () => ref.read(pendingRestoreProvider.notifier).clear(),
+      );
+    }
     _loadResources();
   }
 
@@ -141,6 +158,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       // Ownership transfer point.
       final eventBus = ref.read(gameEventBusProvider);
       final commandBus = ref.read(gameCommandBusProvider);
+      final restore = _pendingRestore;
+      if (restore != null) {
+        _restoreInventory(restore);
+      }
       final EchoesGame game;
       try {
         game = EchoesGame(
@@ -150,6 +171,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           protagonistResources: protagonistResources,
           turinResources: turinResources,
           worldMapImage: mapImage,
+          initialPlayerPosition: restore == null
+              ? null
+              : WorldPoint(x: restore.playerX, y: restore.playerY),
         );
       } catch (_) {
         mapImage?.dispose();
@@ -180,6 +204,19 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     }
   }
 
+  /// Restores the saved bag, keeping only items the catalog can resolve.
+  void _restoreInventory(GameSaveSnapshot snapshot) {
+    final catalog = ref.read(itemCatalogProvider);
+    final stacks = <InventoryStack>[];
+    for (final entry in snapshot.inventoryItems) {
+      final item = catalog.itemFor(entry.itemId);
+      if (item != null) {
+        stacks.add(InventoryStack(item: item, quantity: entry.quantity));
+      }
+    }
+    _inventoryController.replaceAll(stacks);
+  }
+
   void _onGameEvent(GameEvent event) {
     if (!mounted) {
       return;
@@ -200,6 +237,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         if (_activeInteraction?.triggerId == event.triggerId) {
           setState(() => _activeInteraction = null);
         }
+      case PlayerPositionChanged():
+        _positionTracker.record(event.x, event.y);
     }
   }
 
@@ -218,6 +257,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       final inventoryController = _inventoryController;
       Future<void>.microtask(inventoryController.close);
     }
+    Future<void>.microtask(_positionTracker.clear);
     _eventSubscription?.cancel();
     // Reaches only a game that never got a `GameWidget`. In the normal path the
     // game widget is already disposed here — children unmount before their
@@ -253,6 +293,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     final inventory = ref.watch(inventoryControllerProvider);
     final inventoryOpen = inventory.isOpen;
     _inventoryOpen = inventoryOpen;
+    final saveStatus = ref.watch(saveControllerProvider);
     final activeInteraction = _activeInteraction;
     return Stack(
       children: <Widget>[
@@ -312,6 +353,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
             onSelect: _inventoryController.select,
             onUse: _inventoryController.consumeSelected,
             onClose: _inventoryController.close,
+            onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
+            saveStatus: saveStatus,
           ),
         if (dialogueVisible)
           DialogueOverlay(

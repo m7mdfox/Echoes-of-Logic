@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/commands/game_command_bus.dart';
 import '../../core/commands/movement_gate.dart';
 import '../../core/events/game_event_bus.dart';
+import '../../data/database/save_database.dart';
 import '../../data/repositories/asset_dialogue_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
+import '../../data/repositories/drift_save_repository.dart';
 import '../../features/dialogue/domain/dialogue_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
+import '../../features/inventory/domain/item_catalog.dart';
+import '../../features/save/domain/save_repository.dart';
 import '../../game/characters/character_animation_resources_loader.dart';
 import '../../game/world/map_image_loader.dart';
 import '../../services/assets/asset_text_source.dart';
@@ -52,6 +56,28 @@ final worldDefinitionRepositoryProvider = Provider<WorldDefinitionRepository>(
     textSource: const RootBundleAssetTextSource(),
   ),
 );
+
+/// Local SQLite database holding save data.
+///
+/// The database opens lazily, so nothing touches the file system until the
+/// first query. Tests override this with `SaveDatabase(NativeDatabase.memory())`
+/// and `app_boot_test` overrides [saveRepositoryProvider] entirely.
+final saveDatabaseProvider = Provider<SaveDatabase>((ref) {
+  final database = SaveDatabase.openOnDevice();
+  ref.onDispose(database.close);
+  return database;
+});
+
+/// Persists and restores the local save slot.
+final saveRepositoryProvider = Provider<SaveRepository>(
+  (ref) => DriftSaveRepository(ref.watch(saveDatabaseProvider)),
+);
+
+/// Authored item definitions used to resolve saved item ids.
+///
+/// Empty until item content is authored; restored ids without a definition are
+/// skipped by the game screen.
+final itemCatalogProvider = Provider<ItemCatalog>((ref) => const ItemCatalog());
 
 /// Loads a world map image from an asset path.
 final mapImageLoaderProvider = Provider<MapImageLoader>(

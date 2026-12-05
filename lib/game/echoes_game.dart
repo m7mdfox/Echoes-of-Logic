@@ -44,13 +44,15 @@ class EchoesGame extends FlameGame {
     CharacterAnimationResources? protagonistResources,
     CharacterAnimationResources? turinResources,
     ui.Image? worldMapImage,
+    WorldPoint? initialPlayerPosition,
   }) : _eventBus = eventBus,
        _commandBus = commandBus,
        _playerMovement = playerMovement,
        _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
        _protagonistResources = protagonistResources,
        _turinResources = turinResources,
-       _worldMapImage = worldMapImage {
+       _worldMapImage = worldMapImage,
+       _initialPlayerPosition = initialPlayerPosition {
     _worldBounds = toGameWorldBounds(_worldDefinition);
     _solidObstacleBounds = toSolidObstacleRects(_worldDefinition);
     _collisionResolver = PlayerCollisionResolver(
@@ -63,6 +65,17 @@ class EchoesGame extends FlameGame {
   }
 
   static const double _cameraZoom = 2;
+
+  /// Minimum interval between position reports while walking.
+  static const double _positionReportInterval = 0.25;
+
+  /// Minimum distance, in world units, that counts as movement for reporting.
+  static const double _positionReportDistance = 1;
+
+  /// Restored position requested by the application, if any.
+  final WorldPoint? _initialPlayerPosition;
+  Vector2? _lastReportedPosition;
+  double _positionReportElapsed = 0;
 
   /// Validates the player's concrete collision body before the world is built.
   static const PlayerSpawnValidator _spawnValidator = PlayerSpawnValidator();
@@ -109,25 +122,15 @@ class EchoesGame extends FlameGame {
       // simulation will use. Nothing is added to the world until it passes, and
       // an invalid spawn is never relocated.
       final joystick = VirtualJoystick();
-      final player = PlayerComponent(
-        movement: _playerMovement,
-        readInput: () =>
-            _movementEnabled ? joystick.relativeDelta : Vector2.zero(),
-        collisionResolver: _collisionResolver,
-        position: Vector2(
-          _worldDefinition.spawnPoint.x,
-          _worldDefinition.spawnPoint.y,
-        ),
-        characterResources: _protagonistResources,
-      );
-      final body = player.collisionBody;
-      _spawnValidator.validateBody(
-        definition: _worldDefinition,
-        left: body.left,
-        top: body.top,
-        right: body.right,
-        bottom: body.bottom,
-      );
+      var spawn = _initialPlayerPosition ?? _worldDefinition.spawnPoint;
+      var player = _createPlayer(joystick, spawn);
+      if (!_canSpawn(player)) {
+        // A restored position can become invalid after the world content
+        // changes. Fall back to the authored spawn instead of refusing to load.
+        spawn = _worldDefinition.spawnPoint;
+        player = _createPlayer(joystick, spawn);
+        _validateSpawn(player);
+      }
       _player = player;
 
       if (_worldMapImage != null) {
@@ -177,6 +180,7 @@ class EchoesGame extends FlameGame {
       );
 
       _commandSubscription = _commandBus?.commands.listen(_onCommand);
+      _emitPosition(player.position);
 
       if (!_readyEmitted) {
         _readyEmitted = true;
@@ -194,9 +198,46 @@ class EchoesGame extends FlameGame {
     }
   }
 
+  PlayerComponent _createPlayer(VirtualJoystick joystick, WorldPoint spawn) {
+    return PlayerComponent(
+      movement: _playerMovement,
+      readInput: () =>
+          _movementEnabled ? joystick.relativeDelta : Vector2.zero(),
+      collisionResolver: _collisionResolver,
+      position: Vector2(spawn.x, spawn.y),
+      characterResources: _protagonistResources,
+    );
+  }
+
+  bool _canSpawn(PlayerComponent player) {
+    try {
+      _validateSpawn(player);
+      return true;
+    } on ArgumentError {
+      return false;
+    }
+  }
+
+  void _validateSpawn(PlayerComponent player) {
+    final body = player.collisionBody;
+    _spawnValidator.validateBody(
+      definition: _worldDefinition,
+      left: body.left,
+      top: body.top,
+      right: body.right,
+      bottom: body.bottom,
+    );
+  }
+
   void _onCommand(GameCommand command) {
     if (command is SetPlayerMovementEnabled) {
       _movementEnabled = command.enabled;
+      final player = _player;
+      if (!command.enabled && player != null) {
+        // A pause is exactly when a save snapshot is taken, so report the
+        // resting position immediately rather than on the next throttle tick.
+        _emitPosition(player.position);
+      }
     }
   }
 
@@ -207,6 +248,8 @@ class EchoesGame extends FlameGame {
     if (player == null) {
       return;
     }
+
+    _reportPosition(player, dt);
 
     final center = player.collisionBody.center;
     final transition = _interactionTracker.update(
@@ -229,6 +272,29 @@ class EchoesGame extends FlameGame {
     } else if (previous != null) {
       _eventBus.emit(InteractionUnavailable(triggerId: previous.id));
     }
+  }
+
+  void _reportPosition(PlayerComponent player, double dt) {
+    _positionReportElapsed += dt;
+    final position = player.position;
+    final last = _lastReportedPosition;
+    final moved =
+        last == null ||
+        (position.x - last.x).abs() >= _positionReportDistance ||
+        (position.y - last.y).abs() >= _positionReportDistance;
+    if (!moved) {
+      return;
+    }
+    if (last != null && _positionReportElapsed < _positionReportInterval) {
+      return;
+    }
+    _emitPosition(position);
+  }
+
+  void _emitPosition(Vector2 position) {
+    _lastReportedPosition = Vector2.copy(position);
+    _positionReportElapsed = 0;
+    _eventBus.emit(PlayerPositionChanged(x: position.x, y: position.y));
   }
 
   /// Releases protagonist resources owned by this game.

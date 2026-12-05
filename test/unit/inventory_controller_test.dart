@@ -3,6 +3,7 @@ import 'package:echoes_of_logic/core/commands/game_command.dart';
 import 'package:echoes_of_logic/core/commands/game_command_bus.dart';
 import 'package:echoes_of_logic/features/inventory/application/inventory_controller.dart';
 import 'package:echoes_of_logic/features/inventory/domain/inventory_item.dart';
+import 'package:echoes_of_logic/features/inventory/domain/inventory_stack.dart';
 import 'package:echoes_of_logic/features/inventory/domain/item_effect.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +160,47 @@ void main() {
 
     expect(controller.consumeSelected(), isNull);
     expect(container.read(inventoryControllerProvider).selectedItemId, 'stone');
+  });
+
+  test('replaceAll swaps the bag and keeps a surviving selection', () async {
+    final container = createContainer();
+    final controller = container.read(inventoryControllerProvider.notifier);
+    controller.add(herb);
+
+    controller.replaceAll(<InventoryStack>[
+      InventoryStack(item: herb, quantity: 4),
+      InventoryStack(item: stone, quantity: 1),
+    ]);
+
+    var state = container.read(inventoryControllerProvider);
+    expect(state.stacks, hasLength(2));
+    expect(state.stacks.first.quantity, 4);
+    expect(state.selectedItemId, 'herb');
+
+    controller.replaceAll(<InventoryStack>[
+      InventoryStack(item: stone, quantity: 2),
+    ]);
+
+    state = container.read(inventoryControllerProvider);
+    expect(state.stacks.single.item.id, 'stone');
+    expect(state.selectedItemId, 'stone');
+
+    controller.replaceAll(const <InventoryStack>[]);
+    expect(container.read(inventoryControllerProvider).isEmpty, isTrue);
+    expect(container.read(inventoryControllerProvider).selectedItemId, isNull);
+  });
+
+  test('replaceAll rejects duplicate item ids', () {
+    final container = createContainer();
+    final controller = container.read(inventoryControllerProvider.notifier);
+
+    expect(
+      () => controller.replaceAll(<InventoryStack>[
+        InventoryStack(item: herb, quantity: 1),
+        InventoryStack(item: herb, quantity: 2),
+      ]),
+      throwsArgumentError,
+    );
   });
 
   test('closing inventory keeps movement paused for another owner', () async {
