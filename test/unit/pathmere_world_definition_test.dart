@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -92,6 +93,71 @@ void main() {
         inAnySolid(definition.spawnPoint.x, definition.spawnPoint.y - 48),
         isFalse,
       );
+    });
+
+    test('keeps the left-side return entrance clear of solids', () {
+      bool inAnySolid(double x, double y) => definition.solidAreas.any(
+        (s) => x >= s.left && x < s.right && y >= s.top && y < s.bottom,
+      );
+
+      const entry = WorldPoint(x: -720, y: 0);
+      for (final dx in <double>[-9, 0, 9]) {
+        for (final dy in <double>[-6, 0, 6]) {
+          expect(
+            inAnySolid(entry.x + dx, entry.y + 15 + dy),
+            isFalse,
+            reason: 'return entrance body blocked at $dx,$dy',
+          );
+        }
+      }
+      // Turin trails 48 units behind a right-facing protagonist.
+      expect(inAnySolid(entry.x - 48, entry.y + 26), isFalse);
+    });
+  });
+
+  group('pathmere village 2 world definition', () {
+    late final WorldDefinition definition;
+
+    setUpAll(() {
+      final file = File('assets/maps/regions/pathmere/pathmere_village_2.json');
+      const codec = WorldDefinitionJsonCodec();
+      definition = codec.decode(file.readAsStringSync());
+    });
+
+    test('parses the authored destination with a right-side entrance', () {
+      expect(definition.id, 'pathmere_village_2');
+      expect(definition.bounds.width, closeTo(1600, 1e-9));
+      expect(definition.bounds.height, closeTo(1200, 1e-9));
+      expect(
+        definition.backgroundImageAsset,
+        'assets/maps/regions/pathmere/Village_2.png',
+      );
+      expect(definition.spawnPoint.x, greaterThan(600));
+      expect(definition.spawnPoint.x, lessThan(definition.bounds.right));
+    });
+
+    test('keeps the entrance and companion spawn clear of solids', () {
+      bool inAnySolid(double x, double y) => definition.solidAreas.any(
+        (s) => x >= s.left && x < s.right && y >= s.top && y < s.bottom,
+      );
+
+      final spawn = definition.spawnPoint;
+      for (final dx in <double>[-9, 0, 9]) {
+        for (final dy in <double>[-6, 0, 6]) {
+          expect(
+            inAnySolid(spawn.x + dx, spawn.y + 15 + dy),
+            isFalse,
+            reason: 'entrance body blocked at $dx,$dy',
+          );
+        }
+      }
+      // Turin trails 48 units behind a left-facing protagonist.
+      expect(inAnySolid(spawn.x + 48, spawn.y + 26), isFalse);
+
+      // The road row remains walkable up to the entrance.
+      for (var x = 0.0; x <= spawn.x; x += 40) {
+        expect(inAnySolid(x, spawn.y), isFalse, reason: 'road blocked at $x');
+      }
     });
   });
 }

@@ -11,6 +11,11 @@ const String developmentWorldAssetPath =
 const String pathmereVillageWorldAssetPath =
     'assets/maps/regions/pathmere/pathmere_village_1.json';
 
+/// Asset path of the second Pathmere village world, reached from the left
+/// edge of the first.
+const String pathmereVillage2WorldAssetPath =
+    'assets/maps/regions/pathmere/pathmere_village_2.json';
+
 /// Loads [WorldDefinition]s from bundled JSON assets.
 ///
 /// Reading and decoding stay inside this implementation: callers only see the

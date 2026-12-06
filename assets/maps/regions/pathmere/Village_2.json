@@ -1,0 +1,25 @@
+{ "frames": {
+   "Village_2.ase": {
+    "frame": { "x": 0, "y": 0, "w": 1600, "h": 1200 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 1600, "h": 1200 },
+    "sourceSize": { "w": 1600, "h": 1200 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://github.com/LibreSprite/LibreSprite/",
+  "version": "1.3",
+  "image": "C:\\Users\\minec\\OneDrive\\Documents\\AAST\\Semester 7\\Architecture\\Echoes Of Logic\\Village\\Village_2.png",
+  "format": "RGBA8888",
+  "size": { "w": 1600, "h": 1200 },
+  "scale": "1",
+  "frameTags": [
+  ],
+  "layers": [
+   { "name": "Layer 1", "opacity": 255, "blendMode": "normal" },
+   { "name": "Decorations", "opacity": 255, "blendMode": "normal" }
+  ]
+ }
+}
