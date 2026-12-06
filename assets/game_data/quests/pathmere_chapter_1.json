@@ -8,6 +8,14 @@
         {
           "id": "read_welcome_sign",
           "objective": "Explore the village"
+        },
+        {
+          "id": "talk_to_aster",
+          "objective": "Speak with Aster"
+        },
+        {
+          "id": "talk_to_nia",
+          "objective": "Speak with Nia"
         }
       ]
     }

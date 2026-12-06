@@ -6,6 +6,7 @@ import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.d
 import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
 import 'package:echoes_of_logic/data/services/image_decoder.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_npc_facing.dart';
 import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +50,9 @@ void main() {
     });
 
     test('authored welcome-sign zone is reachable and references dialogue', () {
-      final zone = definition.interactionZones.single;
+      final zone = definition.interactionZones.firstWhere(
+        (zone) => zone.id == 'pathmere_welcome_sign',
+      );
 
       expect(zone.id, 'pathmere_welcome_sign');
       expect(zone.dialogueId, 'pathmere_welcome_sign');
@@ -67,6 +70,41 @@ void main() {
             zone.bounds.bottom > solid.top,
       );
       expect(overlapsSolid, isFalse);
+    });
+
+    test('authors Aster and Nia talk zones clear of every solid', () {
+      expect(definition.interactionZones, hasLength(3));
+
+      bool overlapsSolid(WorldInteractionZone zone) =>
+          definition.solidAreas.any(
+            (solid) =>
+                zone.bounds.left < solid.right &&
+                zone.bounds.right > solid.left &&
+                zone.bounds.top < solid.bottom &&
+                zone.bounds.bottom > solid.top,
+          );
+
+      final aster = definition.interactionZones.firstWhere(
+        (zone) => zone.id == 'aster_talk',
+      );
+      expect(aster.dialogueId, 'aster_intro');
+      expect(aster.promptLabel, 'Talk');
+      expect(aster.bounds.left, closeTo(-182, 1e-9));
+      expect(aster.bounds.top, closeTo(-15, 1e-9));
+      expect(aster.bounds.right, closeTo(-118, 1e-9));
+      expect(aster.bounds.bottom, closeTo(23, 1e-9));
+      expect(overlapsSolid(aster), isFalse);
+
+      final nia = definition.interactionZones.firstWhere(
+        (zone) => zone.id == 'nia_talk',
+      );
+      expect(nia.dialogueId, 'nia_intro');
+      expect(nia.promptLabel, 'Talk');
+      expect(nia.bounds.left, closeTo(118, 1e-9));
+      expect(nia.bounds.top, closeTo(-15, 1e-9));
+      expect(nia.bounds.right, closeTo(182, 1e-9));
+      expect(nia.bounds.bottom, closeTo(23, 1e-9));
+      expect(overlapsSolid(nia), isFalse);
     });
 
     test('authors Aster and Nia placements at their feet positions', () {

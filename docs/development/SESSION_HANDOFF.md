@@ -1,15 +1,15 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 6B.1a — Aster & Nia NPC placement and collision)
+Last updated: 2026-12-06 (Phase 6B.1b — Chapter 1 story brief and Aster/Nia dialogue wiring)
 
 - Branch: `main`.
-- Latest commit: `f6ce720` —
-  `feat(quests): add quest progression, dialogue triggers, HUD objective sync, and save v2`
-  (Phase 6A.1).
+- Latest commit: `1ef858a` —
+  `feat(npcs): add declarative NPC placements, NpcComponent, and Aster/Nia idle setups`
+  (Phase 6B.1a).
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 6B.1a (Aster & Nia NPC
-  placement, idle animations and collision). Nothing was staged, committed or
+- Working tree: **modified and uncommitted** — Phase 6B.1b (Chapter 1 story
+  brief, Aster/Nia dialogue and quest wiring). Nothing was staged, committed or
   pushed by the agent.
 
 ## How to use this document
@@ -504,6 +504,35 @@ documents with this codebase; it changed documentation only.
 - Validation: format 178 files / 0 changed, analyze 0 issues, 478 tests passed,
   debug APK built.
 
+### Phase 6B.1b — Chapter 1 story brief and Aster/Nia dialogue/quest wiring (uncommitted)
+
+- Added `docs/design/chapter_1_story_brief.md`, recording the canonical Chapter
+  1 brief: audience, genre, premise, four regions, Pathmere's corrupted
+  navigation network, Turin/Aster/Nia, the Chapter 1 event sequence, and the
+  Fight/Items/Mercy combat overview.
+- Expanded `pathmere_chapter_1` to three sequential steps:
+  `read_welcome_sign` (`Explore the village`), `talk_to_aster` (`Speak with
+  Aster`) and `talk_to_nia` (`Speak with Nia`). Schema version and display name
+  are unchanged.
+- Added `aster_intro.json` and `nia_intro.json`, each with three age-appropriate
+  lines and the matching `pathmere_chapter_1` quest trigger. Aster explains the
+  corrupted navigation network and his doubted methods; Nia greets the newcomer,
+  explains she lives with Aster and organises his workshop, and asks for help.
+- Added `aster_talk` and `nia_talk` proximity zones in
+  `pathmere_village_1.json`, positioned in front of their feet solids with
+  `promptLabel: "Talk"` and zero solid overlap. Existing welcome-sign and
+  road-corridor assertions remain valid.
+- Fixed the dialogue overlay's final-line action to call `advance()` rather than
+  `close()`. The previous wiring closed the conversation without recording the
+  linked quest step, so quest-giver dialogue could never advance objectives.
+  Early/error close still uses `close()` and does not advance quests.
+- Tests: extended Pathmere world/quest tests, added real-asset dialogue tests
+  through `AssetDialogueRepository`, and added a widget test that enters
+  `aster_talk`, sees the `Talk` prompt, completes `aster_intro`, and observes
+  the HUD change to `Pathmere — Speak with Nia`.
+- Validation: format 180 files / 0 changed, analyze 0 issues, 482 tests passed,
+  debug APK built.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -624,18 +653,18 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-05, Phase 6B.1a)
+## Test baseline (verified 2026-12-06, Phase 6B.1b)
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 178 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 180 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+478: All tests passed!`, exit 0 |
+| `flutter test` | `+482: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
 
-The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 across Phases 3C.2,
-4A.1, 4B.1, 5A.1, 6A.1 and 6B.1a; the phase sections below record which tests
-each phase added.
+The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 -> 482 across Phases
+3C.2, 4A.1, 4B.1, 5A.1, 6A.1, 6B.1a and 6B.1b; the phase sections below
+record which tests each phase added.
 `app_boot_test.dart` also asserts `AppConstants.phaseLabel` since 4C.1, and it
 overrides `saveRepositoryProvider` so the home screen's save probe never touches
 real SQLite.

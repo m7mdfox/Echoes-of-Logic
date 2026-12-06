@@ -18,12 +18,17 @@ void main() {
       definition = codec.decode(source).single;
     });
 
-    test('uses the approved strings and one step', () {
+    test('uses the approved strings and three sequential steps', () {
       expect(definition.id, 'pathmere_chapter_1');
       expect(definition.displayName, 'Pathmere');
-      expect(definition.steps, hasLength(1));
-      expect(definition.steps.single.id, 'read_welcome_sign');
-      expect(definition.steps.single.objective, 'Explore the village');
+      expect(definition.steps, hasLength(3));
+
+      expect(definition.steps[0].id, 'read_welcome_sign');
+      expect(definition.steps[0].objective, 'Explore the village');
+      expect(definition.steps[1].id, 'talk_to_aster');
+      expect(definition.steps[1].objective, 'Speak with Aster');
+      expect(definition.steps[2].id, 'talk_to_nia');
+      expect(definition.steps[2].objective, 'Speak with Nia');
     });
   });
 }

@@ -129,7 +129,7 @@ class DialogueOverlay extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: FilledButton(
             key: const Key('dialogue-action-button'),
-            onPressed: session.isLastLine ? onClose : onAdvance,
+            onPressed: onAdvance,
             child: Text(session.isLastLine ? 'CLOSE' : 'NEXT'),
           ),
         ),
