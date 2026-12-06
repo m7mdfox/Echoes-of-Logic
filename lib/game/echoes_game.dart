@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import '../core/commands/game_command.dart';
+import '../core/commands/game_command_bus.dart';
 import '../core/events/game_event.dart';
 import '../core/events/game_event_bus.dart';
 import '../features/characters/domain/character_facing.dart';
@@ -18,6 +21,7 @@ import 'collision/player_collision_resolver.dart';
 import 'components/player_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
+import 'interaction/interaction_proximity_tracker.dart';
 import 'movement/companion_follow.dart';
 import 'movement/player_movement.dart';
 import 'scene/scene_fade.dart';
@@ -41,6 +45,7 @@ import 'world/world_geometry.dart';
 class EchoesGame extends FlameGame {
   EchoesGame({
     required GameEventBus eventBus,
+    GameCommandBus? commandBus,
     PlayerMovement playerMovement = const PlayerMovement(),
     WorldDefinition? worldDefinition,
     CharacterAnimationResources? protagonistResources,
@@ -48,15 +53,21 @@ class EchoesGame extends FlameGame {
     ui.Image? worldMapImage,
     SceneLoader? sceneLoader,
     List<SceneEdgeLink> sceneLinks = const <SceneEdgeLink>[],
+    WorldPoint? initialPlayerPosition,
   }) : _eventBus = eventBus,
+       _commandBus = commandBus,
        _playerMovement = playerMovement,
        _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
        _protagonistResources = protagonistResources,
        _turinResources = turinResources,
        _worldMapImage = worldMapImage,
+       _initialPlayerPosition = initialPlayerPosition,
        _sceneLoader = sceneLoader,
        _sceneLinks = List<SceneEdgeLink>.unmodifiable(sceneLinks) {
     _configureGeometry(_worldDefinition);
+    _interactionTracker = InteractionProximityTracker(
+      zones: _worldDefinition.interactionZones,
+    );
   }
 
   static const double _cameraZoom = 2;
@@ -70,10 +81,22 @@ class EchoesGame extends FlameGame {
   /// trigger again, so a failed scene load cannot retrigger every frame.
   static const double _edgeRearmDistance = 8;
 
+  /// Minimum interval between position reports while walking.
+  static const double _positionReportInterval = 0.25;
+
+  /// Minimum distance, in world units, that counts as movement for reporting.
+  static const double _positionReportDistance = 1;
+
+  /// Restored position requested by the application, if any.
+  final WorldPoint? _initialPlayerPosition;
+  Vector2? _lastReportedPosition;
+  double _positionReportElapsed = 0;
+
   /// Validates the player's concrete collision body before the world is built.
   static const PlayerSpawnValidator _spawnValidator = PlayerSpawnValidator();
 
   final GameEventBus _eventBus;
+  final GameCommandBus? _commandBus;
   final PlayerMovement _playerMovement;
   final SceneLoader? _sceneLoader;
   final List<SceneEdgeLink> _sceneLinks;
@@ -86,6 +109,9 @@ class EchoesGame extends FlameGame {
   late WorldBounds _worldBounds;
   late List<Rect> _solidObstacleBounds;
   late PlayerCollisionResolver _collisionResolver;
+  late final InteractionProximityTracker _interactionTracker;
+  StreamSubscription<GameCommand>? _commandSubscription;
+  bool _movementEnabled = true;
   bool _readyEmitted = false;
   CharacterAnimationResources? _protagonistResources;
   CharacterAnimationResources? _turinResources;
@@ -125,33 +151,21 @@ class EchoesGame extends FlameGame {
       // simulation will use. Nothing is added to the world until it passes, and
       // an invalid spawn is never relocated.
       final joystick = VirtualJoystick();
-      final player = PlayerComponent(
-        movement: _playerMovement,
-        // Movement is suspended for the whole scene transition, including the
-        // black hold and the fade back in.
-        readInput: () =>
-            _movementLocked ? Vector2.zero() : joystick.relativeDelta,
-        collisionResolver: _collisionResolver,
-        position: Vector2(
-          _worldDefinition.spawnPoint.x,
-          _worldDefinition.spawnPoint.y,
-        ),
-        characterResources: _protagonistResources,
-      );
-      final body = player.collisionBody;
-      _spawnValidator.validateBody(
-        definition: _worldDefinition,
-        left: body.left,
-        top: body.top,
-        right: body.right,
-        bottom: body.bottom,
-      );
+      var spawn = _initialPlayerPosition ?? _worldDefinition.spawnPoint;
+      var player = _createPlayer(joystick, spawn);
+      if (!_canSpawn(player)) {
+        // A restored position can become invalid after the world content
+        // changes. Fall back to the authored spawn instead of refusing to load.
+        spawn = _worldDefinition.spawnPoint;
+        player = _createPlayer(joystick, spawn);
+        _validateSpawn(player);
+      }
+      _player = player;
 
       _mountWorldArt();
 
       await camera.viewport.add(joystick);
       await world.add(player);
-      _player = player;
 
       if (_turinResources != null) {
         final turinInitial = CompanionFollow.targetBehind(
@@ -173,6 +187,9 @@ class EchoesGame extends FlameGame {
       camera.follow(player, snap: true);
       _attachCameraClamp();
       await camera.viewport.add(_fadeOverlay);
+
+      _commandSubscription = _commandBus?.commands.listen(_onCommand);
+      _emitPosition(player.position);
 
       if (!_readyEmitted) {
         _readyEmitted = true;
@@ -209,6 +226,35 @@ class EchoesGame extends FlameGame {
 
     if (_pendingScene != null && fade.isAwaitingScene) {
       _applyPendingScene();
+    }
+
+    final player = _player;
+    if (player == null) {
+      return;
+    }
+
+    _reportPosition(player, dt);
+
+    final center = player.collisionBody.center;
+    final transition = _interactionTracker.update(
+      WorldPoint(x: center.dx, y: center.dy),
+    );
+    if (!transition.changed) {
+      return;
+    }
+
+    final current = transition.current;
+    final previous = transition.previous;
+    if (current != null) {
+      _eventBus.emit(
+        InteractionAvailable(
+          triggerId: current.id,
+          dialogueId: current.dialogueId,
+          promptLabel: current.promptLabel,
+        ),
+      );
+    } else if (previous != null) {
+      _eventBus.emit(InteractionUnavailable(triggerId: previous.id));
     }
   }
 
@@ -420,6 +466,73 @@ class EchoesGame extends FlameGame {
     camera.viewfinder.add(behavior);
   }
 
+  PlayerComponent _createPlayer(VirtualJoystick joystick, WorldPoint spawn) {
+    return PlayerComponent(
+      movement: _playerMovement,
+      readInput: () => (_movementEnabled && !_movementLocked)
+          ? joystick.relativeDelta
+          : Vector2.zero(),
+      collisionResolver: _collisionResolver,
+      position: Vector2(spawn.x, spawn.y),
+      characterResources: _protagonistResources,
+    );
+  }
+
+  bool _canSpawn(PlayerComponent player) {
+    try {
+      _validateSpawn(player);
+      return true;
+    } on ArgumentError {
+      return false;
+    }
+  }
+
+  void _validateSpawn(PlayerComponent player) {
+    final body = player.collisionBody;
+    _spawnValidator.validateBody(
+      definition: _worldDefinition,
+      left: body.left,
+      top: body.top,
+      right: body.right,
+      bottom: body.bottom,
+    );
+  }
+
+  void _onCommand(GameCommand command) {
+    if (command is SetPlayerMovementEnabled) {
+      _movementEnabled = command.enabled;
+      final player = _player;
+      if (!command.enabled && player != null) {
+        // A pause is exactly when a save snapshot is taken, so report the
+        // resting position immediately rather than on the next throttle tick.
+        _emitPosition(player.position);
+      }
+    }
+  }
+
+  void _reportPosition(PlayerComponent player, double dt) {
+    _positionReportElapsed += dt;
+    final position = player.position;
+    final last = _lastReportedPosition;
+    final moved =
+        last == null ||
+        (position.x - last.x).abs() >= _positionReportDistance ||
+        (position.y - last.y).abs() >= _positionReportDistance;
+    if (!moved) {
+      return;
+    }
+    if (last != null && _positionReportElapsed < _positionReportInterval) {
+      return;
+    }
+    _emitPosition(position);
+  }
+
+  void _emitPosition(Vector2 position) {
+    _lastReportedPosition = Vector2.copy(position);
+    _positionReportElapsed = 0;
+    _eventBus.emit(PlayerPositionChanged(x: position.x, y: position.y));
+  }
+
   /// Releases protagonist resources owned by this game.
   ///
   /// Safe to call multiple times; used by [onRemove] and by the screen when a
@@ -447,6 +560,8 @@ class EchoesGame extends FlameGame {
     super.onRemove();
     _pendingScene?.mapImage?.dispose();
     _pendingScene = null;
+    _commandSubscription?.cancel();
+    _commandSubscription = null;
     disposeProtagonistResources();
     disposeTurinResources();
     disposeWorldMapImage();

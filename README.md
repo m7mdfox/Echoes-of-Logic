@@ -4,9 +4,15 @@ A 2D top-down pixel-art RPG for phones and tablets, built with Flutter and
 Flame. Echoes of Logic is designed for offline play first, with optional cloud
 synchronisation planned as a non-essential capability.
 
-> **Status: Phase 1 — Foundation.** This repository contains the application
-> shell, architecture boundaries, navigation, theming and test harness. No
-> gameplay, characters, combat, quests, persistence or audio are implemented.
+> **Status: Phase 5A — Overworld & Local Save.** The repository ships a
+> playable Pathmere overworld: an authored map with bounds and solid collision,
+> animated protagonist and companion, walk-up interaction triggers with
+> JSON-backed dialogue, an overworld HUD and an inventory shell, plus
+> offline-first local save persistence through Drift/SQLite. A single save slot
+> stores the region, player position and item quantities, with **SAVE** in the
+> inventory and **CONTINUE** / **ENTER PATHMERE** on the home screen. NPCs,
+> quests, combat, puzzles, item catalog content, audio and cloud
+> synchronisation are still unimplemented.
 
 ## Technology stack
 
@@ -17,8 +23,9 @@ synchronisation planned as a non-essential capability.
 | 2D game engine | Flame |
 | Application state | Riverpod |
 | Navigation | GoRouter |
-| Future local persistence | Drift + SQLite (not yet added) |
-| Data-driven content | JSON (not yet added) |
+| Local persistence | Drift + SQLite — single `primary` save slot (`saveSchemaVersion = 1`) |
+| Cloud synchronisation | Not yet added (future, optional) |
+| Data-driven content | JSON world, character and dialogue content (schema v1 codecs) |
 | Tests | `flutter_test` (widget + unit) |
 
 Exact resolved versions are recorded in `pubspec.lock` and summarized in
@@ -88,16 +95,37 @@ flutter build ios --debug   # macOS only
 
 ## Current development phase
 
-**Phase 1 — Project foundation and architecture scaffold** is delivered in this
-phase and includes:
+**Phase 5A — Overworld & Local Save.** Implemented:
 
-- the app boots to a placeholder home screen in landscape;
-- Riverpod is installed at the root;
-- GoRouter owns navigation;
-- the Flame engine is hosted inside a Flutter screen through a controlled
-  event boundary;
-- the directory skeleton and architecture documents are in place;
-- `flutter analyze` and `flutter test` pass.
+- a landscape Flutter shell hosting a Flame `EchoesGame` through `GameScreen`,
+  with Riverpod application state and GoRouter navigation;
+- the authored Pathmere `Village_1` map, loaded from JSON (`WorldDefinition`),
+  rendered as a centered background sprite with world bounds, solid collision,
+  spawn validation and a zoom-clamped following camera;
+- the protagonist's directional idle and walk animations, plus Turin's trailing
+  companion follow with its own animation state;
+- a bidirectional engine/UI boundary: `GameEventBus` for engine events and
+  `GameCommandBus` plus `MovementGate` for UI commands such as pausing player
+  movement;
+- walk-up interaction zones that raise an on-screen prompt and open JSON-backed
+  dialogue in a landscape overlay;
+- an overworld HUD showing the authored region and objective
+  (`Pathmere — Explore the village`) and an inventory overlay that starts empty,
+  lists collected items, pauses movement while open, and offers **SAVE**;
+- offline-first local save persistence through Drift/SQLite: the single
+  `primary` slot (`saveSchemaVersion = 1`) stores the region id, player
+  position and item quantities, **CONTINUE** resumes from it and **ENTER
+  PATHMERE** starts a new game, deleting the stored slot.
 
-Gameplay systems are intentionally absent. See the architecture documents for
-the boundaries that future phases must respect.
+Not implemented yet:
+
+- NPCs and story characters (Aster, Nia);
+- quests and quest tracking;
+- combat and the dodge joystick, including health and item-effect resolution;
+- puzzles;
+- item catalog content (the restored catalog is empty, so no item stacks can be
+  recreated yet);
+- additional save slots, save-slot selection UI and cloud synchronisation;
+- audio.
+
+See the architecture documents for the boundaries future phases must respect.

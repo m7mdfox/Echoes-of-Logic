@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 
 /// Looping soundtrack for the opening sequence and main menu.
 ///
@@ -28,8 +29,9 @@ class OpeningSoundtrack {
       await _player.setReleaseMode(ReleaseMode.loop);
       await _player.setVolume(1);
       await _player.play(AssetSource(assetPath));
-    } catch (_) {
+    } catch (error, stackTrace) {
       // Audio is non-essential; never block the UI on a playback failure.
+      debugPrint('OpeningSoundtrack.start failed: $error\n$stackTrace');
     }
   }
 

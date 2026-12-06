@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "pathmere_village_1",
+  "displayName": "Pathmere",
+  "objectiveLabel": "Explore the village",
   "bounds": {
     "width": 1600,
     "height": 1200
@@ -141,6 +143,19 @@
       "top": 312,
       "width": 179,
       "height": 95
+    }
+  ],
+  "interactionZones": [
+    {
+      "id": "pathmere_welcome_sign",
+      "bounds": {
+        "left": 505,
+        "top": -106,
+        "width": 234,
+        "height": 86
+      },
+      "dialogueId": "pathmere_welcome_sign",
+      "promptLabel": "Read sign"
     }
   ],
   "backgroundImageAsset": "assets/maps/regions/pathmere/Village_1.png"

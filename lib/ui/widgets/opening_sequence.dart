@@ -53,10 +53,13 @@ class OpeningSequence extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
+              // The black backdrop covers the menu video until the OneShot card
+              // exits, then yields to it so the video and menu fade in without
+              // an extra black gap.
               Opacity(
-                opacity:
-                    openingRamp(seconds, 0, 7.5) *
-                    (1 - openingRamp(seconds, 7.5, 9.2)),
+                opacity: seconds <= 7.5
+                    ? 1.0
+                    : 1.0 - openingRamp(seconds, 7.5, durationSeconds),
                 child: const ColoredBox(color: Colors.black),
               ),
               if (credits > 0)

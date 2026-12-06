@@ -1,0 +1,210 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../core/errors/app_failure.dart';
+import '../../features/save/domain/game_save_snapshot.dart';
+import '../../features/save/domain/save_item_entry.dart';
+import '../../features/save/domain/save_quest_entry.dart';
+import '../../features/save/domain/save_repository.dart';
+import '../database/save_database.dart';
+
+/// [SaveRepository] backed by the local SQLite database.
+///
+/// Every statement is parameterised, and every infrastructure error, corrupt
+/// payload or schema mismatch leaves this class as a [StorageFailure] so the
+/// application layer never sees a SQLite or JSON exception.
+final class DriftSaveRepository implements SaveRepository {
+  DriftSaveRepository(this._database);
+
+  final SaveDatabase _database;
+
+  @override
+  Future<GameSaveSnapshot?> load(String slotId) async {
+    final rows = await _read(
+      () => _database
+          .customSelect(
+            'SELECT region_id, player_x, player_y, items_json, quests_json, '
+            'schema_version, updated_at_utc FROM '
+            '${SaveDatabase.saveSlotsTable} WHERE slot_id = ? LIMIT 1',
+            variables: <Variable<Object>>[Variable.withString(slotId)],
+          )
+          .get(),
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    return _decode(slotId, rows.single);
+  }
+
+  @override
+  Future<void> save(GameSaveSnapshot snapshot) async {
+    await _write(
+      () => _database.customStatement(
+        'INSERT OR REPLACE INTO ${SaveDatabase.saveSlotsTable} '
+        '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
+        'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        <Object?>[
+          snapshot.slotId,
+          snapshot.regionId,
+          snapshot.playerX,
+          snapshot.playerY,
+          _encodeItems(snapshot.inventoryItems),
+          _encodeQuests(snapshot.quests),
+          snapshot.schemaVersion,
+          snapshot.updatedAtUtc.millisecondsSinceEpoch,
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<void> delete(String slotId) async {
+    await _write(
+      () => _database.customStatement(
+        'DELETE FROM ${SaveDatabase.saveSlotsTable} WHERE slot_id = ?',
+        <Object?>[slotId],
+      ),
+    );
+  }
+
+  @override
+  Future<bool> hasSave(String slotId) async {
+    final rows = await _read(
+      () => _database
+          .customSelect(
+            'SELECT 1 AS present FROM ${SaveDatabase.saveSlotsTable} '
+            'WHERE slot_id = ? LIMIT 1',
+            variables: <Variable<Object>>[Variable.withString(slotId)],
+          )
+          .get(),
+    );
+    return rows.isNotEmpty;
+  }
+
+  GameSaveSnapshot _decode(String slotId, QueryRow row) {
+    final version = row.read<int>('schema_version');
+    if (version != AppConstants.saveSchemaVersion) {
+      throw StorageFailure(
+        'Save revision $version is not supported by schema revision '
+        '${AppConstants.saveSchemaVersion}.',
+        code: 'save_version_mismatch',
+      );
+    }
+    final items = _decodeItems(row.read<String>('items_json'));
+    final quests = _decodeQuests(row.read<String>('quests_json'));
+    try {
+      return GameSaveSnapshot(
+        schemaVersion: version,
+        slotId: slotId,
+        regionId: row.read<String>('region_id'),
+        playerX: row.read<double>('player_x'),
+        playerY: row.read<double>('player_y'),
+        inventoryItems: items,
+        quests: quests,
+        updatedAtUtc: DateTime.fromMillisecondsSinceEpoch(
+          row.read<int>('updated_at_utc'),
+          isUtc: true,
+        ),
+      );
+    } on ArgumentError catch (error, stackTrace) {
+      throw StorageFailure(
+        'The stored save is not valid: ${error.message}',
+        code: 'save_corrupt',
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  String _encodeItems(List<SaveItemEntry> items) {
+    return jsonEncode(<Map<String, Object>>[
+      for (final item in items)
+        <String, Object>{'id': item.itemId, 'quantity': item.quantity},
+    ]);
+  }
+
+  List<SaveItemEntry> _decodeItems(String source) {
+    try {
+      final decoded = jsonDecode(source);
+      if (decoded is! List<Object?>) {
+        throw const FormatException('inventory is not a JSON array');
+      }
+      return <SaveItemEntry>[
+        for (final entry in decoded)
+          SaveItemEntry(
+            itemId: (entry as Map<String, Object?>)['id']! as String,
+            quantity: (entry['quantity']! as num).toInt(),
+          ),
+      ];
+    } catch (error, stackTrace) {
+      throw StorageFailure(
+        'The saved inventory could not be decoded: $error',
+        code: 'save_corrupt',
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  String _encodeQuests(List<SaveQuestEntry> quests) {
+    return jsonEncode(<Map<String, Object>>[
+      for (final quest in quests)
+        <String, Object>{
+          'id': quest.questId,
+          'status': quest.status,
+          'stepIndex': quest.stepIndex,
+        },
+    ]);
+  }
+
+  List<SaveQuestEntry> _decodeQuests(String source) {
+    try {
+      final decoded = jsonDecode(source);
+      if (decoded is! List<Object?>) {
+        throw const FormatException('quest progress is not a JSON array');
+      }
+      return <SaveQuestEntry>[
+        for (final entry in decoded)
+          SaveQuestEntry(
+            questId: (entry as Map<String, Object?>)['id']! as String,
+            status: entry['status']! as String,
+            stepIndex: (entry['stepIndex']! as num).toInt(),
+          ),
+      ];
+    } catch (error, stackTrace) {
+      throw StorageFailure(
+        'The saved quest progress could not be decoded: $error',
+        code: 'save_corrupt',
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<T> _read<T>(Future<T> Function() operation) async {
+    try {
+      return await operation();
+    } on AppFailure {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw StorageFailure(
+        'The local save could not be read: $error',
+        code: 'save_read_failed',
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> _write(Future<void> Function() operation) async {
+    try {
+      await operation();
+    } on AppFailure {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw StorageFailure(
+        'The local save could not be written: $error',
+        code: 'save_write_failed',
+        stackTrace: stackTrace,
+      );
+    }
+  }
+}

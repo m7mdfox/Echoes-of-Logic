@@ -1,4 +1,5 @@
 import 'world_bounds.dart';
+import 'world_interaction_zone.dart';
 import 'world_point.dart';
 import 'world_solid_area.dart';
 
@@ -18,8 +19,15 @@ final class WorldDefinition {
     required this.bounds,
     required this.spawnPoint,
     Iterable<WorldSolidArea> solidAreas = const <WorldSolidArea>[],
+    Iterable<WorldInteractionZone> interactionZones =
+        const <WorldInteractionZone>[],
     this.backgroundImageAsset,
-  }) : _solidAreas = List<WorldSolidArea>.unmodifiable(solidAreas) {
+    this.displayName,
+    this.objectiveLabel,
+  }) : _solidAreas = List<WorldSolidArea>.unmodifiable(solidAreas),
+       _interactionZones = List<WorldInteractionZone>.unmodifiable(
+         interactionZones,
+       ) {
     if (id.trim().isEmpty) {
       throw ArgumentError.value(id, 'id', 'must not be empty');
     }
@@ -40,6 +48,24 @@ final class WorldDefinition {
         );
       }
     }
+    final seenInteractionIds = <String>{};
+    for (final zone in _interactionZones) {
+      if (!seenInteractionIds.add(zone.id)) {
+        throw ArgumentError.value(
+          zone.id,
+          'interactionZones',
+          'must not contain duplicate ids',
+        );
+      }
+    }
+    _requireNonBlankLabel(displayName, 'displayName');
+    _requireNonBlankLabel(objectiveLabel, 'objectiveLabel');
+  }
+
+  static void _requireNonBlankLabel(String? value, String name) {
+    if (value != null && value.trim().isEmpty) {
+      throw ArgumentError.value(value, name, 'must not be blank');
+    }
   }
 
   /// Stable identity of the world, used to tell definitions apart.
@@ -51,6 +77,7 @@ final class WorldDefinition {
   final WorldPoint spawnPoint;
 
   final List<WorldSolidArea> _solidAreas;
+  final List<WorldInteractionZone> _interactionZones;
 
   /// Optional asset path of a background map image rendered by the engine.
   ///
@@ -59,7 +86,24 @@ final class WorldDefinition {
   /// the engine/application layers.
   final String? backgroundImageAsset;
 
+  /// Optional player-facing region name shown by the overworld HUD.
+  ///
+  /// `null` means the world content does not name its region; presentation then
+  /// falls back to whatever else is authored. The domain only stores the text.
+  final String? displayName;
+
+  /// Optional player-facing objective line shown by the overworld HUD.
+  ///
+  /// `null` when no objective is authored yet; no objective state is tracked
+  /// here because quest tracking is not implemented.
+  final String? objectiveLabel;
+
   /// Solid areas in definition order. Overlapping areas are allowed; exact
   /// duplicates are rejected by the constructor.
   List<WorldSolidArea> get solidAreas => _solidAreas;
+
+  /// Interaction triggers in definition order. Unmodifiable; zone IDs are
+  /// unique within a definition. Zones are walkable and are not collision
+  /// geometry.
+  List<WorldInteractionZone> get interactionZones => _interactionZones;
 }

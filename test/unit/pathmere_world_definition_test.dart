@@ -20,6 +20,8 @@ void main() {
 
     test('parses the authored JSON with 1600x1200 bounds and clear spawns', () {
       expect(definition.id, 'pathmere_village_1');
+      expect(definition.displayName, 'Pathmere');
+      expect(definition.objectiveLabel, 'Explore the village');
       expect(definition.bounds.width, closeTo(1600, 1e-9));
       expect(definition.bounds.height, closeTo(1200, 1e-9));
       expect(
@@ -39,6 +41,27 @@ void main() {
       final turinX = definition.spawnPoint.x;
       final turinY = definition.spawnPoint.y - 48;
       expect(inAnySolid(turinX, turinY), isFalse);
+    });
+
+    test('authored welcome-sign zone is reachable and references dialogue', () {
+      final zone = definition.interactionZones.single;
+
+      expect(zone.id, 'pathmere_welcome_sign');
+      expect(zone.dialogueId, 'pathmere_welcome_sign');
+      expect(zone.promptLabel, 'Read sign');
+      expect(zone.bounds.left, closeTo(505, 1e-9));
+      expect(zone.bounds.top, closeTo(-106, 1e-9));
+      expect(zone.bounds.right, closeTo(739, 1e-9));
+      expect(zone.bounds.bottom, closeTo(-20, 1e-9));
+
+      final overlapsSolid = definition.solidAreas.any(
+        (solid) =>
+            zone.bounds.left < solid.right &&
+            zone.bounds.right > solid.left &&
+            zone.bounds.top < solid.bottom &&
+            zone.bounds.bottom > solid.top,
+      );
+      expect(overlapsSolid, isFalse);
     });
 
     test('contains full-structure solids (at least 18, no duplicates)', () {

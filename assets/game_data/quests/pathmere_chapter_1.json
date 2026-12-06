@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "quests": [
+    {
+      "id": "pathmere_chapter_1",
+      "displayName": "Pathmere",
+      "steps": [
+        {
+          "id": "read_welcome_sign",
+          "objective": "Explore the village"
+        }
+      ]
+    }
+  ]
+}

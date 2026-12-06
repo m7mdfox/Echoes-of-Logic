@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../../app/providers/app_providers.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_routes.dart';
+import '../../features/save/application/save_controller.dart';
 import '../theme/app_theme.dart';
 import '../theme/pixel_text.dart';
 import '../widgets/opening_sequence.dart';
@@ -45,14 +46,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
     _showIntro = !ref.read(openingSequenceCompletedProvider);
     if (_showIntro) {
-      unawaited(ref.read(openingSoundtrackProvider).start());
       _intro.forward().whenComplete(_finishIntro);
     }
     unawaited(_loadVideo());
   }
 
   Future<void> _loadVideo() async {
-    final controller = VideoPlayerController.asset(AppAssets.menuVideo);
+    final controller = VideoPlayerController.asset(
+      AppAssets.menuVideo,
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
     _video = controller;
     try {
       await controller.initialize();
@@ -84,6 +87,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
     setState(() => _starting = true);
+    await ref.read(saveControllerProvider.notifier).startNewGame();
     await ref.read(openingSoundtrackProvider).fadeOut();
     if (!mounted) {
       return;
@@ -264,6 +268,7 @@ class _StartButton extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          key: const Key('start-game-button'),
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 18),

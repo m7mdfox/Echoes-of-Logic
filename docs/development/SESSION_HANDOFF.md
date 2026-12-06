@@ -1,16 +1,17 @@
 # Session Handoff
 
-Last updated: 2026-12-04 (Phase 3C.2 — Full building/sign/perimeter collision areas)
+Last updated: 2026-12-05 (Phase 6A.1 — Quest & Objective Progression Foundation)
 
 - Branch: `main`.
-- Latest commit: `f1d865de1a548ed69e875379d958a097d3d0e9a4` —
-  `feat: add Turin companion with trailing follow behavior` (Phase 3B.1).
-  Phase 3A.6 and 3A.6.1 are included in the preceding commit `a3dacb9`.
-- Origin: `origin/main` is at `e1152c8` (`protagomist idle pngs`); local `main`
-  is 2 commits ahead. No commits pushed in this session.
-- Working tree: **modified and uncommitted** — 3B.1.1 (feet anchor) and 3B.1.2
-  (animation sync) corrections plus this handoff. Nothing was staged, committed
-  or pushed by the agent.
+- Latest commit: `28f81a5` —
+  `feat(save): add Drift SQLite save persistence and Continue/New Game flow`
+  (Phase 5A.1). Phase 4C.2 is `2de9b22`.
+- Origin: no commits pushed in this session; local `main` is ahead of
+  `origin/main` by five commits.
+- Working tree: **modified and uncommitted** — Phase 5A.2 documentation sync
+  only (`README.md`, `AppConstants.phaseLabel`,
+  `docs/architecture/overview.md`, `docs/architecture/project_structure.md`
+  and this handoff). Nothing was staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -323,7 +324,153 @@ stuck/idle against obstacles, not cutting through geometry.
 - Added regression tests for blocked movement, stopping distance, facing preservation, noise
   immunity, and walking while catching up. Test count 280.
 
-### Phase 3C.2 — Full building, sign, and perimeter solid collision (uncommitted)
+### Phase 4A.1 — Interactive triggers and data-driven dialogue foundation (`77e6d60`)
+
+- Added a second explicit boundary channel: `GameCommandBus` plus sealed
+  `GameCommand` in `lib/core/commands/`. `gameCommandBusProvider` is
+  application-scoped and disposes with the provider scope.
+- Added `InteractionAvailable` / `InteractionUnavailable` game events carrying
+  trigger ID, dialogue ID, and prompt label; no Flame component is exposed.
+- Exploration domain now has `WorldInteractionZone` (validated ID, bounds,
+  dialogue ID, prompt label) and deterministic first-match
+  `InteractionZoneLocator`. `WorldDefinition` accepts optional
+  `interactionZones` (default empty), exposes an unmodifiable list, and rejects
+  duplicate zone IDs.
+- Schema v1 world codec parses optional `interactionZones` with nested
+  `bounds: {left, top, width, height}` and dotted `ContentFailure` paths.
+  Documents without the field still parse unchanged.
+- Added pure dialogue domain (`DialogueSequence`, `DialogueRepository`), a
+  schema v1 `DialogueSequenceJsonCodec`, and `AssetDialogueRepository` loading
+  `assets/game_data/dialogues/<id>.json`.
+- Added `pathmere_welcome_sign` dialogue and a matching interaction zone just
+  south of the Pathmere welcome-sign solid (`left: 505, top: -106, width: 234,
+  height: 86`), so the zone is walkable and does not overlap the sign.
+- `EchoesGame` accepts an optional `GameCommandBus`, gates the existing player
+  input closure (`_movementEnabled ? joystick.relativeDelta : Vector2.zero()`),
+  and updates `InteractionProximityTracker` from the player's collision-body
+  center. Interaction events fire only on entry/exit transitions.
+  `PlayerComponent` and `VirtualJoystick` are unchanged.
+- `DialogueController` (`AsyncNotifier`) loads first, pauses movement only after
+  a successful load, advances lines, and resumes movement on close. Closing
+  during a load cancels the late result; load failures do not pause movement.
+- `GameScreen` renders a landscape-friendly `SafeArea` Interact button and
+  mounts `DialogueOverlay` (speaker, current line, progress, Next/Close). Screen
+  disposal schedules dialogue cleanup after unmount, avoiding provider
+  modification during widget teardown.
+- Validation: format exit 0, analyze 0 issues, 332 tests passed, debug APK
+  built.
+
+### Phase 4B.1 — Overworld HUD and inventory shell (`4210913`)
+
+- `MovementGate` (`lib/core/commands/movement_gate.dart`) is now the single
+  movement-pause coordinator. Each overlay pauses with its own owner token and
+  the engine receives `SetPlayerMovementEnabled` only on the 0 -> 1 and 1 -> 0
+  transitions, so closing one overlay can never resume movement another still
+  holds. `movementGateProvider` binds it to `gameCommandBusProvider`, and
+  `DialogueController` pauses/resumes through the gate (`this` as owner) instead
+  of sending the command directly.
+- `WorldDefinition` gained optional `displayName` and `objectiveLabel`
+  (optional, blank rejected). The schema v1 codec parses them
+  backward-compatibly: absent fields stay `null`, present labels are trimmed,
+  and failures report `$.displayName` / `$.objectiveLabel` with `invalid_type`
+  or `invalid_value`. Pathmere is authored as `Pathmere` /
+  `Explore the village`; no schema bump was needed.
+- New pure-Dart inventory feature: `domain/item_effect.dart` (sealed
+  `ItemEffect`, `RestoreHealthEffect`), `domain/inventory_item.dart`,
+  `domain/inventory_stack.dart`, and `application/inventory_controller.dart`
+  (`InventoryState` with `stacks`, `selectedItemId`, `isOpen`, `selected`,
+  `isEmpty`, `canUseSelected`; `InventoryController` with `open`, `close`,
+  `add`, `select`, `consumeSelected`). The bag starts genuinely empty: nothing
+  seeds items, and nothing applies a consumed effect yet (that belongs to the
+  future health/combat system).
+- `OverworldHudOverlay` renders the `Region — Objective` pill plus an Inventory
+  button in the top-right `SafeArea`; `InventoryOverlay` renders a modal scrim
+  and panel with either the empty state or the stack list, selected item details,
+  a Use button disabled unless the selection has an effect, and Close. Both
+  reuse the dialogue panel's `deepSlate`/`ember`/`parchment` language.
+- `GameScreen` hides the HUD and the Interact button while the inventory is open,
+  mounts the inventory only when no dialogue is visible (and vice versa), and
+  schedules `close()` by microtask on unmount so movement cannot stay paused.
+- No changes to `PlayerComponent`, `TurinComponent`, `VirtualJoystick`,
+  `EchoesGame`, or any asset loader. No item JSON loader, NPCs, quest tracking or
+  combat were added.
+- Validation: `dart format --output=none --set-exit-if-changed lib test` 0
+  changed (143 files), `flutter analyze` 0 issues, `flutter test` 373 passed,
+  `flutter build apk --debug` succeeded.
+
+### Phase 5A.1 — Local save persistence foundation (`28f81a5`)
+
+- Dependencies: `drift ^2.35.4`, `path_provider ^2.1.6`, `path ^1.9.1`. No
+  `sqlite3_flutter_libs` (sqlite3 3.x bundles SQLite through build hooks) and no
+  `drift_dev`/`build_runner`: the single table is hand-written SQL, and
+  `NativeDatabase.memory()` was verified working under `flutter test` on this
+  host before any schema code was written.
+- Pure domain: `features/save/domain/` (`GameSaveSnapshot`, `SaveItemEntry`,
+  `SaveRepository`) plus `features/inventory/domain/item_catalog.dart`. No
+  Flutter, Flame, `dart:ui`, `core` or drift imports.
+- Persistence: `SaveDatabase` takes an injected `QueryExecutor` and opens a
+  `LazyDatabase` over `getApplicationDocumentsDirectory()` in production. It
+  creates `save_slots (slot_id TEXT PRIMARY KEY, region_id, player_x, player_y,
+  items_json, schema_version, updated_at_utc)` with `customStatement`.
+  `DriftSaveRepository` uses parameterised SQL and maps SQLite errors, corrupt
+  item JSON and schema mismatch to `StorageFailure` codes `save_read_failed`,
+  `save_write_failed`, `save_version_mismatch`, `save_corrupt`.
+- Engine: `EchoesGame` accepts `initialPlayerPosition`, validates it with the
+  existing `PlayerSpawnValidator`, and falls back to the authored spawn when a
+  restored position is blocked. It emits `PlayerPositionChanged` once on load,
+  at most every 0.25 s while moving at least one world unit, and immediately
+  when movement is paused. `PlayerComponent` and `TurinComponent` are unchanged.
+- Application: `SaveController` (`saveNow`, `prepareContinue`, `startNewGame`)
+  writes region id, position, and item ids/quantities into the single `primary`
+  slot; `playerPositionProvider` mirrors engine events,
+  `pendingRestoreProvider` carries a restore into the next session, and
+  `hasSaveProvider` backs the home screen. `InventoryController.replaceAll`
+  swaps the bag when restoring.
+- UI: `InventoryOverlay` gains SAVE with `SAVED` / error feedback;
+  `HomeScreen` shows **CONTINUE** above an outlined **ENTER PATHMERE** when a
+  save exists, and a new game deletes the slot; `GameScreen` forwards position
+  events and applies a pending restore once, resolving item ids through
+  `ItemCatalog` (empty until item content is authored, so unknown ids are
+  skipped).
+- Validation: format 157 files / 0 changed, analyze 0 issues, 412 tests passed,
+  debug APK built.
+
+Phase 5A.2 then synchronised `phaseLabel` and the four architecture
+documents with this codebase; it changed documentation only.
+
+### Phase 6A.1 — Quest & Objective Progression Foundation (uncommitted)
+
+- Pure quest domain in `lib/features/quests/domain/` (`QuestStatus`, `QuestStep`,
+  `QuestDefinition`, `QuestProgress`, `QuestRepository`) with zero cross-feature
+  domain imports; pure save-domain `SaveQuestEntry`.
+- Quest content codec (`lib/data/serialization/quest_definition_json_codec.dart`,
+  schema v1) plus `AssetQuestRepository` loading
+  `assets/game_data/quests/pathmere_chapter_1.json` (registered in `pubspec.yaml`).
+- `QuestController` (`Notifier<QuestState>`) loads definitions, applies restored
+  progress, auto-activates `pathmere_chapter_1` on world load until NPC
+  quest-givers exist, records objectives idempotently, and resets for new games.
+- `DialogueSequence` gained optional paired `questId`/`questStepId`; codec parses
+  them backward-compatibly; `pathmere_welcome_sign.json` carries the trigger;
+  `DialogueController.advance()` fires `recordObjective` only when advancing past
+  the final line (not on `close()`).
+- `OverworldHudOverlay` prefers `activeObjectiveLabel`, falling back to
+  `WorldDefinition.objectiveLabel`; `GameScreen` initializes quests from loaded
+  definitions plus restored entries and passes the active label to the HUD.
+- Save schema bumped to v2: `quests_json TEXT NOT NULL DEFAULT '[]'`, `onUpgrade`
+  migrates v1 rows with `quests_json = '[]'`; `GameSaveSnapshot` and
+  `SaveQuestEntry` persist/restore quest progress; `SaveController` includes
+  quest progress in `saveNow()`, forwards restored quests, and resets quests in
+  `startNewGame()`.
+- Providers wired: `questRepositoryProvider`, `questDefinitionsProvider`,
+  `questControllerProvider`.
+- Tests: new quest domain/codec/repository/controller tests plus extensions to
+  dialogue, snapshot, drift (v1->v2 migration and corrupt quests), save
+  controller, HUD, and GameScreen restore tests. `pathmere_chapter_1` starts
+  active on world load until NPC quest-givers exist.
+- Validation: format 0 changed, analyze 0 issues, 455 tests passed, debug APK
+  built.
+
+### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
   bounding boxes measured from `Village_1.png` (22 solid areas: top/bottom perimeters,
@@ -381,6 +528,14 @@ stuck/idle against obstacles, not cutting through geometry.
 | Phase 3A.4.3.1 — `CharacterImageSet` moved to `lib/services/assets` | `991865b` (rename) + `078afa6` (imports and doc) | Type now at `lib/services/assets/character_image_set.dart` (byte-identical); five imports repointed; `project_structure.md` `services/assets/` bullet updated. `lib/game` no longer imports `lib/data`. |
 | Phase 3A.6 — Protagonist directional idle | `a3dacb9` | Four facing-specific idle entries plus an idle facing requirement in the protagonist manifest; player idle selection follows `_facing`; tests and handoff updated. |
 | Phase 3B.1 — Turin companion trailing follow | uncommitted | Generalized loader to `loadCharacter(id)`; new `TurinComponent` with directional idle/walk from own movement; `CompanionFollow` trailing-follow helper; `EchoesGame`/`GameScreen` load and dispose both characters; tests updated. |
+| Phase 3C.2 — Full-structure solids | `1c214e2` | Pathmere solid areas replaced with full building/sign/perimeter bounds measured from `Village_1.png`. |
+| Phase 4A.1 — Interaction triggers and dialogue | `77e6d60` | `GameCommand`/`GameCommandBus`, interaction events, optional `interactionZones`, dialogue domain/codec/repository/controller, dialogue overlay, welcome-sign content. |
+| Phase 4B.1 — Overworld HUD and inventory shell | `4210913` | `MovementGate`, optional `displayName`/`objectiveLabel`, inventory domain and controller, `OverworldHudOverlay`, `InventoryOverlay`, screen wiring, 41 new tests. |
+| Phase 4C.0 — Documentation drift audit | none (read-only) | Audited README, `AppConstants`, `overview.md`, `project_structure.md`; no files modified. |
+| Phase 4C.1 — Documentation and constant sync | `a18fdd3` | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
+| Phase 4C.2 — HomeScreen entry copy | `2de9b22` | "OPEN ENGINE SHELL" -> "ENTER PATHMERE"; "No gameplay implemented yet" -> Pathmere entry sentence; boot test asserts the new copy and the absence of the old strings. |
+| Phase 5A.1 — Local save persistence foundation | `28f81a5` | Drift/SQLite save layer, `GameSaveSnapshot` domain, engine position events and restore spawn, `SaveController`, SAVE in the inventory, CONTINUE on the home screen, 39 new tests. |
+| Phase 5A.2 — Documentation sync for the local save | uncommitted | `phaseLabel` now `Phase 5A · Overworld & Local Save`; README, `overview.md`, `project_structure.md` and this handoff describe the shipped Drift save layer, the `save` feature and the 412-test baseline. Documentation only. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
 together contain the move, the `project_structure.md` line, this handoff rewrite
@@ -435,14 +590,24 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-04, working tree includes uncommitted Phase 3A.6)
+## Test baseline (verified 2026-12-05, Phase 5A.2)
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 100 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 171 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+288: All tests passed!`, exit 0 |
+| `flutter test` | `+455: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
+
+The count grew 288 -> 332 -> 373 -> 412 across Phases 3C.2, 4A.1, 4B.1 and
+5A.1; the phase sections below record which tests each phase added.
+`app_boot_test.dart` also asserts `AppConstants.phaseLabel` since 4C.1, and it
+overrides `saveRepositoryProvider` so the home screen's save probe never touches
+real SQLite.
+
+Drift tests use `SaveDatabase(NativeDatabase.memory())`; no file is written and
+no platform channel is involved, so they run in `flutter test` without extra
+native setup.
 
 Phase 3A.6 moved the count from 262 to 265 and touched four test files:
 `player_animation_test.dart` (initial idle is `idle/down`; stopping after walking in
@@ -475,37 +640,41 @@ the test; the codec was correct and unchanged.
    folders are in `pubspec.yaml`), but they are intentional: do not delete them.
    The four `idle/idle_<facing>` pairs are now referenced by the protagonist
    manifest (Phase 3A.6) and are not part of this list.
-2. **Documentation drift:** `README.md` and `AppConstants.phaseLabel` still
-   describe Phase 1, and `docs/architecture/overview.md` /
-   `project_structure.md` describe earlier code states; only this handoff is kept
-   current by request. See "Doc drift not yet fixed" below.
+2. **Documentation status:** `README.md`, `AppConstants.phaseLabel`,
+   `docs/architecture/overview.md` and `docs/architecture/project_structure.md`
+   were synchronised with the Phase 5A.1 codebase in Phase 5A.2. Re-check them
+   when a phase changes a layer boundary, the asset registration, the save shape
+   or the test count. `test/widget/app_boot_test.dart` asserts the phase label,
+   the Pathmere entry copy and the absence of the old strings.
 3. **Unapproved design areas:** tile data/tile size, final world size and solid
-   layout, long-term collision approach (custom resolver vs Flame hitboxes),
-   puzzle mechanics, and the save/Drift model remain undecided.
+   layout, long-term collision approach (custom resolver vs Flame hitboxes), and
+   puzzle mechanics remain undecided. The save model is now fixed for the single
+   `primary` slot (region id, player position, item ids/quantities); multi-slot
+   selection, cloud sync and quest/flag persistence are still unapproved.
 4. **Commit hygiene:** stage by name (`git add <path>`) so unrelated
    work-in-progress never rides along; `git mv` stages the rename automatically,
    which is how the 3A.4.3.1 move ended up split across two commits (see the
    completed-phases note above).
 
-## Doc drift not yet fixed
+## Documentation status (Phase 5A.2)
 
-In `docs/architecture/project_structure.md` (found during 3A.4.3; the
-`services/assets/` bullet was the only line updated in 3A.4.3.1):
+The drift audited in Phase 4C.0 is fixed for the four documents below. This
+section replaces the former "Doc drift not yet fixed" list.
 
-- "no assets are shipped yet and therefore nothing is registered under
-  `flutter.assets`" — nine asset folders are registered in `pubspec.yaml`.
-- "`game/echoes_game.dart` — root `FlameGame`; currently an empty world shell" —
-  it now builds the world from `WorldDefinition`.
-- "Current tests: `game_event_bus_test.dart` (unit) and `app_boot_test.dart`
-  (widget)" — the suite is 265 tests.
-- `data/` lists `datasources/`, while the tree has `lib/data/services/`
-  (`asset_byte_source.dart`, `image_decoder.dart`).
-- `data/models/` is described as "persistence DTOs" — its only model was
-  `CharacterImageSet`, which is now in `lib/services/assets/`.
+| Document | Now states |
+| --- | --- |
+| `README.md` | Phase 5A status, the seven implemented systems including the Drift/SQLite single-slot save, the explicit unimplemented list, and JSON pipeline plus Drift save present / cloud sync not yet added |
+| `lib/core/constants/app_constants.dart` | `phaseLabel = 'Phase 5A · Overworld & Local Save'`, asserted by `test/widget/app_boot_test.dart` |
+| `docs/architecture/overview.md` | `core/commands/` and events with the real listener subscription (no `StreamBuilder`), `PlayerPositionChanged` and `initialPlayerPosition`, the `save` feature with `SaveDatabase` / `DriftSaveRepository` / `SaveController` / `pendingRestoreProvider`, and planned multi-slot and sync work |
+| `docs/architecture/project_structure.md` | ground-truth tree with `data/database/` and `features/save/`, 12 registered asset folders, populated vs reserved feature roots, `application/` layer convention, 45 unit / 20 widget / 2 support files and 412 tests |
+
+Architecture documents are kept current with each phase from 4C.1 onward; the
+handoff no longer tracks a separate drift list.
 
 ## Next recommended task
 
-Review the uncommitted Phase 3B.1 changes, then await planner decision.
+Review the uncommitted Phase 5A.2 documentation changes on top of `28f81a5`, then
+await planner decision.
 
 ## Session close-out rules
 

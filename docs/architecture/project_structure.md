@@ -4,25 +4,35 @@
 echoes_of_logic/
 ├── assets/
 │   ├── images/
-│   │   ├── characters/{protagonist,turin}/
-│   │   ├── enemies/
-│   │   ├── environments/
-│   │   ├── items/
-│   │   ├── effects/
-│   │   └── ui/
+│   │   ├── characters/protagonist/{animations/body/{attack,idle,walk},animation/combat}/
+│   │   ├── characters/turin/{animations/body/{idle,walk},animations/portraits,animations/reactions}/
+│   │   ├── enemies/                       (reserved)
+│   │   ├── environments/                  (reserved)
+│   │   ├── items/                         (reserved)
+│   │   ├── effects/                       (reserved)
+│   │   └── ui/                            (reserved)
+│   ├── maps/development/
 │   ├── maps/regions/pathmere/
-│   ├── audio/{music,sfx}/
-│   └── game_data/{characters,enemies,items,abilities,dialogues,quests,puzzles}/
+│   ├── audio/{music,sfx}/                 (reserved)
+│   └── game_data/
+│       ├── characters/
+│       ├── dialogues/
+│       ├── enemies/                       (reserved)
+│       ├── items/                         (reserved)
+│       ├── abilities/                     (reserved)
+│       ├── quests/                        (reserved)
+│       └── puzzles/                       (reserved)
 ├── lib/
 │   ├── main.dart
-│   ├── app/
-│   ├── core/
-│   ├── game/
-│   ├── features/
-│   ├── data/
-│   ├── services/
-│   └── ui/
-├── test/{unit,widget,integration}/
+│   ├── app/{app.dart,loaders,providers,router}/
+│   ├── core/{commands,constants,errors,events,extensions,utils}/
+│   ├── game/{camera,characters,collision,components,effects,input,interaction,movement,world}/
+│   ├── features/{characters,dialogue,exploration,inventory,save}/
+│   ├── features/{abilities,combat,navigation_map,progression,puzzles,quests,status_effects}/ (reserved)
+│   ├── data/{database,repositories,serialization,services}/
+│   ├── services/assets/
+│   └── ui/{overlays,screens,theme,widgets}/
+├── test/{unit,widget,support,integration}/
 ├── integration_test/
 ├── docs/{architecture,design,development}/
 ├── android/
@@ -37,8 +47,11 @@ when a real responsibility exists.
 
 ## `assets/`
 
-Authored, non-code content. Folders are reserved; no assets are shipped yet and
-therefore nothing is registered under `flutter.assets` in `pubspec.yaml`.
+Authored, non-code content. Twelve folders are registered under `flutter.assets`
+in `pubspec.yaml` (lines 64-76): `maps/development/`,
+`maps/regions/pathmere/`, `game_data/characters/`, `game_data/dialogues/`, the
+three protagonist body-animation folders, and Turin's body idle/walk, reaction
+and portrait folders. Folders marked reserved below hold only a `.gitkeep`.
 
 | Path | Responsibility |
 | --- | --- |
@@ -56,12 +69,14 @@ therefore nothing is registered under `flutter.assets` in `pubspec.yaml`.
 | `game_data/enemies/` | Enemy definitions and stats |
 | `game_data/items/` | Item definitions |
 | `game_data/abilities/` | Ability definitions |
-| `game_data/dialogues/` | Dialogue trees |
+| `game_data/dialogues/` | Dialogue sequences (one JSON file per sequence) |
 | `game_data/quests/` | Quest definitions |
 | `game_data/puzzles/` | Puzzle definitions |
 
-Add assets to `pubspec.yaml` when the first real files land, and keep
-`game_data` JSON schema-validated by loaders.
+Register a new asset folder in `pubspec.yaml` when its first real files land, and
+keep `game_data` JSON schema-validated by its codecs
+(`WorldDefinitionJsonCodec`, `CharacterAnimationManifestJsonCodec`,
+`DialogueSequenceJsonCodec`).
 
 ## `lib/`
 
@@ -75,15 +90,24 @@ the `ProviderScope` application.
 Application shell and wiring.
 
 - `app.dart` — root `MaterialApp.router`, theme and router configuration.
-- `router/app_router.dart` — builds the `GoRouter` graph, error screen and,
-  later, redirects/guards.
-- `providers/` — application-scoped Riverpod providers (`appRouterProvider`,
-  `gameEventBusProvider`) and the future UI→game command controller.
+- `router/app_router.dart` — builds the `GoRouter` graph and error screen;
+  redirects and guards are reserved.
+- `loaders/` — composition-layer adapters binding `lib/data` sources and
+  decoders to `lib/game` contracts: `AssetCharacterAnimationResourcesLoader`
+  (`CharacterAnimationResourcesLoader`) and `AssetMapImageLoader`
+  (`MapImageLoader`).
+- `providers/app_providers.dart` — `appRouterProvider`.
+- `providers/game_providers.dart` — `gameEventBusProvider`,
+  `gameCommandBusProvider`, `movementGateProvider`,
+  `worldDefinitionRepositoryProvider`, `worldDefinitionProvider`,
+  `mapImageLoaderProvider`, `dialogueRepositoryProvider`,
+  `characterAnimationResourcesLoaderProvider`.
 
 ### `core/`
 
 Dependency-free primitives shared across layers.
 
+- `commands/` — `GameCommand` contract, `GameCommandBus` and `MovementGate`.
 - `constants/` — app metadata, route paths and save schema version.
 - `errors/` — sealed `AppFailure` hierarchy used across layer boundaries.
 - `events/` — `GameEvent` contract and `GameEventBus`.
@@ -94,13 +118,21 @@ Dependency-free primitives shared across layers.
 
 Everything owned by the Flame engine.
 
-- `echoes_game.dart` — root `FlameGame`; currently an empty world shell.
-- `components/` — reusable Flame components.
-- `world/` — world composition and loading.
-- `camera/` — camera follow, bounds and shake.
-- `input/` — virtual joystick and gesture adapters.
-- `collision/` — hitboxes, layers and response.
-- `effects/` — particles, screen effects and shaders.
+- `echoes_game.dart` — root `FlameGame`; builds the world from a
+  `WorldDefinition`, wires the joystick, player, Turin, camera and interaction
+  tracker, subscribes to `GameCommandBus` and disposes transferred resources.
+- `characters/` — `CharacterAnimationResources`, the
+  `CharacterAnimationResourcesLoader` contract and
+  `FlameCharacterAnimationAdapter`.
+- `components/` — `PlayerComponent` and `TurinComponent`.
+- `world/` — world bounds/geometry adapters, solid obstacles, the
+  `MapImageLoader` contract and the temporary placeholder backdrop and grid.
+- `camera/` — `CameraBoundsBehavior` and its clamp.
+- `input/` — the responsive `VirtualJoystick`.
+- `collision/` — `PlayerCollisionResolver` (bounds and solids).
+- `interaction/` — `InteractionProximityTracker` (entry/exit events).
+- `movement/` — `PlayerMovement` and `CompanionFollow`.
+- `effects/` — reserved for particles, screen effects and shaders.
 
 The engine may depend on domain contracts; it must not import `lib/data`,
 `lib/ui` or `lib/app`.
@@ -112,14 +144,22 @@ code:
 
 ```
 features/<feature>/
-  domain/        entities, rules, repository contracts
-  data/          feature-specific DTOs/mappers (if not shared)
-  presentation/  providers, screens, widgets
+  domain/        entities, rules, repository contracts (pure Dart)
+  application/   Riverpod controllers and providers
 ```
 
-Phase 1 reserves the following empty feature roots: `exploration`,
-`characters`, `dialogue`, `quests`, `combat`, `inventory`, `abilities`,
-`status_effects`, `progression`, `puzzles`, `navigation_map`.
+Populated roots:
+
+| Feature | Contents |
+| --- | --- |
+| `characters` | Animation domain: manifests, atlases, requirements, facings, portraits, reactions, validation |
+| `exploration` | `WorldDefinition`, bounds, points, solids, interaction zones, spawn validation, zone lookup |
+| `dialogue` | `DialogueSequence`, `DialogueRepository` and `DialogueController` |
+| `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
+| `save` | `SaveItemEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
+
+Still reserved (`.gitkeep` only): `abilities`, `combat`, `navigation_map`,
+`progression`, `puzzles`, `quests`, `status_effects`.
 
 Features expose a small public surface (typically providers and domain
 entities). Cross-feature imports go through `domain/` or presentation
@@ -129,40 +169,54 @@ providers, never through another feature's internal widgets.
 
 Shared persistence and content infrastructure.
 
-- `database/` — Drift database, tables, DAOs and migrations (future).
-- `models/` — persistence DTOs.
-- `repositories/` — implementations of domain repository contracts.
-- `datasources/` — local/remote data access, JSON loaders.
-- `serialization/` — encode/decode helpers and schema versions.
+- `database/` — `SaveDatabase`, the codegen-free Drift database with its single
+  `save_slots` table and `onCreate` migration; no DAOs exist.
+- `models/` — persistence DTOs (reserved; save rows map straight to domain
+  values, so no models exist yet).
+- `datasources/` — local/remote data access (reserved).
+- `repositories/` — `AssetWorldDefinitionRepository`,
+  `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`,
+  `AssetDialogueRepository` and `DriftSaveRepository`.
+- `serialization/` — `WorldDefinitionJsonCodec`,
+  `CharacterAnimationManifestJsonCodec`, `AsepriteAtlasJsonCodec`,
+  `DialogueSequenceJsonCodec` and the shared `json_reader` helpers.
+- `services/` — `AssetByteSource` and `ImageDecoder`.
 
 ### `services/`
 
 Platform capabilities behind interfaces.
 
-- `audio/` — music and SFX playback.
-- `save/` — save orchestration and slot management.
-- `assets/` — asset catalogue, text access and decoded character image sets.
-- `connectivity/` — network availability checks (future sync).
-- `synchronization/` — optional cloud sync/outbox (future).
+- `assets/` — `AssetTextSource` implementations (`RootBundleAssetTextSource`)
+  and the decoded `CharacterImageSet`.
+- `audio/` — music and SFX playback (reserved).
+- `save/` — save orchestration and slot management (reserved).
+- `connectivity/` — network availability checks (reserved, future sync).
+- `synchronization/` — optional cloud sync/outbox (reserved).
 
 ### `ui/`
 
 Flutter presentation shared by features.
 
 - `screens/` — top-level routes (`home`, `game`, `not_found`).
-- `widgets/` — reusable presentation widgets.
 - `theme/` — colors and `ThemeData`.
-- `overlays/` — HUD/dialogue/menu widgets drawn above the game.
+- `overlays/` — `overworld_hud_overlay.dart`, `dialogue_overlay.dart`,
+  `inventory_overlay.dart`.
+- `widgets/` — reusable presentation widgets (reserved).
 
 ## `test/`
 
-- `unit/` — pure Dart tests (domain, mappers, event contracts).
-- `widget/` — screens and widgets with Riverpod overrides.
-- `integration/` — app-level flows that need more than a widget test.
-- `../integration_test/` — `integration_test` package suites run on a device.
+- `unit/` — 45 files: domain rules, codecs, repositories, controllers, buses,
+  the Drift save repository and pure game helpers.
+- `widget/` — 20 files: screens and widgets with Riverpod overrides.
+- `support/` — shared test helpers (`character_animation_test_support.dart`,
+  `fake_save_repository.dart`).
+- `integration/` — reserved for app-level flows.
+- `../integration_test/` — `integration_test` package suites run on a device
+  (reserved).
 
-Current tests: `game_event_bus_test.dart` (unit) and `app_boot_test.dart`
-(widget).
+The suite runs 412 tests across 157 formatted Dart files, all passing
+(Phase 5A.1 baseline). Drift tests open `SaveDatabase` on
+`NativeDatabase.memory()`, so no file or platform channel is needed.
 
 ## `docs/`
 

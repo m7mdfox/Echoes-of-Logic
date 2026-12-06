@@ -11,9 +11,22 @@ import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
+import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/exploration/domain/world_definition.dart';
+import '../../features/exploration/domain/world_point.dart';
+import '../../features/inventory/application/inventory_controller.dart';
+import '../../features/inventory/domain/inventory_stack.dart';
+import '../../features/quests/application/quest_controller.dart';
+import '../../features/quests/domain/quest_definition.dart';
+import '../../features/quests/domain/quest_progress.dart';
+import '../../features/quests/domain/quest_status.dart';
+import '../../features/save/application/save_controller.dart';
+import '../../features/save/domain/game_save_snapshot.dart';
 import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
+import '../overlays/dialogue_overlay.dart';
+import '../overlays/inventory_overlay.dart';
+import '../overlays/overworld_hud_overlay.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
@@ -72,6 +85,7 @@ class _WorldGameView extends ConsumerStatefulWidget {
 class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   StreamSubscription<GameEvent>? _eventSubscription;
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
+  InteractionAvailable? _activeInteraction;
 
   Object? _resourceError;
   bool _resourcesLoading = true;
@@ -79,10 +93,31 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   // The engine this state created, kept so `dispose` can release protagonist
   // resources for a game that never reached a `GameWidget`.
   EchoesGame? _game;
+  late final DialogueController _dialogueController;
+  bool _dialogueOpen = false;
+  late final InventoryController _inventoryController;
+  bool _inventoryOpen = false;
+  late final PlayerPositionTracker _positionTracker;
+  late final QuestController _questController;
+
+  /// Snapshot this session restores, read once so later navigation cannot
+  /// change the starting state of an already running world.
+  GameSaveSnapshot? _pendingRestore;
 
   @override
   void initState() {
     super.initState();
+    _dialogueController = ref.read(dialogueControllerProvider.notifier);
+    _inventoryController = ref.read(inventoryControllerProvider.notifier);
+    _positionTracker = ref.read(playerPositionProvider.notifier);
+    _questController = ref.read(questControllerProvider.notifier);
+    _pendingRestore = ref.read(pendingRestoreProvider);
+    if (_pendingRestore != null) {
+      // One-shot: a later session must not restore the same snapshot again.
+      Future<void>.microtask(
+        () => ref.read(pendingRestoreProvider.notifier).clear(),
+      );
+    }
     _loadResources();
   }
 
@@ -129,14 +164,23 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
       // Ownership transfer point.
       final eventBus = ref.read(gameEventBusProvider);
+      final commandBus = ref.read(gameCommandBusProvider);
+      final restore = _pendingRestore;
+      if (restore != null) {
+        _restoreInventory(restore);
+      }
       final EchoesGame game;
       try {
         game = EchoesGame(
           eventBus: eventBus,
+          commandBus: commandBus,
           worldDefinition: widget.definition,
           protagonistResources: protagonistResources,
           turinResources: turinResources,
           worldMapImage: mapImage,
+          initialPlayerPosition: restore == null
+              ? null
+              : WorldPoint(x: restore.playerX, y: restore.playerY),
           sceneLoader: ref.read(sceneLoaderProvider),
           sceneLinks: pathmereSceneLinks,
         );
@@ -149,6 +193,16 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
       _game = game;
       _eventSubscription = eventBus.events.listen(_onGameEvent);
+      // Quest content is not required to build the engine; load it afterwards
+      // so a slow or failing quest asset never blocks the world, and seed the
+      // controller once it resolves. Failures are swallowed here because the
+      // world is already playable and the HUD keeps its authored fallback.
+      ref.read(questDefinitionsProvider.future).then((definitions) {
+        if (!mounted) {
+          return;
+        }
+        _initializeQuests(definitions);
+      });
       setState(() {
         _resourcesLoading = false;
       });
@@ -169,23 +223,82 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     }
   }
 
+  /// Seeds quest progress from content plus any pending restore.
+  ///
+  /// Restored entries are applied through `QuestController.initialize`, which
+  /// drops quests or step indexes the content no longer contains, and the
+  /// initial Chapter 1 quest becomes active when no restored progress exists.
+  void _initializeQuests(List<QuestDefinition> definitions) {
+    final restore = _pendingRestore;
+    final restored = <QuestProgress>[];
+    if (restore != null) {
+      for (final entry in restore.quests) {
+        restored.add(
+          QuestProgress(
+            questId: entry.questId,
+            status: QuestStatus.values.byName(entry.status),
+            stepIndex: entry.stepIndex,
+          ),
+        );
+      }
+    }
+    _questController.initialize(definitions, restoredProgress: restored);
+  }
+
+  /// Restores the saved bag, keeping only items the catalog can resolve.
+  void _restoreInventory(GameSaveSnapshot snapshot) {
+    final catalog = ref.read(itemCatalogProvider);
+    final stacks = <InventoryStack>[];
+    for (final entry in snapshot.inventoryItems) {
+      final item = catalog.itemFor(entry.itemId);
+      if (item != null) {
+        stacks.add(InventoryStack(item: item, quantity: entry.quantity));
+      }
+    }
+    _inventoryController.replaceAll(stacks);
+  }
+
   void _onGameEvent(GameEvent event) {
     if (!mounted) {
       return;
     }
 
-    final nextLifecycle = switch (event) {
-      GameReady() => _EngineLifecycle.ready,
-      GameLoadFailed() => _EngineLifecycle.failed,
-    };
-
-    if (nextLifecycle != _lifecycle) {
-      setState(() => _lifecycle = nextLifecycle);
+    switch (event) {
+      case GameReady():
+        if (_lifecycle != _EngineLifecycle.ready) {
+          setState(() => _lifecycle = _EngineLifecycle.ready);
+        }
+      case GameLoadFailed():
+        if (_lifecycle != _EngineLifecycle.failed) {
+          setState(() => _lifecycle = _EngineLifecycle.failed);
+        }
+      case InteractionAvailable():
+        setState(() => _activeInteraction = event);
+      case InteractionUnavailable():
+        if (_activeInteraction?.triggerId == event.triggerId) {
+          setState(() => _activeInteraction = null);
+        }
+      case PlayerPositionChanged():
+        _positionTracker.record(event.x, event.y);
     }
   }
 
   @override
   void dispose() {
+    // Provider state cannot be modified during unmount. Schedule cleanup after
+    // the frame; the controller ignores late loads after `close`. When no
+    // dialogue is open this does nothing, so ordinary navigation is unchanged.
+    if (_dialogueOpen) {
+      final controller = _dialogueController;
+      Future<void>.microtask(controller.close);
+    }
+    // Same pattern for the inventory: releasing its movement pause cannot run
+    // during unmount, so it is scheduled after the frame.
+    if (_inventoryOpen) {
+      final inventoryController = _inventoryController;
+      Future<void>.microtask(inventoryController.close);
+    }
+    Future<void>.microtask(_positionTracker.clear);
     _eventSubscription?.cancel();
     // Reaches only a game that never got a `GameWidget`. In the normal path the
     // game widget is already disposed here — children unmount before their
@@ -214,6 +327,16 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       );
     }
     final game = _game!;
+    final dialogue = ref.watch(dialogueControllerProvider);
+    final dialogueVisible =
+        dialogue.isLoading || dialogue.hasError || dialogue.value != null;
+    _dialogueOpen = dialogueVisible;
+    final inventory = ref.watch(inventoryControllerProvider);
+    final inventoryOpen = inventory.isOpen;
+    _inventoryOpen = inventoryOpen;
+    final saveStatus = ref.watch(saveControllerProvider);
+    final questState = ref.watch(questControllerProvider);
+    final activeInteraction = _activeInteraction;
     return Stack(
       children: <Widget>[
         Positioned.fill(
@@ -235,6 +358,55 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
             ),
           ),
         ),
+        if (!dialogueVisible && !inventoryOpen)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, right: 24),
+                child: OverworldHudOverlay(
+                  displayName: widget.definition.displayName,
+                  objectiveLabel: widget.definition.objectiveLabel,
+                  activeObjectiveLabel: questState.activeObjectiveLabel,
+                  onOpenInventory: _inventoryController.open,
+                ),
+              ),
+            ),
+          ),
+        if (activeInteraction != null && !dialogueVisible && !inventoryOpen)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 24, bottom: 20),
+                child: FilledButton.icon(
+                  key: const Key('interact-button'),
+                  onPressed: () => ref
+                      .read(dialogueControllerProvider.notifier)
+                      .open(activeInteraction.dialogueId),
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  label: Text(activeInteraction.promptLabel),
+                ),
+              ),
+            ),
+          ),
+        if (inventoryOpen && !dialogueVisible)
+          InventoryOverlay(
+            state: inventory,
+            onSelect: _inventoryController.select,
+            onUse: _inventoryController.consumeSelected,
+            onClose: _inventoryController.close,
+            onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
+            saveStatus: saveStatus,
+          ),
+        if (dialogueVisible)
+          DialogueOverlay(
+            state: dialogue,
+            onAdvance: () =>
+                ref.read(dialogueControllerProvider.notifier).advance(),
+            onClose: () =>
+                ref.read(dialogueControllerProvider.notifier).close(),
+          ),
       ],
     );
   }
