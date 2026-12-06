@@ -1,16 +1,17 @@
 # Session Handoff
 
-Last updated: 2026-12-06 (Phase 6B.1b — Chapter 1 story brief and Aster/Nia dialogue wiring)
+Last updated: 2026-12-06 (Phase 6B.2 — documentation and phase-label sync)
 
 - Branch: `main`.
-- Latest commit: `1ef858a` —
-  `feat(npcs): add declarative NPC placements, NpcComponent, and Aster/Nia idle setups`
-  (Phase 6B.1a).
+- Latest commit: `9691bed` —
+  `feat(story): add Chapter 1 story brief, Aster/Nia dialogues, and multi-step quest flow`
+  (Phase 6B.1b).
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 6B.1b (Chapter 1 story
-  brief, Aster/Nia dialogue and quest wiring). Nothing was staged, committed or
-  pushed by the agent.
+- Working tree: **modified and uncommitted** — Phase 6B.2 documentation sync
+  (`README.md`, `AppConstants.phaseLabel`, `docs/architecture/overview.md`,
+  `docs/architecture/project_structure.md` and this handoff). Nothing was staged,
+  committed or pushed by the agent.
 
 ## How to use this document
 
@@ -504,7 +505,7 @@ documents with this codebase; it changed documentation only.
 - Validation: format 178 files / 0 changed, analyze 0 issues, 478 tests passed,
   debug APK built.
 
-### Phase 6B.1b — Chapter 1 story brief and Aster/Nia dialogue/quest wiring (uncommitted)
+### Phase 6B.1b — Chapter 1 story brief and Aster/Nia dialogue/quest wiring (`9691bed`)
 
 - Added `docs/design/chapter_1_story_brief.md`, recording the canonical Chapter
   1 brief: audience, genre, premise, four regions, Pathmere's corrupted
@@ -530,6 +531,27 @@ documents with this codebase; it changed documentation only.
   through `AssetDialogueRepository`, and added a widget test that enters
   `aster_talk`, sees the `Talk` prompt, completes `aster_intro`, and observes
   the HUD change to `Pathmere — Speak with Nia`.
+- Validation: format 180 files / 0 changed, analyze 0 issues, 482 tests passed,
+  debug APK built.
+
+### Phase 6B.2 — Documentation and phase-label sync (uncommitted)
+
+- `AppConstants.phaseLabel` now reads
+  `Phase 6B · Quests & Pathmere NPCs`; `app_boot_test.dart` continues to assert
+  the constant rather than a hardcoded milestone.
+- `README.md` status, stack table and current-phase section now describe the
+  multi-step `pathmere_chapter_1` flow, dialogue-driven HUD objectives, Drift
+  save schema v2 with `quests_json`, declarative Aster/Nia placements and the
+  archived Chapter 1 story brief. Combat/dodge-box, puzzles, item catalog
+  content, audio and cloud sync remain listed as unimplemented.
+- `docs/architecture/overview.md` records the quest feature and providers,
+  `AssetQuestRepository`/`QuestDefinitionJsonCodec`, save schema v2 and the
+  `quests_json` migration, `NpcComponent` and declarative `WorldNpcPlacement`,
+  and `OverworldHudOverlay.activeObjectiveLabel`.
+- `docs/architecture/project_structure.md` now matches ground truth: populated
+  `quests` feature and assets, Aster/Nia manifests and idle folders, quest
+  repository/codec, `NpcComponent`, `save_quest_entry.dart`, the design brief,
+  and the 482-test / 180-file baseline.
 - Validation: format 180 files / 0 changed, analyze 0 issues, 482 tests passed,
   debug APK built.
 
@@ -653,7 +675,7 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-06, Phase 6B.1b)
+## Test baseline (verified 2026-12-06, Phase 6B.2)
 
 | Command | Output |
 | --- | --- |

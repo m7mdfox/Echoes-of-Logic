@@ -5,6 +5,8 @@ echoes_of_logic/
 ├── assets/
 │   ├── images/
 │   │   ├── characters/protagonist/{animations/body/{attack,idle,walk},animation/combat}/
+│   │   ├── characters/aster/animation/idle/
+│   │   ├── characters/nia/animation/idle/
 │   │   ├── characters/turin/{animations/body/{idle,walk},animations/portraits,animations/reactions}/
 │   │   ├── enemies/                       (reserved)
 │   │   ├── environments/                  (reserved)
@@ -20,21 +22,22 @@ echoes_of_logic/
 │       ├── enemies/                       (reserved)
 │       ├── items/                         (reserved)
 │       ├── abilities/                     (reserved)
-│       ├── quests/                        (reserved)
+│       ├── quests/
 │       └── puzzles/                       (reserved)
 ├── lib/
 │   ├── main.dart
 │   ├── app/{app.dart,loaders,providers,router}/
 │   ├── core/{commands,constants,errors,events,extensions,utils}/
 │   ├── game/{camera,characters,collision,components,effects,input,interaction,movement,world}/
-│   ├── features/{characters,dialogue,exploration,inventory,save}/
-│   ├── features/{abilities,combat,navigation_map,progression,puzzles,quests,status_effects}/ (reserved)
+│   ├── features/{characters,dialogue,exploration,inventory,quests,save}/
+│   ├── features/{abilities,combat,navigation_map,progression,puzzles,status_effects}/ (reserved)
 │   ├── data/{database,repositories,serialization,services}/
 │   ├── services/assets/
 │   └── ui/{overlays,screens,theme,widgets}/
 ├── test/{unit,widget,support,integration}/
 ├── integration_test/
 ├── docs/{architecture,design,development}/
+│   └── design/chapter_1_story_brief.md
 ├── android/
 ├── ios/
 ├── pubspec.yaml
@@ -47,15 +50,30 @@ when a real responsibility exists.
 
 ## `assets/`
 
-Authored, non-code content. Twelve folders are registered under `flutter.assets`
-in `pubspec.yaml` (lines 64-76): `maps/development/`,
-`maps/regions/pathmere/`, `game_data/characters/`, `game_data/dialogues/`, the
-three protagonist body-animation folders, and Turin's body idle/walk, reaction
-and portrait folders. Folders marked reserved below hold only a `.gitkeep`.
+Authored, non-code content. Fifteen folders are registered under
+`flutter.assets` in `pubspec.yaml`: `maps/development/`,
+`maps/regions/pathmere/`, `game_data/characters/`, `game_data/dialogues/`,
+`game_data/quests/`, the three protagonist body-animation folders, Aster's and
+Nia's idle folders, and Turin's body idle/walk, reaction and portrait folders.
+Folders marked reserved below hold only a `.gitkeep`.
+
+```
+assets/
+├── images/characters/protagonist/animations/body/{idle,walk,attack}/
+├── images/characters/aster/animation/idle/
+├── images/characters/nia/animation/idle/
+├── images/characters/turin/animations/body/{idle,walk}/
+├── images/characters/turin/animations/{reactions,portraits}/
+├── maps/development/
+├── maps/regions/pathmere/
+└── game_data/{characters,dialogues,quests}/
+```
 
 | Path | Responsibility |
 | --- | --- |
 | `images/characters/protagonist/` | Player character sprites and animations |
+| `images/characters/aster/` | Aster's directional idle atlases |
+| `images/characters/nia/` | Nia's directional idle atlases |
 | `images/characters/turin/` | Turin character sprites and animations |
 | `images/enemies/` | Enemy sprites |
 | `images/environments/` | Tilesets, props, terrain |
@@ -65,18 +83,18 @@ and portrait folders. Folders marked reserved below hold only a `.gitkeep`.
 | `maps/regions/pathmere/` | Tiled/JSON map data for the Pathmere region |
 | `audio/music/` | Background music |
 | `audio/sfx/` | Sound effects |
-| `game_data/characters/` | Data-driven character definitions |
+| `game_data/characters/` | Data-driven character definitions (`protagonist`, `turin`, `aster`, `nia`) |
 | `game_data/enemies/` | Enemy definitions and stats |
 | `game_data/items/` | Item definitions |
 | `game_data/abilities/` | Ability definitions |
-| `game_data/dialogues/` | Dialogue sequences (one JSON file per sequence) |
-| `game_data/quests/` | Quest definitions |
+| `game_data/dialogues/` | Dialogue sequences (welcome sign, `aster_intro`, `nia_intro`) |
+| `game_data/quests/` | Quest definitions (`pathmere_chapter_1`) |
 | `game_data/puzzles/` | Puzzle definitions |
 
 Register a new asset folder in `pubspec.yaml` when its first real files land, and
 keep `game_data` JSON schema-validated by its codecs
 (`WorldDefinitionJsonCodec`, `CharacterAnimationManifestJsonCodec`,
-`DialogueSequenceJsonCodec`).
+`DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec`).
 
 ## `lib/`
 
@@ -101,7 +119,9 @@ Application shell and wiring.
   `gameCommandBusProvider`, `movementGateProvider`,
   `worldDefinitionRepositoryProvider`, `worldDefinitionProvider`,
   `mapImageLoaderProvider`, `dialogueRepositoryProvider`,
-  `characterAnimationResourcesLoaderProvider`.
+  `characterAnimationResourcesLoaderProvider`, `questRepositoryProvider`,
+  `questDefinitionsProvider`, `questControllerProvider`, plus inventory and
+  save providers.
 
 ### `core/`
 
@@ -119,12 +139,13 @@ Dependency-free primitives shared across layers.
 Everything owned by the Flame engine.
 
 - `echoes_game.dart` — root `FlameGame`; builds the world from a
-  `WorldDefinition`, wires the joystick, player, Turin, camera and interaction
-  tracker, subscribes to `GameCommandBus` and disposes transferred resources.
+  `WorldDefinition`, spawns one NPC per `WorldNpcPlacement`, wires the joystick,
+  player, Turin, camera and interaction tracker, subscribes to
+  `GameCommandBus` and disposes transferred resources.
 - `characters/` — `CharacterAnimationResources`, the
   `CharacterAnimationResourcesLoader` contract and
   `FlameCharacterAnimationAdapter`.
-- `components/` — `PlayerComponent` and `TurinComponent`.
+- `components/` — `PlayerComponent`, `TurinComponent` and `NpcComponent`.
 - `world/` — world bounds/geometry adapters, solid obstacles, the
   `MapImageLoader` contract and the temporary placeholder backdrop and grid.
 - `camera/` — `CameraBoundsBehavior` and its clamp.
@@ -153,13 +174,14 @@ Populated roots:
 | Feature | Contents |
 | --- | --- |
 | `characters` | Animation domain: manifests, atlases, requirements, facings, portraits, reactions, validation |
-| `exploration` | `WorldDefinition`, bounds, points, solids, interaction zones, spawn validation, zone lookup |
+| `exploration` | `WorldDefinition`, bounds, points, solids, interaction zones, `WorldNpcFacing`, `WorldNpcPlacement`, spawn validation, zone lookup |
 | `dialogue` | `DialogueSequence`, `DialogueRepository` and `DialogueController` |
+| `quests` | `QuestDefinition`, `QuestStep`, `QuestProgress`, `QuestStatus`, `QuestRepository` and `QuestController` |
 | `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
-| `save` | `SaveItemEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
+| `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
 
 Still reserved (`.gitkeep` only): `abilities`, `combat`, `navigation_map`,
-`progression`, `puzzles`, `quests`, `status_effects`.
+`progression`, `puzzles`, `status_effects`.
 
 Features expose a small public surface (typically providers and domain
 entities). Cross-feature imports go through `domain/` or presentation
@@ -176,10 +198,12 @@ Shared persistence and content infrastructure.
 - `datasources/` — local/remote data access (reserved).
 - `repositories/` — `AssetWorldDefinitionRepository`,
   `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`,
-  `AssetDialogueRepository` and `DriftSaveRepository`.
+  `AssetDialogueRepository`, `AssetQuestRepository` and
+  `DriftSaveRepository`.
 - `serialization/` — `WorldDefinitionJsonCodec`,
   `CharacterAnimationManifestJsonCodec`, `AsepriteAtlasJsonCodec`,
-  `DialogueSequenceJsonCodec` and the shared `json_reader` helpers.
+  `DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec` and the shared
+  `json_reader` helpers.
 - `services/` — `AssetByteSource` and `ImageDecoder`.
 
 ### `services/`
@@ -205,23 +229,24 @@ Flutter presentation shared by features.
 
 ## `test/`
 
-- `unit/` — 45 files: domain rules, codecs, repositories, controllers, buses,
+- `unit/` — 54 files: domain rules, codecs, repositories, controllers, buses,
   the Drift save repository and pure game helpers.
-- `widget/` — 20 files: screens and widgets with Riverpod overrides.
+- `widget/` — 22 files: screens and widgets with Riverpod overrides.
 - `support/` — shared test helpers (`character_animation_test_support.dart`,
   `fake_save_repository.dart`).
 - `integration/` — reserved for app-level flows.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 412 tests across 157 formatted Dart files, all passing
-(Phase 5A.1 baseline). Drift tests open `SaveDatabase` on
+The suite runs 482 tests across 180 formatted Dart files, all passing
+(Phase 6B.1b baseline). Drift tests open `SaveDatabase` on
 `NativeDatabase.memory()`, so no file or platform channel is needed.
 
 ## `docs/`
 
 - `architecture/` — layer boundaries, structure and decisions.
-- `design/` — art, narrative and systems design (reserved).
+- `design/` — art, narrative and systems design; includes
+  `chapter_1_story_brief.md`, the canonical Chapter 1 source.
 - `development/` — coding standards and workflow.
 
 ## Platform folders

@@ -12,9 +12,9 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 5A.1
-(offline-first local save persistence). Sections that are still planned say so
-explicitly.
+This document describes the architecture as implemented through Phase 6B.1b
+(multi-step quests, declarative Pathmere NPCs and dialogue-driven objectives).
+Sections that are still planned say so explicitly.
 
 ## Layers
 
@@ -72,12 +72,16 @@ unit-tested layer.
 persistence: repository implementations under `repositories/`
 (`AssetWorldDefinitionRepository`, `AssetCharacterAnimationRepository`,
 `AssetCharacterImageRepository`, `AssetDialogueRepository`,
-`DriftSaveRepository`); schema-v1 codecs and JSON reading helpers under
-`serialization/`; `AssetByteSource` and `ImageDecoder` under `services/`; and
-the hand-written Drift `SaveDatabase` with its single `save_slots` table under
-`database/`. Persistence DTOs (`models/`) and `datasources/` stay reserved,
-because a save row maps directly to the domain `GameSaveSnapshot`. It maps
-infrastructure errors into `AppFailure` types from `lib/core/errors/`.
+`AssetQuestRepository`, `DriftSaveRepository`); schema-v1 content codecs and
+JSON reading helpers under `serialization/` (`WorldDefinitionJsonCodec`,
+`CharacterAnimationManifestJsonCodec`, `DialogueSequenceJsonCodec`,
+`QuestDefinitionJsonCodec`); `AssetByteSource` and `ImageDecoder` under
+`services/`; and the hand-written Drift `SaveDatabase` with its single
+`save_slots` table under `database/`. Save schema version 2 adds `quests_json`
+and an `onUpgrade` migration from v1. Persistence DTOs (`models/`) and
+`datasources/` stay reserved, because a save row maps directly to the domain
+`GameSaveSnapshot`. It maps infrastructure errors into `AppFailure` types from
+`lib/core/errors/`.
 
 **Platform services (`lib/services`)** wrap device capabilities with narrow
 interfaces: audio playback, save coordination, asset catalogues, connectivity
@@ -108,9 +112,20 @@ falls back to the authored spawn when the restored position is blocked.
 `_WorldGameViewState` subscribes with `eventBus.events.listen(_onGameEvent)` and
 folds each event into widget state.
 
-New events (quest updated, combat started) are added as further `GameEvent`
-subtypes. They must carry plain data or domain entities, never Flame component
-references.
+New events (combat started, and similar simulation notifications) are added as
+further `GameEvent` subtypes. They must carry plain data or domain entities,
+never Flame component references. Quest progress is application state, not an
+engine event: `DialogueController` records the completed step through
+`QuestController`, and the HUD reacts to that Riverpod state.
+
+World NPCs are declarative. `WorldDefinition.npcPlacements` holds validated
+`WorldNpcPlacement` values, and `EchoesGame` spawns one `NpcComponent` per
+placement using a `CharacterAnimationResources` map keyed by `characterId`.
+`NpcComponent` renders the directional idle, derives a stable scale from the
+canonical `idle/down` frame and owns no resources; `GameScreen` loads each unique
+NPC character once and transfers ownership to the game. Collision remains
+ordinary `WorldSolidArea` geometry (the NPC feet footprints), not component
+state.
 
 ### UI → engine
 
@@ -133,22 +148,28 @@ cannot resume movement that an open inventory still holds.
 
 `GameWidget` is hosted by `GameScreen`. Flutter widgets are layered above the
 game as overlays in `lib/ui/overlays/`: `OverworldHudOverlay` (region/objective
-pill and inventory button), `DialogueOverlay` and `InventoryOverlay`. Overlays
-read application state and report intent; they do not own simulation state.
+pill and inventory button), `DialogueOverlay` and `InventoryOverlay`. The HUD
+receives `OverworldHudOverlay.activeObjectiveLabel` from `QuestController`, which
+takes precedence over the authored world objective while a quest is active.
+Overlays read application state and report intent; they do not own simulation
+state.
 
 ## Feature modules
 
 | Feature | Layers | Responsibility |
 | --- | --- | --- |
-| `exploration` | `domain` | World definition, bounds, solids, interaction zones, spawn validation |
+| `exploration` | `domain` | World definition, bounds, solids, interaction zones, NPC placements, spawn validation |
 | `characters` | `domain` | Animation manifests, atlases, requirements, facings, portraits |
 | `dialogue` | `domain`, `application` | Dialogue sequences, repository contract, `DialogueController` |
+| `quests` | `domain`, `application` | `QuestDefinition`, steps, progress, repository contract, `QuestController` |
 | `inventory` | `domain`, `application` | Items, stacks, effects, `ItemCatalog`, `InventoryController` |
-| `save` | `domain`, `application` | `GameSaveSnapshot`, `SaveItemEntry`, `SaveRepository`, `SaveController` |
+| `save` | `domain`, `application` | `GameSaveSnapshot`, `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController` |
 
 Each feature exposes only its domain contracts and presentation providers.
-`save` depends on the `exploration` and `inventory` domain types, not the
-reverse, so the engine never knows how a save is stored.
+`dialogue` references quest ids as plain strings and advances them through the
+application controller, so the dialogue domain does not import `quests`. `save`
+depends on the `exploration`, `inventory` and quest progress domain values, not
+the reverse, so the engine never knows how a save is stored.
 
 ## Keeping domain logic engine-independent
 
@@ -194,39 +215,43 @@ failure path. `characterAnimationResourcesLoaderProvider` and
 Offline play is the primary experience; cloud sync is optional. The primary
 save slot ships today.
 
-**Shipped (Phase 5A.1, `28f81a5`)**
+**Shipped (Phases 5A.1, 6A.1 and 6B.1b)**
 
 - `SaveDatabase` (`lib/data/database/save_database.dart`) is a hand-written
   Drift database with one table, `save_slots`: `slot_id` (primary key),
-  `region_id`, `player_x`, `player_y`, `items_json`, `schema_version` and
-  `updated_at_utc`. Production opens it lazily over
+  `region_id`, `player_x`, `player_y`, `items_json`, `quests_json`,
+  `schema_version` and `updated_at_utc`. Production opens it lazily over
   `getApplicationDocumentsDirectory()`; tests inject
   `NativeDatabase.memory()`. No code generation, DAOs or DTOs exist.
 - `DriftSaveRepository` implements the domain `SaveRepository` with
-  parameterised SQL and maps SQLite errors, corrupt item JSON and a schema
+  parameterised SQL and maps SQLite errors, corrupt item/quest JSON and a schema
   mismatch to `StorageFailure` (`save_read_failed`, `save_write_failed`,
   `save_version_mismatch`, `save_corrupt`).
-- `GameSaveSnapshot` and `SaveItemEntry` are pure domain values validated on
-  construction. `AppConstants.primarySaveSlot` names the single slot and
-  `AppConstants.saveSchemaVersion = 1` is written into every row and compared
-  on load.
+- `GameSaveSnapshot`, `SaveItemEntry` and `SaveQuestEntry` are pure domain values
+  validated on construction. `AppConstants.primarySaveSlot` names the single
+  slot and `AppConstants.saveSchemaVersion = 2` is written into every row and
+  compared on load. `SaveDatabase.onUpgrade` adds `quests_json` to v1 databases
+  and rewrites their rows with empty quest progress, preserving region,
+  position and inventory.
 - `SaveController` builds a snapshot from the loaded world, the mirrored
-  position (`playerPositionProvider`, fed by `PlayerPositionChanged`) and the
-  inventory stacks, then writes it when the inventory shows **SAVE**. The
-  `hasSaveProvider` probe decides whether `HomeScreen` offers **CONTINUE**;
-  **CONTINUE** loads the row into `pendingRestoreProvider`, and
-  **ENTER PATHMERE** deletes it and starts a new game.
+  position (`playerPositionProvider`, fed by `PlayerPositionChanged`), the
+  inventory stacks and the active quest progress, then writes it when the
+  inventory shows **SAVE**. The `hasSaveProvider` probe decides whether
+  `HomeScreen` offers **CONTINUE**; **CONTINUE** loads the row into
+  `pendingRestoreProvider`, and **ENTER PATHMERE** deletes it and starts a new
+  game.
 - `GameScreen` consumes the pending restore exactly once: it resolves item ids
   through `ItemCatalog`, replaces the bag with
-  `InventoryController.replaceAll`, and passes the saved coordinates as
-  `EchoesGame.initialPlayerPosition`. `ItemCatalog` is empty until item
-  content is authored, so ids it cannot resolve are dropped instead of
-  failing the load.
+  `InventoryController.replaceAll`, seeds `QuestController` with restored
+  progress that still matches authored quest steps, and passes the saved
+  coordinates as `EchoesGame.initialPlayerPosition`. `ItemCatalog` is empty
+  until item content is authored, so ids it cannot resolve are dropped instead
+  of failing the load.
 
 **Planned (not implemented)**
 
 1. Multi-slot selection UI and slots beyond `primary`.
-2. Quest state, world flags and puzzle progress persistence.
+2. World flags and puzzle progress persistence.
 3. A synchronisation service in `lib/services/synchronization/` with change
    tracking/outbox records and connectivity checks from
    `lib/services/connectivity/`. Sync failures must never block gameplay, and
@@ -253,12 +278,14 @@ components`, `core → any feature`.
 `main.dart` initialises Flutter, locks landscape orientation and installs a
 `ProviderScope`. `EchoesOfLogicApp` reads `appRouterProvider` and configures
 `MaterialApp.router`. `GameScreen` watches `worldDefinitionProvider`, loads the
-map image and both character resource sets through `lib/app/loaders/`, applies a
-pending save restore, then constructs `EchoesGame` with the shared
-`GameEventBus` and `GameCommandBus`. All dependencies flow inward from this
-composition root: `saveDatabaseProvider` and `saveRepositoryProvider` bind the
-Drift implementation, and a **SAVE** from the inventory reaches it through
-`SaveController`.
+map image, protagonist/Turin resources and each unique NPC character through
+`lib/app/loaders/`, applies a pending save restore, then constructs `EchoesGame`
+with the shared `GameEventBus`, `GameCommandBus` and `npcResources`. Quest
+content loads through `questRepositoryProvider` and `questDefinitionsProvider`;
+`questControllerProvider` seeds progress and supplies the HUD objective. All
+dependencies flow inward from this composition root: `saveDatabaseProvider` and
+`saveRepositoryProvider` bind the Drift implementation, and a **SAVE** from the
+inventory reaches it through `SaveController`.
 
 ## Resolved foundation versions
 

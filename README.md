@@ -4,15 +4,16 @@ A 2D top-down pixel-art RPG for phones and tablets, built with Flutter and
 Flame. Echoes of Logic is designed for offline play first, with optional cloud
 synchronisation planned as a non-essential capability.
 
-> **Status: Phase 5A — Overworld & Local Save.** The repository ships a
+> **Status: Phase 6B — Quests & Pathmere NPCs.** The repository ships a
 > playable Pathmere overworld: an authored map with bounds and solid collision,
-> animated protagonist and companion, walk-up interaction triggers with
-> JSON-backed dialogue, an overworld HUD and an inventory shell, plus
-> offline-first local save persistence through Drift/SQLite. A single save slot
-> stores the region, player position and item quantities, with **SAVE** in the
-> inventory and **CONTINUE** / **ENTER PATHMERE** on the home screen. NPCs,
-> quests, combat, puzzles, item catalog content, audio and cloud
-> synchronisation are still unimplemented.
+> animated protagonist and companion, declarative Aster and Nia NPCs, walk-up
+> interaction triggers with JSON-backed dialogue, a multi-step Chapter 1 quest,
+> an overworld HUD and an inventory shell, plus offline-first local save
+> persistence through Drift/SQLite. A single save slot stores the region, player
+> position, item quantities and quest progress (`saveSchemaVersion = 2`), with
+> **SAVE** in the inventory and **CONTINUE** / **ENTER PATHMERE** on the home
+> screen. Combat, puzzles, item catalog content, audio and cloud synchronisation
+> are still unimplemented.
 
 ## Technology stack
 
@@ -23,10 +24,15 @@ synchronisation planned as a non-essential capability.
 | 2D game engine | Flame |
 | Application state | Riverpod |
 | Navigation | GoRouter |
-| Local persistence | Drift + SQLite — single `primary` save slot (`saveSchemaVersion = 1`) |
+| Local persistence | Drift + SQLite — single `primary` save slot, schema v2 with `quests_json` |
 | Cloud synchronisation | Not yet added (future, optional) |
-| Data-driven content | JSON world, character and dialogue content (schema v1 codecs) |
+| Data-driven content | JSON world, character, dialogue and quest content (schema v1 codecs) |
 | Tests | `flutter_test` (widget + unit) |
+
+Pure-Dart domain contracts cover exploration, dialogue and quest progression;
+Riverpod controllers own application state, and Flame components consume
+declarative world/NPC data. Dialogue completion records quest steps, and the HUD
+reads the active objective from `QuestController`.
 
 Exact resolved versions are recorded in `pubspec.lock` and summarized in
 [`docs/architecture/overview.md`](docs/architecture/overview.md).
@@ -95,7 +101,7 @@ flutter build ios --debug   # macOS only
 
 ## Current development phase
 
-**Phase 5A — Overworld & Local Save.** Implemented:
+**Phase 6B — Quests & Pathmere NPCs.** Implemented:
 
 - a landscape Flutter shell hosting a Flame `EchoesGame` through `GameScreen`,
   with Riverpod application state and GoRouter navigation;
@@ -104,24 +110,30 @@ flutter build ios --debug   # macOS only
   spawn validation and a zoom-clamped following camera;
 - the protagonist's directional idle and walk animations, plus Turin's trailing
   companion follow with its own animation state;
+- declarative Aster and Nia placements in Pathmere, loaded from JSON with
+  directional idle animations, stable display heights and static feet collision
+  footprints;
+- `aster_intro` and `nia_intro` JSON dialogues, opened by walk-up `Talk` zones;
+- pure-Dart quest and objective progression: `pathmere_chapter_1` advances
+  through `Explore the village` -> `Speak with Aster` -> `Speak with Nia` as
+  linked dialogues complete, and the overworld HUD shows the active objective;
 - a bidirectional engine/UI boundary: `GameEventBus` for engine events and
   `GameCommandBus` plus `MovementGate` for UI commands such as pausing player
   movement;
-- walk-up interaction zones that raise an on-screen prompt and open JSON-backed
-  dialogue in a landscape overlay;
-- an overworld HUD showing the authored region and objective
-  (`Pathmere — Explore the village`) and an inventory overlay that starts empty,
-  lists collected items, pauses movement while open, and offers **SAVE**;
+- an inventory overlay that starts empty, lists collected items, pauses
+  movement while open, and offers **SAVE**;
 - offline-first local save persistence through Drift/SQLite: the single
-  `primary` slot (`saveSchemaVersion = 1`) stores the region id, player
-  position and item quantities, **CONTINUE** resumes from it and **ENTER
-  PATHMERE** starts a new game, deleting the stored slot.
+  `primary` slot (`saveSchemaVersion = 2`) stores the region id, player
+  position, item quantities and quest progress through the `quests_json`
+  migration; **CONTINUE** resumes from it and **ENTER PATHMERE** starts a new
+  game, deleting the stored slot;
+- the canonical Chapter 1 story brief archived in
+  [`docs/design/chapter_1_story_brief.md`](docs/design/chapter_1_story_brief.md).
 
 Not implemented yet:
 
-- NPCs and story characters (Aster, Nia);
-- quests and quest tracking;
-- combat and the dodge joystick, including health and item-effect resolution;
+- combat and the dodge-box/joystick system, including health and item-effect
+  resolution;
 - puzzles;
 - item catalog content (the restored catalog is empty, so no item stacks can be
   recreated yet);

@@ -7,7 +7,7 @@ abstract final class AppConstants {
   ///
   /// Documentation copy: no gameplay logic branches on this value. Update it
   /// with the handoff entry when a phase changes what the repository ships.
-  static const String phaseLabel = 'Phase 5A · Overworld & Local Save';
+  static const String phaseLabel = 'Phase 6B · Quests & Pathmere NPCs';
 
   /// Slot identity used by the single local save written today.
   ///
