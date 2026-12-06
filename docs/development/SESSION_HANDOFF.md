@@ -1,16 +1,16 @@
 # Session Handoff
 
-Last updated: 2026-12-06 (Phase 6B.2 — documentation and phase-label sync)
+Last updated: 2026-12-06 (Phase 7A.1 — combat and dodge-box foundation)
 
 - Branch: `main`.
-- Latest commit: `9691bed` —
-  `feat(story): add Chapter 1 story brief, Aster/Nia dialogues, and multi-step quest flow`
-  (Phase 6B.1b).
+- Latest commit: `96e3d43` —
+  `docs: synchronize phase label and architecture for quests`
+  (Phase 6B.2).
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 6B.2 documentation sync
-  (`README.md`, `AppConstants.phaseLabel`, `docs/architecture/overview.md`,
-  `docs/architecture/project_structure.md` and this handoff). Nothing was staged,
+- Working tree: **modified and uncommitted** — Phase 7A.1 combat domain,
+  controller/event wiring, Flame dodge arena, `BattleScreen`/`BattleHud`,
+  debug encounter trigger, tests and this handoff. Nothing was staged,
   committed or pushed by the agent.
 
 ## How to use this document
@@ -555,6 +555,61 @@ documents with this codebase; it changed documentation only.
 - Validation: format 180 files / 0 changed, analyze 0 issues, 482 tests passed,
   debug APK built.
 
+### Phase 7A.1 — Combat and dodge-box foundation (uncommitted)
+
+- Added a pure-Dart combat domain under `lib/features/combat/domain/` with no
+  Flutter, Flame, `dart:ui` or `core` imports: immutable `PlayerCombatStats` /
+  `EnemyCombatStats`, `CombatPhase`, `CombatSkillDefinition`,
+  `AttackPatternDefinition`, `EnemyDefinition`, sealed `CombatAction`,
+  `CombatState`, the deterministic `CombatEngine`, `DodgeSimulation`, and the
+  `debugCorruptedNodeEncounter` fixture.
+- `CombatEngine` resolves FIGHT, stamina-costing SKILL, ITEM healing and MERCY;
+  non-terminal actions select an attack pattern by turn and enter `enemyDodge`,
+  while a zero-HP enemy, full Spare bar or defeated player terminates the
+  encounter. Actions throw outside `playerTurn`; dodge outcomes throw outside
+  `enemyDodge`.
+- `DodgeSimulation` is the standalone dodge-box model: normalized analog
+  movement, strict box clamping, authored projectile spawns, circle collisions
+  with i-frames, hit counting, and a finite duration. It has no rendering or
+  turn-state dependency.
+- Added `DodgeCompleted` to the game event contract and a
+  `CombatController extends Notifier<CombatState?>` in
+  `lib/features/combat/application/`. The controller starts encounters, routes
+  player actions, consumes `RestoreHealthEffect` items through
+  `InventoryController`, completes dodge runs, and clears the battle. It is
+  registered as `combatControllerProvider`.
+- Added `lib/game/combat/`: `DodgeBoxComponent`, `SoulComponent` (blinks during
+  i-frames), `ProjectileComponent`, and `DodgeArenaGame`. The arena owns frame
+  timing and rendering only; it steps the simulation from the shared
+  `VirtualJoystick`, syncs the components, and emits a single `DodgeCompleted`
+  through a battle-scoped `GameEventBus`.
+- Added `AppRoutes.battle` / `battleName`, registered `BattleScreen` in the
+  app router, and implemented `BattleHud` + `BattleScreen`. The screen pauses the
+  overworld through `MovementGate.pause(this)` while mounted, resumes in
+  `dispose`, starts the debug encounter if none is loaded, hosts the Flame arena
+  during `enemyDodge`, and listens for `DodgeCompleted` to apply the result.
+  `BattleHud` shows enemy/player HP, Stamina and Spare bars, FIGHT/SKILL/ITEMS/
+  MERCY controls during the player turn, terminal VICTORY/SPARED/DEFEATED
+  banners, and `battle-return-button`.
+- Added a `kDebugMode`-only **TEST BATTLE** button to `GameScreen` with
+  `Key('debug-battle-button')`; it starts `debugCorruptedNodeEncounter` and
+  pushes `/battle` so Pathmere stays mounted underneath.
+- ITEMS consumes the selected inventory stack; SKILL offers the encounter's
+  skills in a popup menu. The debug fixture is an in-code `Corrupted Node`
+  (24 HP, 100 Spare threshold, 50 mercy gain, two dodge patterns, and a
+  8-Stamina/8-damage Logic Pulse).
+- Tests added: `combatant_stats_test.dart`, `combat_engine_test.dart`,
+  `dodge_simulation_test.dart`, `combat_controller_test.dart`,
+  `dodge_arena_game_test.dart`, `battle_screen_test.dart` and
+  `game_screen_battle_trigger_test.dart` (30 new tests, 482 -> 512).
+- Validation: format 204 files / 0 changed, analyze 0 issues, 512 tests passed,
+  debug APK built.
+- Deliberate limitations: no combat JSON codecs or Drift combat columns yet, no
+  Chapter 1 boss, and the debug `Corrupted Node` is the only encounter. The
+  arena/HUD were exercised by widget tests, not by a manual device playthrough.
+  `EchoesGame`, `PlayerComponent`, `TurinComponent`, `NpcComponent` and
+  `VirtualJoystick` were not modified.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -620,6 +675,7 @@ documents with this codebase; it changed documentation only.
 | Phase 4C.1 — Documentation and constant sync | `a18fdd3` | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
 | Phase 4C.2 — HomeScreen entry copy | `2de9b22` | "OPEN ENGINE SHELL" -> "ENTER PATHMERE"; "No gameplay implemented yet" -> Pathmere entry sentence; boot test asserts the new copy and the absence of the old strings. |
 | Phase 5A.1 — Local save persistence foundation | `28f81a5` | Drift/SQLite save layer, `GameSaveSnapshot` domain, engine position events and restore spawn, `SaveController`, SAVE in the inventory, CONTINUE on the home screen, 39 new tests. |
+| Phase 7A.1 — Combat and dodge-box foundation | uncommitted | Pure-Dart combat state/engine/dodge simulation, `CombatController`, `DodgeCompleted`, Flame dodge arena, `BattleHud`/`BattleScreen`, debug encounter trigger, 30 new tests. |
 | Phase 5A.2 — Documentation sync for the local save | uncommitted | `phaseLabel` now `Phase 5A · Overworld & Local Save`; README, `overview.md`, `project_structure.md` and this handoff describe the shipped Drift save layer, the `save` feature and the 412-test baseline. Documentation only. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
@@ -675,18 +731,18 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-06, Phase 6B.2)
+## Test baseline (verified 2026-12-06, Phase 7A.1)
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 180 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 204 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+482: All tests passed!`, exit 0 |
+| `flutter test` | `+512: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
 
-The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 -> 482 across Phases
-3C.2, 4A.1, 4B.1, 5A.1, 6A.1, 6B.1a and 6B.1b; the phase sections below
-record which tests each phase added.
+The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 -> 482 -> 512 across
+Phases 3C.2, 4A.1, 4B.1, 5A.1, 6A.1, 6B.1a, 6B.1b and 7A.1; the phase
+sections below record which tests each phase added.
 `app_boot_test.dart` also asserts `AppConstants.phaseLabel` since 4C.1, and it
 overrides `saveRepositoryProvider` so the home screen's save probe never touches
 real SQLite.
@@ -759,8 +815,9 @@ handoff no longer tracks a separate drift list.
 
 ## Next recommended task
 
-Review the uncommitted Phase 5A.2 documentation changes on top of `28f81a5`, then
-await planner decision.
+Review the uncommitted Phase 7A.1 combat vertical slice, then decide whether the
+next step is combat content/schema (enemy and skill JSON) or Chapter 1 encounter
+integration. Do not deploy or push until reviewed.
 
 ## Session close-out rules
 

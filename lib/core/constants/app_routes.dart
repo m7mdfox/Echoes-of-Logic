@@ -8,4 +8,7 @@ abstract final class AppRoutes {
 
   static const String game = '/game';
   static const String gameName = 'game';
+
+  static const String battle = '/battle';
+  static const String battleName = 'battle';
 }

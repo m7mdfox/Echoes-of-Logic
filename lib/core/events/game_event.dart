@@ -55,3 +55,20 @@ final class PlayerPositionChanged extends GameEvent {
   final double x;
   final double y;
 }
+
+/// A dodge-box run finished.
+///
+/// Carries only plain data so the application can apply the result without
+/// reaching into the Flame arena.
+final class DodgeCompleted extends GameEvent {
+  const DodgeCompleted({
+    required this.hitsTaken,
+    required this.durationSeconds,
+  });
+
+  /// Number of projectile collisions during the run.
+  final int hitsTaken;
+
+  /// Elapsed arena duration in seconds.
+  final double durationSeconds;
+}

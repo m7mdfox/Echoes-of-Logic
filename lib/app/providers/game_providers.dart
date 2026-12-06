@@ -8,6 +8,8 @@ import '../../data/repositories/asset_dialogue_repository.dart';
 import '../../data/repositories/asset_quest_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
 import '../../data/repositories/drift_save_repository.dart';
+import '../../features/combat/application/combat_controller.dart';
+import '../../features/combat/domain/combat_state.dart';
 import '../../features/dialogue/domain/dialogue_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
@@ -109,6 +111,14 @@ final questDefinitionsProvider = FutureProvider<List<QuestDefinition>>(
 final questControllerProvider = NotifierProvider<QuestController, QuestState>(
   QuestController.new,
 );
+
+/// Owns the active combat encounter, if any.
+///
+/// `BattleScreen` starts the deterministic debug encounter; `EchoesGame` never
+/// subscribes to combat state and the overworld is paused while the battle
+/// route is mounted.
+final combatControllerProvider =
+    NotifierProvider<CombatController, CombatState?>(CombatController.new);
 
 /// Loads authored dialogue sequences from bundled JSON assets.
 final dialogueRepositoryProvider = Provider<DialogueRepository>(

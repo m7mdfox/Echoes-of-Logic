@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -310,6 +311,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         }
       case PlayerPositionChanged():
         _positionTracker.record(event.x, event.y);
+      case DodgeCompleted():
+        break;
     }
   }
 
@@ -389,6 +392,25 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
             ),
           ),
         ),
+        if (kDebugMode)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 64, left: 12),
+                child: OutlinedButton(
+                  key: const Key('debug-battle-button'),
+                  onPressed: () {
+                    ref
+                        .read(combatControllerProvider.notifier)
+                        .startDebugEncounter();
+                    context.push(AppRoutes.battle);
+                  },
+                  child: const Text('TEST BATTLE'),
+                ),
+              ),
+            ),
+          ),
         if (!dialogueVisible && !inventoryOpen)
           SafeArea(
             child: Align(

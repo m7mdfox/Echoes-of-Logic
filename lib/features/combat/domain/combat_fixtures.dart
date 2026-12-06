@@ -1,0 +1,116 @@
+import 'attack_pattern_definition.dart';
+import 'combat_engine.dart';
+import 'combat_skill_definition.dart';
+import 'combat_state.dart';
+import 'combatant_stats.dart';
+import 'enemy_definition.dart';
+
+final CombatSkillDefinition _basicStrike = CombatSkillDefinition(
+  id: 'basic_strike',
+  name: 'Basic Strike',
+  description: 'A direct strike with no Stamina cost.',
+  staminaCost: 0,
+  damage: CombatEngine.basicDamage,
+);
+
+final CombatSkillDefinition _logicPulse = CombatSkillDefinition(
+  id: 'logic_pulse',
+  name: 'Logic Pulse',
+  description: 'A focused pulse of ordered logic. Costs 8 Stamina.',
+  staminaCost: 8,
+  damage: 8,
+);
+
+final AttackPatternDefinition _logicRain = AttackPatternDefinition(
+  id: 'logic_rain',
+  durationSeconds: 4,
+  boxWidth: 240,
+  boxHeight: 120,
+  projectileDamage: 2,
+  invulnerabilitySeconds: 0.8,
+  projectiles: <DodgeProjectileSpawn>[
+    DodgeProjectileSpawn(
+      spawnTimeSeconds: 0.4,
+      startX: -55,
+      startY: -90,
+      velocityX: 0,
+      velocityY: 110,
+      radius: 7,
+    ),
+    DodgeProjectileSpawn(
+      spawnTimeSeconds: 1.1,
+      startX: 0,
+      startY: -90,
+      velocityX: 0,
+      velocityY: 110,
+      radius: 7,
+    ),
+    DodgeProjectileSpawn(
+      spawnTimeSeconds: 1.8,
+      startX: 55,
+      startY: -90,
+      velocityX: 0,
+      velocityY: 110,
+      radius: 7,
+    ),
+  ],
+);
+
+final AttackPatternDefinition _crossCheck = AttackPatternDefinition(
+  id: 'cross_check',
+  durationSeconds: 4.5,
+  boxWidth: 240,
+  boxHeight: 120,
+  projectileDamage: 2,
+  invulnerabilitySeconds: 0.8,
+  projectiles: <DodgeProjectileSpawn>[
+    DodgeProjectileSpawn(
+      spawnTimeSeconds: 0.5,
+      startX: -150,
+      startY: -25,
+      velocityX: 115,
+      velocityY: 0,
+      radius: 7,
+    ),
+    DodgeProjectileSpawn(
+      spawnTimeSeconds: 1.3,
+      startX: 150,
+      startY: 25,
+      velocityX: -115,
+      velocityY: 0,
+      radius: 7,
+    ),
+    DodgeProjectileSpawn(
+      spawnTimeSeconds: 2.1,
+      startX: 0,
+      startY: 95,
+      velocityX: 0,
+      velocityY: -105,
+      radius: 7,
+    ),
+  ],
+);
+
+final EnemyDefinition corruptedNode = EnemyDefinition(
+  id: 'corrupted_node',
+  name: 'Corrupted Node',
+  maxHp: 24,
+  spareThreshold: 100,
+  mercyGain: 50,
+  baseAttackDamage: 2,
+  attackPatterns: <AttackPatternDefinition>[_logicRain, _crossCheck],
+);
+
+/// The deterministic encounter used by the Phase 7A.1 debug battle.
+final CombatState debugCorruptedNodeEncounter = const CombatEngine()
+    .startEncounter(
+      encounterId: 'debug_corrupted_node',
+      enemy: corruptedNode,
+      playerStats: PlayerCombatStats(
+        hp: 20,
+        maxHp: 20,
+        stamina: 20,
+        maxStamina: 20,
+      ),
+      skills: <CombatSkillDefinition>[_basicStrike, _logicPulse],
+    );

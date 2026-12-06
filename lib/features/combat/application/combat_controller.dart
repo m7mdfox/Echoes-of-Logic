@@ -1,0 +1,99 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../inventory/application/inventory_controller.dart';
+import '../../inventory/domain/item_effect.dart';
+import '../domain/combat_action.dart';
+import '../domain/combat_engine.dart';
+import '../domain/combat_fixtures.dart';
+import '../domain/combat_skill_definition.dart';
+import '../domain/combat_state.dart';
+import '../domain/combatant_stats.dart';
+import '../domain/enemy_definition.dart';
+
+/// Owns the active combat encounter for the application.
+///
+/// The controller is the only place that combines the pure [CombatEngine] with
+/// inventory effects. It never imports Flame or exposes components.
+final class CombatController extends Notifier<CombatState?> {
+  final CombatEngine _engine = const CombatEngine();
+
+  @override
+  CombatState? build() => null;
+
+  void startDebugEncounter() {
+    state = debugCorruptedNodeEncounter;
+  }
+
+  void startEncounter({
+    required String encounterId,
+    required EnemyDefinition enemy,
+    required PlayerCombatStats playerStats,
+    required Iterable<CombatSkillDefinition> skills,
+  }) {
+    state = _engine.startEncounter(
+      encounterId: encounterId,
+      enemy: enemy,
+      playerStats: playerStats,
+      skills: skills,
+    );
+  }
+
+  void performBasicFight() {
+    _perform(const BasicFightAction());
+  }
+
+  void performSkill(String skillId) {
+    _perform(UseSkillAction(skillId));
+  }
+
+  void performMercy() {
+    _perform(const MercyAction());
+  }
+
+  /// Consumes [itemId] through the inventory and applies its healing to combat.
+  void performItem(String itemId) {
+    final current = state;
+    if (current == null || current.isTerminal) {
+      return;
+    }
+    final inventoryState = ref.read(inventoryControllerProvider);
+    final carried = inventoryState.stacks.any(
+      (stack) => stack.item.id == itemId,
+    );
+    if (!carried) {
+      return;
+    }
+
+    final inventory = ref.read(inventoryControllerProvider.notifier);
+    inventory.select(itemId);
+    final effect = inventory.consumeSelected();
+    if (effect is! RestoreHealthEffect) {
+      return;
+    }
+    state = _engine.applyPlayerAction(
+      current,
+      UseItemAction(itemId, healAmount: effect.amount),
+    );
+  }
+
+  /// Accepts the result of the Flame dodge-box run.
+  void completeDodge({required int hitsTaken}) {
+    final current = state;
+    if (current == null) {
+      return;
+    }
+    state = _engine.applyDodgeOutcome(current, hitsTaken: hitsTaken);
+  }
+
+  void endEncounter() {
+    state = null;
+  }
+
+  void _perform(CombatAction action) {
+    final current = state;
+    if (current == null || current.isTerminal) {
+      return;
+    }
+    state = _engine.applyPlayerAction(current, action);
+  }
+}

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_routes.dart';
+import '../../ui/screens/battle_screen.dart';
 import '../../ui/screens/game_screen.dart';
 import '../../ui/screens/home_screen.dart';
 import '../../ui/screens/not_found_screen.dart';
@@ -23,6 +24,11 @@ GoRouter createAppRouter() {
         path: AppRoutes.game,
         name: AppRoutes.gameName,
         builder: (context, state) => const GameScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.battle,
+        name: AppRoutes.battleName,
+        builder: (context, state) => const BattleScreen(),
       ),
     ],
     errorBuilder: (context, state) =>
