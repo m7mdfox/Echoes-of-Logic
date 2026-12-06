@@ -1,0 +1,48 @@
+{ "frames": {
+   "walk_right 0.ase": {
+    "frame": { "x": 0, "y": 0, "w": 44, "h": 61 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 44, "h": 61 },
+    "sourceSize": { "w": 44, "h": 61 },
+    "duration": 100
+   },
+   "walk_right 1.ase": {
+    "frame": { "x": 44, "y": 0, "w": 44, "h": 61 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 44, "h": 61 },
+    "sourceSize": { "w": 44, "h": 61 },
+    "duration": 100
+   },
+   "walk_right 2.ase": {
+    "frame": { "x": 88, "y": 0, "w": 44, "h": 61 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 44, "h": 61 },
+    "sourceSize": { "w": 44, "h": 61 },
+    "duration": 100
+   },
+   "walk_right 3.ase": {
+    "frame": { "x": 132, "y": 0, "w": 44, "h": 61 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 44, "h": 61 },
+    "sourceSize": { "w": 44, "h": 61 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://github.com/LibreSprite/LibreSprite/",
+  "version": "1.3",
+  "image": "C:\\Users\\minec\\OneDrive\\Documents\\AAST\\Semester 7\\Architecture\\Echoes Of Logic\\nia\\animation\\walk\\walk_right.png",
+  "format": "RGBA8888",
+  "size": { "w": 176, "h": 61 },
+  "scale": "1",
+  "frameTags": [
+  ],
+  "layers": [
+   { "name": "Layer 1", "opacity": 255, "blendMode": "normal" }
+  ]
+ }
+}
