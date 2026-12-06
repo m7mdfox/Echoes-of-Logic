@@ -1,7 +1,13 @@
 import 'dart:io';
 
+import 'package:echoes_of_logic/data/repositories/asset_character_animation_repository.dart';
+import 'package:echoes_of_logic/data/repositories/asset_character_image_repository.dart';
 import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.dart';
+import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
+import 'package:echoes_of_logic/data/services/image_decoder.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_npc_facing.dart';
+import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -61,6 +67,96 @@ void main() {
             zone.bounds.bottom > solid.top,
       );
       expect(overlapsSolid, isFalse);
+    });
+
+    test('authors Aster and Nia placements at their feet positions', () {
+      expect(definition.npcPlacements, hasLength(2));
+
+      final aster = definition.npcPlacements.firstWhere(
+        (placement) => placement.id == 'aster',
+      );
+      expect(aster.characterId, 'aster');
+      expect(aster.position.x, closeTo(-150, 1e-9));
+      expect(aster.position.y, closeTo(-52, 1e-9));
+      expect(aster.facing, WorldNpcFacing.down);
+      expect(aster.displayHeight, closeTo(64, 1e-9));
+
+      final nia = definition.npcPlacements.firstWhere(
+        (placement) => placement.id == 'nia',
+      );
+      expect(nia.characterId, 'nia');
+      expect(nia.position.x, closeTo(150, 1e-9));
+      expect(nia.position.y, closeTo(-41, 1e-9));
+      expect(nia.facing, WorldNpcFacing.down);
+      expect(nia.displayHeight, closeTo(42, 1e-9));
+
+      bool inAnySolid(double x, double y) => definition.solidAreas.any(
+        (solid) =>
+            x >= solid.left &&
+            x < solid.right &&
+            y >= solid.top &&
+            y < solid.bottom,
+      );
+
+      // Feet footprints block the player at the authored NPC positions.
+      expect(inAnySolid(-150, -20), isTrue);
+      expect(inAnySolid(150, -20), isTrue);
+
+      // The placements themselves are visual centers, not collision points.
+      expect(inAnySolid(aster.position.x, aster.position.y), isFalse);
+      expect(inAnySolid(nia.position.x, nia.position.y), isFalse);
+    });
+
+    test('real Aster and Nia idle assets load and decode', () async {
+      final animationRepository = AssetCharacterAnimationRepository(
+        textSource: const RootBundleAssetTextSource(),
+      );
+      final imageRepository = AssetCharacterImageRepository(
+        byteSource: const RootBundleAssetByteSource(),
+        imageDecoder: const FlutterImageDecoder(),
+      );
+
+      const expectedDownHeights = <String, double>{'aster': 99, 'nia': 56};
+
+      for (final characterId in <String>['aster', 'nia']) {
+        final animationSet = await animationRepository
+            .loadCharacterAnimationSet(characterId);
+
+        expect(animationSet.characterId, characterId);
+        expect(animationSet.bodyAnimations, hasLength(4));
+        expect(animationSet.reactions, isEmpty);
+        expect(animationSet.portraits, isEmpty);
+
+        final idleFacings = animationSet.bodyAnimations
+            .map((animation) => animation.facing!.value)
+            .toSet();
+        expect(idleFacings, {'down', 'left', 'right', 'up'});
+
+        for (final animation in animationSet.bodyAnimations) {
+          expect(animation.frameKeys, hasLength(1));
+          expect(animation.loop, isTrue);
+          final atlas = animationSet.atlasFor(animation.atlasPath);
+          expect(atlas.frameKeys, hasLength(1));
+          final frame = atlas.frame(animation.frameKeys.single);
+          expect(frame, isNotNull);
+          expect(frame!.height, greaterThan(0));
+          if (animation.facing!.value == 'down') {
+            expect(
+              frame.height,
+              closeTo(expectedDownHeights[characterId]!, 1e-9),
+            );
+          }
+        }
+
+        final imageSet = await imageRepository.loadImageSet(animationSet);
+        expect(imageSet.length, 4);
+        for (final entry in animationSet.atlases.entries) {
+          final image = imageSet.imageFor(entry.key);
+          expect(image.width, entry.value.imageWidth);
+          expect(image.height, entry.value.imageHeight);
+        }
+        imageSet.dispose();
+      }
     });
 
     test('contains full-structure solids (at least 18, no duplicates)', () {

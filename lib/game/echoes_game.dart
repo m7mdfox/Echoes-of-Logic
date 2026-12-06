@@ -16,6 +16,7 @@ import '../features/exploration/domain/world_point.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
+import 'components/npc_component.dart';
 import 'components/player_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
@@ -43,6 +44,7 @@ class EchoesGame extends FlameGame {
     WorldDefinition? worldDefinition,
     CharacterAnimationResources? protagonistResources,
     CharacterAnimationResources? turinResources,
+    Map<String, CharacterAnimationResources> npcResources = const {},
     ui.Image? worldMapImage,
     WorldPoint? initialPlayerPosition,
   }) : _eventBus = eventBus,
@@ -51,6 +53,9 @@ class EchoesGame extends FlameGame {
        _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
        _protagonistResources = protagonistResources,
        _turinResources = turinResources,
+       _npcResources = Map<String, CharacterAnimationResources>.of(
+         npcResources,
+       ),
        _worldMapImage = worldMapImage,
        _initialPlayerPosition = initialPlayerPosition {
     _worldBounds = toGameWorldBounds(_worldDefinition);
@@ -94,6 +99,7 @@ class EchoesGame extends FlameGame {
   bool _readyEmitted = false;
   CharacterAnimationResources? _protagonistResources;
   CharacterAnimationResources? _turinResources;
+  final Map<String, CharacterAnimationResources> _npcResources;
   ui.Image? _worldMapImage;
   SpriteComponent? _mapSprite;
 
@@ -173,6 +179,24 @@ class EchoesGame extends FlameGame {
         await world.add(turin);
       }
 
+      for (final placement in _worldDefinition.npcPlacements) {
+        final resources = _npcResources[placement.characterId];
+        if (resources == null) {
+          throw StateError(
+            'No animation resources for NPC "${placement.id}" '
+            '(character "${placement.characterId}").',
+          );
+        }
+        await world.add(
+          NpcComponent(
+            resources: resources,
+            position: Vector2(placement.position.x, placement.position.y),
+            facing: placement.facing,
+            displayHeight: placement.displayHeight,
+          ),
+        );
+      }
+
       camera.viewfinder.zoom = _cameraZoom;
       camera.follow(player, snap: true);
       camera.viewfinder.add(
@@ -189,6 +213,7 @@ class EchoesGame extends FlameGame {
     } catch (error, stackTrace) {
       disposeProtagonistResources();
       disposeTurinResources();
+      disposeNpcResources();
       _eventBus.emit(
         const GameLoadFailed(
           message: 'The game engine could not be initialized.',
@@ -312,6 +337,14 @@ class EchoesGame extends FlameGame {
     _turinResources = null;
   }
 
+  /// Releases every NPC resource owned by this game. Idempotent.
+  void disposeNpcResources() {
+    for (final resources in _npcResources.values) {
+      resources.dispose();
+    }
+    _npcResources.clear();
+  }
+
   /// Releases the owned world map image, if any. Idempotent.
   void disposeWorldMapImage() {
     _worldMapImage?.dispose();
@@ -326,6 +359,7 @@ class EchoesGame extends FlameGame {
     _commandSubscription = null;
     disposeProtagonistResources();
     disposeTurinResources();
+    disposeNpcResources();
     disposeWorldMapImage();
   }
 }

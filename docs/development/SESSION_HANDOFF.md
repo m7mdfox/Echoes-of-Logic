@@ -1,17 +1,16 @@
 # Session Handoff
 
-Last updated: 2026-12-05 (Phase 6A.1 — Quest & Objective Progression Foundation)
+Last updated: 2026-12-05 (Phase 6B.1a — Aster & Nia NPC placement and collision)
 
 - Branch: `main`.
-- Latest commit: `28f81a5` —
-  `feat(save): add Drift SQLite save persistence and Continue/New Game flow`
-  (Phase 5A.1). Phase 4C.2 is `2de9b22`.
+- Latest commit: `f6ce720` —
+  `feat(quests): add quest progression, dialogue triggers, HUD objective sync, and save v2`
+  (Phase 6A.1).
 - Origin: no commits pushed in this session; local `main` is ahead of
-  `origin/main` by five commits.
-- Working tree: **modified and uncommitted** — Phase 5A.2 documentation sync
-  only (`README.md`, `AppConstants.phaseLabel`,
-  `docs/architecture/overview.md`, `docs/architecture/project_structure.md`
-  and this handoff). Nothing was staged, committed or pushed by the agent.
+  `origin/main`.
+- Working tree: **modified and uncommitted** — Phase 6B.1a (Aster & Nia NPC
+  placement, idle animations and collision). Nothing was staged, committed or
+  pushed by the agent.
 
 ## How to use this document
 
@@ -470,6 +469,41 @@ documents with this codebase; it changed documentation only.
 - Validation: format 0 changed, analyze 0 issues, 455 tests passed, debug APK
   built.
 
+### Phase 6B.1a — Aster & Nia NPC placement, idle animations, and collision (uncommitted)
+
+- Registered `assets/images/characters/aster/animation/idle/` and
+  `assets/images/characters/nia/animation/idle/` in `pubspec.yaml`; walk and
+  dialogue-sprite folders remain unregistered until their atlases are usable.
+- Added schema-v1 manifests `assets/game_data/characters/aster.json` and
+  `nia.json`, each declaring four directional `idle` animations backed by the
+  existing single-frame atlases with empty reactions and portraits.
+- Added pure-Dart `WorldNpcFacing` and `WorldNpcPlacement` to
+  `lib/features/exploration/domain/`; placements validate trimmed ids, finite
+  positions and a positive finite `displayHeight`, and compare by value.
+- `WorldDefinition` gained optional `npcPlacements` (unmodifiable, unique ids,
+  positions inside bounds); `WorldDefinitionJsonCodec` parses optional root
+  `npcs` backward-compatibly with path-specific failures such as
+  `$.npcs[0].facing` and duplicate ids at `$.npcs`.
+- `pathmere_village_1.json` now places Aster at `(-150, -52)` and Nia at
+  `(150, -41)`, both facing down with display heights 64 and 42, plus two
+  `20x10` feet solids at `y = -25..-15`. The road-centre corridor and existing
+  welcome-sign assertions are unchanged; no Aster/Nia interaction zones or
+  dialogue files were added.
+- Added `NpcComponent`, which renders the requested directional idle, derives a
+  stable scale from the canonical `idle/down` frame height, uses priority 8 and
+  throws when the required idle animation is missing. It owns no resources.
+- `EchoesGame` accepts `npcResources`, spawns one NPC per placement, fails with
+  a clear `StateError` when a character resource is missing, and exposes
+  idempotent `disposeNpcResources()` on load failure and `onRemove`.
+- `GameScreen` loads each unique NPC `characterId` once, disposes partial loads
+  on failure, passes the resource map to the engine, and disposes it on unmount
+  and construction failure.
+- Tests: new placement, codec/domain, NPC component, Pathmere real-asset and
+  GameScreen NPC lifecycle tests; `echoes_game_test.dart` covers spawning,
+  missing-resource failure and disposal.
+- Validation: format 178 files / 0 changed, analyze 0 issues, 478 tests passed,
+  debug APK built.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -590,17 +624,18 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-05, Phase 5A.2)
+## Test baseline (verified 2026-12-05, Phase 6B.1a)
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 171 files (0 changed)`, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 178 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+455: All tests passed!`, exit 0 |
+| `flutter test` | `+478: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
 
-The count grew 288 -> 332 -> 373 -> 412 across Phases 3C.2, 4A.1, 4B.1 and
-5A.1; the phase sections below record which tests each phase added.
+The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 across Phases 3C.2,
+4A.1, 4B.1, 5A.1, 6A.1 and 6B.1a; the phase sections below record which tests
+each phase added.
 `app_boot_test.dart` also asserts `AppConstants.phaseLabel` since 4C.1, and it
 overrides `saveRepositoryProvider` so the home screen's save probe never touches
 real SQLite.

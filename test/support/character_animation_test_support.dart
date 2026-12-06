@@ -40,6 +40,14 @@ Future<CharacterAnimationResources> loadProtagonistResources() =>
 Future<CharacterAnimationResources> loadTurinResources() =>
     loadCharacterResources('turin');
 
+/// Builds real Aster resources.
+Future<CharacterAnimationResources> loadAsterResources() =>
+    loadCharacterResources('aster');
+
+/// Builds real Nia resources.
+Future<CharacterAnimationResources> loadNiaResources() =>
+    loadCharacterResources('nia');
+
 /// Hands out preloaded resources, one per [loadCharacter] call.
 class StubCharacterAnimationResourcesLoader
     implements CharacterAnimationResourcesLoader {

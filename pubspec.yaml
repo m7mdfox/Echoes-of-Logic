@@ -73,6 +73,8 @@ flutter:
     - assets/images/characters/protagonist/animations/body/idle/
     - assets/images/characters/protagonist/animations/body/walk/
     - assets/images/characters/protagonist/animations/body/attack/
+    - assets/images/characters/aster/animation/idle/
+    - assets/images/characters/nia/animation/idle/
     - assets/images/characters/turin/animations/body/idle/
     - assets/images/characters/turin/animations/body/walk/
     - assets/images/characters/turin/animations/reactions/charge/

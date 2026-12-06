@@ -161,6 +161,34 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         return;
       }
 
+      final npcResources = <String, CharacterAnimationResources>{};
+      try {
+        final characterIds = widget.definition.npcPlacements
+            .map((placement) => placement.characterId)
+            .toSet();
+        for (final characterId in characterIds) {
+          npcResources[characterId] = await loader.loadCharacter(characterId);
+        }
+      } catch (_) {
+        for (final resources in npcResources.values) {
+          resources.dispose();
+        }
+        mapImage?.dispose();
+        protagonistResources.dispose();
+        turinResources.dispose();
+        rethrow;
+      }
+
+      if (!mounted) {
+        for (final resources in npcResources.values) {
+          resources.dispose();
+        }
+        mapImage?.dispose();
+        protagonistResources.dispose();
+        turinResources.dispose();
+        return;
+      }
+
       // Ownership transfer point.
       final eventBus = ref.read(gameEventBusProvider);
       final commandBus = ref.read(gameCommandBusProvider);
@@ -176,6 +204,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           worldDefinition: widget.definition,
           protagonistResources: protagonistResources,
           turinResources: turinResources,
+          npcResources: npcResources,
           worldMapImage: mapImage,
           initialPlayerPosition: restore == null
               ? null
@@ -185,6 +214,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         mapImage?.dispose();
         protagonistResources.dispose();
         turinResources.dispose();
+        for (final resources in npcResources.values) {
+          resources.dispose();
+        }
         rethrow;
       }
 
@@ -208,6 +240,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       // resources this state still owned were released where they were created.
       _game?.disposeProtagonistResources();
       _game?.disposeTurinResources();
+      _game?.disposeNpcResources();
       _game?.disposeWorldMapImage();
       _game = null;
       if (!mounted) {
@@ -304,6 +337,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     // resources and this call is a no-op.
     _game?.disposeProtagonistResources();
     _game?.disposeTurinResources();
+    _game?.disposeNpcResources();
     _game?.disposeWorldMapImage();
     super.dispose();
   }

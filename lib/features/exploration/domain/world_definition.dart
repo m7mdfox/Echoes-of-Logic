@@ -1,5 +1,6 @@
 import 'world_bounds.dart';
 import 'world_interaction_zone.dart';
+import 'world_npc_placement.dart';
 import 'world_point.dart';
 import 'world_solid_area.dart';
 
@@ -21,13 +22,15 @@ final class WorldDefinition {
     Iterable<WorldSolidArea> solidAreas = const <WorldSolidArea>[],
     Iterable<WorldInteractionZone> interactionZones =
         const <WorldInteractionZone>[],
+    Iterable<WorldNpcPlacement> npcPlacements = const <WorldNpcPlacement>[],
     this.backgroundImageAsset,
     this.displayName,
     this.objectiveLabel,
   }) : _solidAreas = List<WorldSolidArea>.unmodifiable(solidAreas),
        _interactionZones = List<WorldInteractionZone>.unmodifiable(
          interactionZones,
-       ) {
+       ),
+       _npcPlacements = List<WorldNpcPlacement>.unmodifiable(npcPlacements) {
     if (id.trim().isEmpty) {
       throw ArgumentError.value(id, 'id', 'must not be empty');
     }
@@ -58,6 +61,23 @@ final class WorldDefinition {
         );
       }
     }
+    final seenNpcIds = <String>{};
+    for (final placement in _npcPlacements) {
+      if (!seenNpcIds.add(placement.id)) {
+        throw ArgumentError.value(
+          placement.id,
+          'npcPlacements',
+          'must not contain duplicate ids',
+        );
+      }
+      if (!bounds.contains(placement.position)) {
+        throw ArgumentError.value(
+          placement.position,
+          'npcPlacements',
+          'must be inside the world bounds $bounds',
+        );
+      }
+    }
     _requireNonBlankLabel(displayName, 'displayName');
     _requireNonBlankLabel(objectiveLabel, 'objectiveLabel');
   }
@@ -78,6 +98,7 @@ final class WorldDefinition {
 
   final List<WorldSolidArea> _solidAreas;
   final List<WorldInteractionZone> _interactionZones;
+  final List<WorldNpcPlacement> _npcPlacements;
 
   /// Optional asset path of a background map image rendered by the engine.
   ///
@@ -106,4 +127,9 @@ final class WorldDefinition {
   /// unique within a definition. Zones are walkable and are not collision
   /// geometry.
   List<WorldInteractionZone> get interactionZones => _interactionZones;
+
+  /// Authored NPC placements in definition order. Unmodifiable; placement IDs
+  /// are unique and every position lies inside [bounds]. Collision footprints
+  /// remain ordinary [solidAreas] entries.
+  List<WorldNpcPlacement> get npcPlacements => _npcPlacements;
 }

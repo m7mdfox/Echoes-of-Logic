@@ -5,6 +5,8 @@ import 'package:echoes_of_logic/data/serialization/json_reader.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_npc_facing.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_npc_placement.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_solid_area.dart';
 
@@ -30,6 +32,7 @@ final class WorldDefinitionJsonCodec {
     'spawn',
     'solidAreas',
     'interactionZones',
+    'npcs',
     'backgroundImageAsset',
     'displayName',
     'objectiveLabel',
@@ -54,6 +57,14 @@ final class WorldDefinitionJsonCodec {
     'width',
     'height',
   ];
+  static const List<String> _npcFields = <String>[
+    'id',
+    'characterId',
+    'position',
+    'facing',
+    'displayHeight',
+  ];
+  static const List<String> _npcPositionFields = <String>['x', 'y'];
 
   /// Decodes [source] into a validated [WorldDefinition].
   WorldDefinition decode(String source) {
@@ -86,6 +97,9 @@ final class WorldDefinitionJsonCodec {
             readJsonList(root, 'interactionZones', jsonDocumentRoot),
           )
         : const <WorldInteractionZone>[];
+    final npcPlacements = root.containsKey('npcs')
+        ? _decodeNpcPlacements(readJsonList(root, 'npcs', jsonDocumentRoot))
+        : const <WorldNpcPlacement>[];
     final backgroundImageAsset = root.containsKey('backgroundImageAsset')
         ? readJsonString(root, 'backgroundImageAsset', jsonDocumentRoot)
         : null;
@@ -98,6 +112,7 @@ final class WorldDefinitionJsonCodec {
       spawnPoint: spawnPoint,
       solidAreas: solidAreas,
       interactionZones: interactionZones,
+      npcPlacements: npcPlacements,
       backgroundImageAsset: backgroundImageAsset,
       displayName: displayName,
       objectiveLabel: objectiveLabel,
@@ -196,6 +211,51 @@ final class WorldDefinitionJsonCodec {
     return zones;
   }
 
+  List<WorldNpcPlacement> _decodeNpcPlacements(List<Object?> values) {
+    const path = r'$.npcs';
+    final placements = <WorldNpcPlacement>[];
+    for (var index = 0; index < values.length; index++) {
+      final itemPath = '$path[$index]';
+      final map = readJsonObject(values[index], itemPath);
+      rejectUnknownJsonFields(map, _npcFields, itemPath);
+
+      final id = readJsonString(map, 'id', itemPath);
+      final characterId = readJsonString(map, 'characterId', itemPath);
+
+      final positionPath = jsonChildPath(itemPath, 'position');
+      final positionMap = readJsonObjectField(map, 'position', itemPath);
+      rejectUnknownJsonFields(positionMap, _npcPositionFields, positionPath);
+      final position = WorldPoint(
+        x: readJsonNumber(positionMap, 'x', positionPath),
+        y: readJsonNumber(positionMap, 'y', positionPath),
+      );
+
+      final facingText = readJsonString(map, 'facing', itemPath);
+      final WorldNpcFacing facing;
+      try {
+        facing = WorldNpcFacing.values.byName(facingText);
+      } on ArgumentError catch (error) {
+        throw invalidJsonValue('$itemPath.facing', error);
+      }
+
+      final displayHeight = readJsonNumber(map, 'displayHeight', itemPath);
+      try {
+        placements.add(
+          WorldNpcPlacement(
+            id: id,
+            characterId: characterId,
+            position: position,
+            facing: facing,
+            displayHeight: displayHeight,
+          ),
+        );
+      } on ArgumentError catch (error) {
+        throw invalidJsonValue(_npcPath(itemPath, error), error);
+      }
+    }
+    return placements;
+  }
+
   WorldBounds _decodeInteractionBounds(Map<String, Object?> map, String path) {
     rejectUnknownJsonFields(map, _interactionBoundsFields, path);
     final left = readJsonNumber(map, 'left', path);
@@ -220,6 +280,7 @@ final class WorldDefinitionJsonCodec {
     required WorldPoint spawnPoint,
     required List<WorldSolidArea> solidAreas,
     required List<WorldInteractionZone> interactionZones,
+    required List<WorldNpcPlacement> npcPlacements,
     String? backgroundImageAsset,
     String? displayName,
     String? objectiveLabel,
@@ -231,6 +292,7 @@ final class WorldDefinitionJsonCodec {
         spawnPoint: spawnPoint,
         solidAreas: solidAreas,
         interactionZones: interactionZones,
+        npcPlacements: npcPlacements,
         backgroundImageAsset: backgroundImageAsset,
         displayName: displayName,
         objectiveLabel: objectiveLabel,
@@ -248,11 +310,20 @@ final class WorldDefinitionJsonCodec {
         _ => itemPath,
       };
 
+  String _npcPath(String itemPath, ArgumentError error) => switch (error.name) {
+    'id' => '$itemPath.id',
+    'characterId' => '$itemPath.characterId',
+    'position' => '$itemPath.position',
+    'displayHeight' => '$itemPath.displayHeight',
+    _ => itemPath,
+  };
+
   String _definitionPath(ArgumentError error) => switch (error.name) {
     'id' => r'$.id',
     'spawnPoint' => r'$.spawn',
     'solidAreas' => r'$.solidAreas',
     'interactionZones' => r'$.interactionZones',
+    'npcPlacements' => r'$.npcs',
     'displayName' => r'$.displayName',
     'objectiveLabel' => r'$.objectiveLabel',
     _ => jsonDocumentRoot,

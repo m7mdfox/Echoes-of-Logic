@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "nia",
+  "requirements": {
+    "bodyStates": [
+      { "state": "idle", "facings": ["down", "left", "right", "up"] }
+    ],
+    "reactions": [],
+    "portraits": []
+  },
+  "bodyAnimations": [
+    {
+      "id": "idle_down",
+      "state": "idle",
+      "facing": "down",
+      "atlas": "assets/images/characters/nia/animation/idle/idle_down.json",
+      "frames": ["idle_down.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_left",
+      "state": "idle",
+      "facing": "left",
+      "atlas": "assets/images/characters/nia/animation/idle/idle_left.json",
+      "frames": ["idle_left.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_right",
+      "state": "idle",
+      "facing": "right",
+      "atlas": "assets/images/characters/nia/animation/idle/idle_right.json",
+      "frames": ["idle_right.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_up",
+      "state": "idle",
+      "facing": "up",
+      "atlas": "assets/images/characters/nia/animation/idle/idle_up.json",
+      "frames": ["idle_up.ase"],
+      "loop": true
+    }
+  ],
+  "reactions": [],
+  "portraits": []
+}

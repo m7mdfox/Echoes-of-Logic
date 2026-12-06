@@ -143,6 +143,34 @@
       "top": 312,
       "width": 179,
       "height": 95
+    },
+    {
+      "left": -160,
+      "top": -25,
+      "width": 20,
+      "height": 10
+    },
+    {
+      "left": 140,
+      "top": -25,
+      "width": 20,
+      "height": 10
+    }
+  ],
+  "npcs": [
+    {
+      "id": "aster",
+      "characterId": "aster",
+      "position": { "x": -150, "y": -52 },
+      "facing": "down",
+      "displayHeight": 64
+    },
+    {
+      "id": "nia",
+      "characterId": "nia",
+      "position": { "x": 150, "y": -41 },
+      "facing": "down",
+      "displayHeight": 42
     }
   ],
   "interactionZones": [
