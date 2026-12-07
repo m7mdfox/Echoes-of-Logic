@@ -11,4 +11,7 @@ abstract final class AppRoutes {
 
   static const String battle = '/battle';
   static const String battleName = 'battle';
+
+  static const String online = '/online';
+  static const String onlineName = 'online';
 }

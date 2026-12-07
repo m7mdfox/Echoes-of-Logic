@@ -133,13 +133,14 @@ final class CloudSyncController extends Notifier<CloudSyncState> {
     }
   }
 
-  Future<void> restoreFromCloud({String slotId = 'slot_1'}) async {
+  Future<bool> restoreFromCloud({String slotId = 'slot_1'}) async {
     final session = _session;
     if (session == null ||
         (session.isChildAccount && !session.parentalConsentGranted)) {
       throw StateError('Authentication required.');
     }
     final key = SaveEnvelopeCodec.defaultEncryptionKey;
+    var usedFallback = false;
     CloudSaveRecord record = await _online.fetchCloudSave(
       token: session.token,
       slotId: slotId,
@@ -156,6 +157,7 @@ final class CloudSyncController extends Notifier<CloudSyncState> {
     try {
       snapshot = SaveEnvelopeCodec.decodeAndVerify(envelope, key: key);
     } on ValidationFailure {
+      usedFallback = true;
       record = await _online.fetchCloudSave(
         token: session.token,
         slotId: slotId,
@@ -174,5 +176,6 @@ final class CloudSyncController extends Notifier<CloudSyncState> {
     final saveRepository = ref.read(saveRepositoryProvider);
     await saveRepository.save(snapshot);
     ref.invalidate(hasSaveProvider);
+    return usedFallback;
   }
 }
