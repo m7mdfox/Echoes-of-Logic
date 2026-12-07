@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/commands/game_command_bus.dart';
 import '../../core/commands/movement_gate.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/events/game_event_bus.dart';
 import '../../data/database/save_database.dart';
 import '../../data/repositories/asset_dialogue_repository.dart';
@@ -90,7 +91,7 @@ final saveRepositoryProvider = Provider<SaveRepository>(
 
 /// Cloud backend repository.
 final onlineRepositoryProvider = Provider<OnlineRepository>(
-  (ref) => HttpOnlineRepository(),
+  (ref) => HttpOnlineRepository(baseUrl: AppConstants.defaultBackendBaseUrl),
 );
 
 /// Offline sync queue backed by Drift.

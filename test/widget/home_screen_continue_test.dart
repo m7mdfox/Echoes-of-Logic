@@ -46,7 +46,7 @@ void main() {
     await tester.pumpWidget(setup.widget);
     await tester.pumpAndSettle();
 
-    expect(find.text('START GAME'), findsOneWidget);
+    expect(find.text('NEW GAME'), findsOneWidget);
   });
 
   testWidgets('START GAME opens the game', (tester) async {
@@ -55,7 +55,7 @@ void main() {
     await tester.pumpWidget(setup.widget);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('START GAME'));
+    await tester.tap(find.text('NEW GAME'));
     await tester.pumpAndSettle();
 
     expect(find.text('GAME ROUTE'), findsOneWidget);

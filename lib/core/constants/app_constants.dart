@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Application-wide, non-localised constants.
 abstract final class AppConstants {
   static const String appName = 'Echoes of Logic';
@@ -33,6 +35,22 @@ abstract final class AppConstants {
   /// creates it for existing databases.
   static const int saveSchemaVersion = 3;
 
+  /// Backend base URL override supplied through `--dart-define`.
+  static const String _configuredBackendBaseUrl = String.fromEnvironment(
+    'BACKEND_BASE_URL',
+  );
+
   /// Default base URL for the Echoes of Logic cloud backend.
-  static const String defaultBackendBaseUrl = 'http://localhost:8080';
+  ///
+  /// Android emulators cannot reach the host machine through `localhost`, so
+  /// they default to `10.0.2.2`. Desktop, web and tests keep `localhost`.
+  static String get defaultBackendBaseUrl {
+    if (_configuredBackendBaseUrl.isNotEmpty) {
+      return _configuredBackendBaseUrl;
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8080';
+    }
+    return 'http://localhost:8080';
+  }
 }

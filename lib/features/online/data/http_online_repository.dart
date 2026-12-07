@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:echoes_of_logic/core/constants/app_constants.dart';
 import 'package:echoes_of_logic/core/crypto/save_envelope.dart';
@@ -188,6 +189,12 @@ final class HttpOnlineRepository implements OnlineRepository {
         headers: _jsonHeaders(token: token),
       );
     } catch (error, stackTrace) {
+      if (error is SocketException || error is http.ClientException) {
+        throw NetworkFailure(
+          'Cloud server unreachable. Your saves and drafts stay safely queued offline and will sync automatically when connected.',
+          stackTrace: stackTrace,
+        );
+      }
       throw NetworkFailure(
         'Network request failed: $error',
         stackTrace: stackTrace,
@@ -207,6 +214,12 @@ final class HttpOnlineRepository implements OnlineRepository {
         body: jsonEncode(body),
       );
     } catch (error, stackTrace) {
+      if (error is SocketException || error is http.ClientException) {
+        throw NetworkFailure(
+          'Cloud server unreachable. Your saves and drafts stay safely queued offline and will sync automatically when connected.',
+          stackTrace: stackTrace,
+        );
+      }
       throw NetworkFailure(
         'Network request failed: $error',
         stackTrace: stackTrace,
@@ -226,6 +239,12 @@ final class HttpOnlineRepository implements OnlineRepository {
         body: jsonEncode(body),
       );
     } catch (error, stackTrace) {
+      if (error is SocketException || error is http.ClientException) {
+        throw NetworkFailure(
+          'Cloud server unreachable. Your saves and drafts stay safely queued offline and will sync automatically when connected.',
+          stackTrace: stackTrace,
+        );
+      }
       throw NetworkFailure(
         'Network request failed: $error',
         stackTrace: stackTrace,

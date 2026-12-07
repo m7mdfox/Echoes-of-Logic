@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:echoes_of_logic/core/crypto/save_envelope.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
@@ -134,5 +135,25 @@ void main() {
       body: 'body',
     );
     expect(post.id, 'p1');
+  });
+
+  test('connection failure maps to friendly NetworkFailure', () async {
+    final client = MockClient((request) async {
+      throw const SocketException('Connection refused');
+    });
+    final repo = HttpOnlineRepository(
+      baseUrl: 'http://localhost',
+      client: client,
+    );
+    expect(
+      () => repo.register(username: 'alice', password: 'pw'),
+      throwsA(
+        isA<NetworkFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'Cloud server unreachable. Your saves and drafts stay safely queued offline and will sync automatically when connected.',
+        ),
+      ),
+    );
   });
 }

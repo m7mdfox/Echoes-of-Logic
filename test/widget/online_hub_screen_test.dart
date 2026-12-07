@@ -185,7 +185,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    expect(find.text('START GAME'), findsOneWidget);
+    expect(find.text('NEW GAME'), findsOneWidget);
   });
 
   testWidgets('registers a child account and grants consent', (tester) async {
