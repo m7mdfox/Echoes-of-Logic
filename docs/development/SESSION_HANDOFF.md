@@ -1,15 +1,19 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 8B.1 — Bakery, Café and Sans Shop interiors)
+Last updated: 2026-12-07 (Phase 8B.2 — documentation and phase-label sync)
 
 - Branch: `main`.
-- Latest commit: `9713efd` — `part of the interiors(cafe,bajery,sans shop)`, which
-  adds `assets/maps/interiors/{bakery,cafe,sans}.png` (310x226, 317x237,
-  455x236) with their LibreSprite atlas JSONs and touches
-  `opening_sequence.dart`, `app_boot_test.dart` and `pubspec.lock`. It sits on
-  top of `75b15a2` —
-  `Merge branch 'main' of https://github.com/m7mdfox/Echoes-of-Logic`, which
-  brings in `0cb882b` (`updating map`) and `eb12f9b` (`fixed map`).
+- Latest commit: `8d2c88d` —
+  `feat(interiors): add Bakery, Cafe, and Sans Shop interiors with door
+  Enter/Exit transitions`, the Phase 8B.1 implementation (24 files: three
+  interior worlds, Village_1 door zones, the scene-zone contract, unified
+  `SceneTransition`, dynamic map bounds, tests and the handoff entry). It sits on
+  top of `9713efd` — `part of the interiors(cafe,bajery,sans shop)`, which added
+  `assets/maps/interiors/{bakery,cafe,sans}.png` (310x226, 317x237, 455x236)
+  with their LibreSprite atlas JSONs and touched `opening_sequence.dart`,
+  `app_boot_test.dart` and `pubspec.lock` — which in turn followed `52747c9`
+  (Phase 8A.1), `3ab6541` (Phase 7A.1) and the `75b15a2` merge bringing in
+  `0cb882b` (`updating map`) and `eb12f9b` (`fixed map`).
 - `0cb882b` is the commit that first added runtime region transitions and is
   recorded here for the first time: `SceneEdgeLink`, `SceneFade` /
   `SceneFadeOverlay`, `SceneLoader` / `AssetSceneLoader`, the engine's edge-exit
@@ -17,10 +21,9 @@ Last updated: 2026-12-07 (Phase 8B.1 — Bakery, Café and Sans Shop interiors)
   collision solids, the opening sequence, the menu video and the soundtrack.
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 8B.1 (interior worlds,
-  scene interaction zones, `SceneTransition`, dynamic map sprite bounds, tests
-  and this handoff) on top of the Phase 8A.1 changes. Nothing was staged,
-  committed or pushed by the agent.
+- Working tree: **modified and uncommitted** — Phase 8B.2 (README, architecture
+  documents, `AppConstants.phaseLabel` and this handoff). Phase 8B.1 is committed
+  as `8d2c88d`. Nothing was staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -682,7 +685,44 @@ documents with this codebase; it changed documentation only.
   region label still read the starting definition (`widget.definition`) rather
   than the engine's live region.
 
-### Phase 8B.1 — Bakery, Café and Sans Shop interiors (uncommitted)
+### Phase 8B.2 — Documentation, phase label and handoff sync (uncommitted)
+
+Documentation-only phase: no gameplay, engine, asset or test behaviour changed.
+The repository now describes what Phases 7A.1, 8A.1 and 8B.1 actually shipped.
+
+- `AppConstants.phaseLabel` is `Phase 8B · Combat, Regions & Interiors`
+  (`HomeScreen` copy only; nothing branches on it). `app_boot_test.dart`
+  asserts the app shell, not the label, so it passes unchanged.
+- `README.md` status block, technology table and "Current development phase"
+  section now cover turn-based combat (FIGHT/SKILL/ITEMS/MERCY, the Flame
+  dodge-box arena, `BattleScreen`/`BattleHud`, the `kDebugMode` **TEST BATTLE**
+  trigger), the two connected Pathmere regions, the three enterable interiors
+  with **Enter**/**Exit** door prompts, the dynamic map-sprite bounds and
+  region-aware **CONTINUE**. The unimplemented list is now accurate: JSON
+  enemy/ability catalogs, status effects, overworld encounters (the debug button
+  is compiled out of release builds), puzzles, item catalog content and item
+  effects outside combat healing, extra save slots/cloud sync, and audio beyond
+  the opening soundtrack.
+- `docs/architecture/overview.md` documents the `combat` feature module
+  (`CombatEngine`, `DodgeSimulation`, `CombatController`), `lib/game/combat/`
+  (`DodgeArenaGame` and its components), `BattleScreen`/`BattleHud` on
+  `AppRoutes.battle`, a new "Scene transitions, doors and the region catalog"
+  section (`SceneTransition`, `ActivateInteractionZone`, `RegionChanged`,
+  `WorldInteractionZone.scene`, `pathmereRegionAssetPaths`), the
+  `InteractionAvailable`/`DodgeCompleted` event payloads, `AssetSceneLoader` in
+  the composition table, and the combat/region wiring in runtime composition.
+- `docs/architecture/project_structure.md` matches the tree at `8d2c88d`:
+  `assets/maps/interiors/` with its PNG/atlas/world triples, the `combat` feature
+  (`domain` + `application`), `lib/game/scene/` and `lib/game/combat/`,
+  `ui/screens/battle_screen.dart`, `ui/widgets/battle_hud.dart`, the nineteen
+  registered asset folders, and the 62 unit / 29 widget file layout with the
+  582-test, 222-file baseline. No `.gitkeep` file was removed.
+- Baseline confirmed: `582` passing tests across `222` formatted Dart files.
+- Validation: `dart format --output=none --set-exit-if-changed lib test` 0
+  changed (222 files), `flutter analyze` 0 issues, `flutter test` 582 passed,
+  `flutter build apk --debug` succeeded.
+
+### Phase 8B.1 — Bakery, Café and Sans Shop interiors (`8d2c88d`)
 
 Walking up to the Bakery, Café or Sans Shop door in Pathmere now shows an
 **Enter** prompt; confirming it fades into a hand-authored interior with

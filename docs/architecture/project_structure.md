@@ -12,10 +12,11 @@ echoes_of_logic/
 │   │   ├── environments/                  (reserved)
 │   │   ├── items/                         (reserved)
 │   │   ├── effects/                       (reserved)
-│   │   └── ui/                            (reserved)
+│   │   └── ui/
 │   ├── maps/development/
+│   ├── maps/interiors/
 │   ├── maps/regions/pathmere/
-│   ├── audio/{music,sfx}/                 (reserved)
+│   ├── audio/{music,sfx}/
 │   └── game_data/
 │       ├── characters/
 │       ├── dialogues/
@@ -28,11 +29,11 @@ echoes_of_logic/
 │   ├── main.dart
 │   ├── app/{app.dart,loaders,providers,router}/
 │   ├── core/{commands,constants,errors,events,extensions,utils}/
-│   ├── game/{camera,characters,collision,components,effects,input,interaction,movement,world}/
-│   ├── features/{characters,dialogue,exploration,inventory,quests,save}/
-│   ├── features/{abilities,combat,navigation_map,progression,puzzles,status_effects}/ (reserved)
+│   ├── game/{camera,characters,collision,combat,components,effects,input,interaction,movement,scene,world}/
+│   ├── features/{characters,combat,dialogue,exploration,inventory,quests,save}/
+│   ├── features/{abilities,navigation_map,progression,puzzles,status_effects}/ (reserved)
 │   ├── data/{database,repositories,serialization,services}/
-│   ├── services/assets/
+│   ├── services/{assets,audio}/
 │   └── ui/{overlays,screens,theme,widgets}/
 ├── test/{unit,widget,support,integration}/
 ├── integration_test/
@@ -50,12 +51,13 @@ when a real responsibility exists.
 
 ## `assets/`
 
-Authored, non-code content. Fifteen folders are registered under
-`flutter.assets` in `pubspec.yaml`: `maps/development/`,
+Authored, non-code content. Nineteen folders are registered under
+`flutter.assets` in `pubspec.yaml`: `maps/development/`, `maps/interiors/`,
 `maps/regions/pathmere/`, `game_data/characters/`, `game_data/dialogues/`,
 `game_data/quests/`, the three protagonist body-animation folders, Aster's and
-Nia's idle folders, and Turin's body idle/walk, reaction and portrait folders.
-Folders marked reserved below hold only a `.gitkeep`.
+Nia's idle folders, Turin's body idle/walk, reaction and portrait folders,
+`audio/music/`, `images/ui/` and `menus/`. Folders marked reserved below hold
+only a `.gitkeep` or no files at all.
 
 ```
 assets/
@@ -65,6 +67,7 @@ assets/
 ├── images/characters/turin/animations/body/{idle,walk}/
 ├── images/characters/turin/animations/{reactions,portraits}/
 ├── maps/development/
+├── maps/interiors/
 ├── maps/regions/pathmere/
 └── game_data/{characters,dialogues,quests}/
 ```
@@ -80,7 +83,8 @@ assets/
 | `images/items/` | Item icons and world sprites |
 | `images/effects/` | Visual effect frames |
 | `images/ui/` | HUD, menu and overlay artwork |
-| `maps/regions/pathmere/` | Tiled/JSON map data for the Pathmere region |
+| `maps/regions/pathmere/` | World definitions and map art for `pathmere_village_1` and `pathmere_village_2` |
+| `maps/interiors/` | The three enterable interiors: `bakery.png` (310x226), `cafe.png` (317x237), `sans.png` (455x236), their LibreSprite atlas JSONs, and the `{bakery,cafe,sans}_world.json` definitions |
 | `audio/music/` | Background music |
 | `audio/sfx/` | Sound effects |
 | `game_data/characters/` | Data-driven character definitions (`protagonist`, `turin`, `aster`, `nia`) |
@@ -139,9 +143,17 @@ Dependency-free primitives shared across layers.
 Everything owned by the Flame engine.
 
 - `echoes_game.dart` — root `FlameGame`; builds the world from a
-  `WorldDefinition`, spawns one NPC per `WorldNpcPlacement`, wires the joystick,
-  player, Turin, camera and interaction tracker, subscribes to
-  `GameCommandBus` and disposes transferred resources.
+  `WorldDefinition`, sizes the map sprite from its bounds, spawns one NPC per
+  `WorldNpcPlacement`, wires the joystick, player, Turin, camera and interaction
+  tracker, performs scene transitions, subscribes to `GameCommandBus` and
+  disposes transferred resources.
+- `scene/` — `SceneFade` (fade timing), `SceneFadeOverlay`, the `SceneLoader` /
+  `LoadedScene` contract, and `SceneTransition` (target world, entry point,
+  arrival facing) shared by edge links and door zones; `scene_loader.dart` is
+  also where `pathmereSceneLinks` is declared.
+- `combat/` — `DodgeArenaGame` plus `DodgeBoxComponent`, `SoulComponent` and
+  `ProjectileComponent`; timing and rendering only, stepping a domain
+  `DodgeSimulation`.
 - `characters/` — `CharacterAnimationResources`, the
   `CharacterAnimationResourcesLoader` contract and
   `FlameCharacterAnimationAdapter`.
@@ -178,10 +190,11 @@ Populated roots:
 | `dialogue` | `DialogueSequence`, `DialogueRepository` and `DialogueController` |
 | `quests` | `QuestDefinition`, `QuestStep`, `QuestProgress`, `QuestStatus`, `QuestRepository` and `QuestController` |
 | `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
+| `combat` | `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, `CombatEngine`, `DodgeSimulation`, the `debugCorruptedNodeEncounter` fixture and `CombatController` |
 | `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
 
-Still reserved (`.gitkeep` only): `abilities`, `combat`, `navigation_map`,
-`progression`, `puzzles`, `status_effects`.
+Still reserved (`.gitkeep` only): `abilities`, `navigation_map`, `progression`,
+`puzzles`, `status_effects`.
 
 Features expose a small public surface (typically providers and domain
 entities). Cross-feature imports go through `domain/` or presentation
@@ -212,7 +225,8 @@ Platform capabilities behind interfaces.
 
 - `assets/` — `AssetTextSource` implementations (`RootBundleAssetTextSource`)
   and the decoded `CharacterImageSet`.
-- `audio/` — music and SFX playback (reserved).
+- `audio/` — `opening_soundtrack.dart`, the menu soundtrack playback wired at
+  app start. Music/SFX beyond it are reserved.
 - `save/` — save orchestration and slot management (reserved).
 - `connectivity/` — network availability checks (reserved, future sync).
 - `synchronization/` — optional cloud sync/outbox (reserved).
@@ -221,25 +235,28 @@ Platform capabilities behind interfaces.
 
 Flutter presentation shared by features.
 
-- `screens/` — top-level routes (`home`, `game`, `not_found`).
+- `screens/` — top-level routes (`home`, `game`, `battle`, `not_found`).
 - `theme/` — colors and `ThemeData`.
 - `overlays/` — `overworld_hud_overlay.dart`, `dialogue_overlay.dart`,
   `inventory_overlay.dart`.
-- `widgets/` — reusable presentation widgets (reserved).
+- `widgets/` — `battle_hud.dart` (HP/Stamina/Spare bars, action buttons,
+  terminal banners) and `opening_sequence.dart`.
 
 ## `test/`
 
-- `unit/` — 54 files: domain rules, codecs, repositories, controllers, buses,
-  the Drift save repository and pure game helpers.
-- `widget/` — 22 files: screens and widgets with Riverpod overrides.
+- `unit/` — 62 files: domain rules, codecs, repositories, controllers, buses,
+  the Drift save repository, combat/dodge rules and pure game helpers.
+- `widget/` — 29 files: screens and widgets with Riverpod overrides, including
+  `battle_screen_test.dart`, `door_transition_test.dart` and
+  `scene_transition_test.dart`, which drive the real Pathmere content.
 - `support/` — shared test helpers (`character_animation_test_support.dart`,
   `fake_save_repository.dart`).
 - `integration/` — reserved for app-level flows.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 482 tests across 180 formatted Dart files, all passing
-(Phase 6B.1b baseline). Drift tests open `SaveDatabase` on
+The suite runs 582 tests across 222 formatted Dart files, all passing
+(Phase 8B.1 baseline). Drift tests open `SaveDatabase` on
 `NativeDatabase.memory()`, so no file or platform channel is needed.
 
 ## `docs/`

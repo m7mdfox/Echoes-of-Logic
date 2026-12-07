@@ -7,7 +7,7 @@ abstract final class AppConstants {
   ///
   /// Documentation copy: no gameplay logic branches on this value. Update it
   /// with the handoff entry when a phase changes what the repository ships.
-  static const String phaseLabel = 'Phase 6B · Quests & Pathmere NPCs';
+  static const String phaseLabel = 'Phase 8B · Combat, Regions & Interiors';
 
   /// Region the game starts in when no save is being continued.
   ///

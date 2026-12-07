@@ -12,9 +12,9 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 6B.1b
-(multi-step quests, declarative Pathmere NPCs and dialogue-driven objectives).
-Sections that are still planned say so explicitly.
+This document describes the architecture as implemented through Phase 8B.1
+(turn-based combat, connected Pathmere regions, enterable shop interiors and
+scene transitions). Sections that are still planned say so explicitly.
 
 ## Layers
 
@@ -27,11 +27,12 @@ Sections that are still planned say so explicitly.
 │ Game engine                                                  │
 │   lib/game                                                   │
 │   Flame game, world, characters, camera, input, collision,   │
-│   interaction, movement, effects                             │
+│   interaction, movement, scene transitions, combat arena,    │
+│   effects                                                    │
 ├──────────────────────────────────────────────────────────────┤
 │ Domain                                                       │
 │   features/*/domain                                          │
-│   Pure Dart entities, value objects, rules, repository        │
+│   Pure Dart entities, value objects, rules, repository       │
 │   contracts, use cases                                       │
 ├──────────────────────────────────────────────────────────────┤
 │ Data                                                         │
@@ -59,9 +60,10 @@ game rules, database access or direct manipulation of Flame components.
 **Game engine (`lib/game`)** owns everything that must run inside the Flame
 update loop: the `FlameGame`, world composition, character rendering, camera
 behaviour, input adapters, collision detection, interaction proximity,
-companion movement and visual effects. It is a technical layer, not a home for
-game rules. It depends on domain contracts, never on Flutter widgets,
-repositories or a database.
+companion movement, scene fades and transitions, the dodge-box arena and visual
+effects. It is a technical layer, not a home for game rules: the arena renders
+and times, while `DodgeSimulation` decides what a hit means. It depends on
+domain contracts, never on Flutter widgets, repositories or a database.
 
 **Domain (`features/*/domain`)** is pure Dart. It defines entities, value
 objects, invariants, combat/quest/dialogue rules and repository interfaces. It
@@ -102,15 +104,20 @@ The engine publishes immutable events to `GameEventBus` (`lib/core/events/`),
 provided by `gameEventBusProvider`. `EchoesGame` emits `GameReady` when
 `onLoad` completes and `GameLoadFailed` on setup failure;
 `InteractionAvailable` and `InteractionUnavailable` report walk-up trigger
-changes carrying only the trigger id, dialogue id and prompt label.
-`PlayerPositionChanged` reports the player's world position once on load, at most
-every 0.25 s while moving at least one world unit, and immediately when
+changes carrying only the trigger id, dialogue id (or scene target), and prompt
+label, so the UI can tell a dialogue prompt from a door without knowing engine
+state. `PlayerPositionChanged` reports the player's world position once on load,
+at most every 0.25 s while moving at least one world unit, and immediately when
 movement pauses; the screen mirrors it into `playerPositionProvider` so a save
 takes the same position the simulation used. `EchoesGame` also accepts an
 optional `initialPlayerPosition`, validates it with the same spawn validator and
 falls back to the authored spawn when the restored position is blocked.
-`_WorldGameViewState` subscribes with `eventBus.events.listen(_onGameEvent)` and
-folds each event into widget state.
+`RegionChanged` carries the live world id after a successful load and after every
+scene swap, so `SaveController` records the region the player is really in and a
+save taken inside the bakery reopens there. `DodgeCompleted` reports a finished
+dodge run as plain numbers (hits taken, duration) for `CombatController` to
+apply. `_WorldGameViewState` subscribes with
+`eventBus.events.listen(_onGameEvent)` and folds each event into widget state.
 
 New events (combat started, and similar simulation notifications) are added as
 further `GameEvent` subtypes. They must carry plain data or domain entities,
@@ -133,7 +140,7 @@ UI-originated intent travels the other way through `lib/core/commands/`:
 
 | Type | Responsibility |
 | --- | --- |
-| `GameCommand` | Sealed command contract. `SetPlayerMovementEnabled` is the only command today. |
+| `GameCommand` | Sealed command contract: `SetPlayerMovementEnabled` gates player input, and `ActivateInteractionZone` asks the engine to perform a scene zone's world change. |
 | `GameCommandBus` | Broadcast channel; `EchoesGame` subscribes and applies commands. |
 | `MovementGate` | Coordinates pauses from independent owners and sends a command only on the 0 -> 1 and 1 -> 0 transitions. |
 
@@ -163,13 +170,47 @@ state.
 | `dialogue` | `domain`, `application` | Dialogue sequences, repository contract, `DialogueController` |
 | `quests` | `domain`, `application` | `QuestDefinition`, steps, progress, repository contract, `QuestController` |
 | `inventory` | `domain`, `application` | Items, stacks, effects, `ItemCatalog`, `InventoryController` |
+| `combat` | `domain`, `application` | `CombatEngine`, `DodgeSimulation`, combat stats/state/actions, `CombatController` |
 | `save` | `domain`, `application` | `GameSaveSnapshot`, `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController` |
 
 Each feature exposes only its domain contracts and presentation providers.
 `dialogue` references quest ids as plain strings and advances them through the
 application controller, so the dialogue domain does not import `quests`. `save`
 depends on the `exploration`, `inventory` and quest progress domain values, not
-the reverse, so the engine never knows how a save is stored.
+the reverse, so the engine never knows how a save is stored. `combat` owns its
+rules end to end: `CombatController` is the only application entry point, and
+`lib/game/combat/` steps a `DodgeSimulation` rather than re-implementing one.
+
+## Scene transitions, doors and the region catalog
+
+World changes have exactly one engine path. `SceneTransition`
+(`lib/game/scene/scene_transition.dart`) carries a target world id, an entry
+point and an arrival facing, and `EchoesGame._beginSceneTransition` is the only
+way to start one:
+
+| Source | Builds the transition from |
+| --- | --- |
+| `SceneEdgeLink` (walking off a horizontal boundary) | the link's `toWorldId`/`entryPoint`, facing derived from the exit edge |
+| `ActivateInteractionZone` (a door or exit mat) | the zone's `targetRegionId`/`targetEntryPoint`/`facing` |
+
+Both then share the `SceneFade` out/in, the black-frame `LoadedScene` swap, the
+`PlayerSpawnValidator` check on the arrival body (a blocked entrance cancels and
+fades back in), NPC respawn, interaction-tracker rebuild and the `RegionChanged`
+emission.
+
+Interaction zones are a union: `WorldInteractionZone` keeps its dialogue form and
+`WorldInteractionZone.scene(...)` adds a scene target. The schema-v1 codec
+accepts `dialogueId` **or** `targetRegionId` + `targetEntryPoint` +
+`targetFacing`, rejects both (`ambiguous_zone_target`) or neither
+(`missing_zone_target`), and needs no schema bump because every field is optional.
+Zones stay pure Dart and remain non-colliding geometry.
+
+`pathmereRegionAssetPaths` (`lib/data/repositories/`
+`asset_world_definition_repository.dart`) is the single region catalog. It
+resolves both overworld regions and the three interiors, and it is reused by
+fresh starts, `worldDefinitionProvider`, region-aware **CONTINUE** and
+`AssetSceneLoader`, so a transition and a restored save can never disagree about
+which asset a region id means.
 
 ## Keeping domain logic engine-independent
 
@@ -204,11 +245,14 @@ the reverse, so the engine never knows how a save is stored.
 | --- | --- |
 | `AssetCharacterAnimationResourcesLoader` | `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`, `RootBundleAssetTextSource`, `RootBundleAssetByteSource`, `FlutterImageDecoder` → `CharacterAnimationResources` |
 | `AssetMapImageLoader` | `RootBundleAssetByteSource`, `FlutterImageDecoder` → `ui.Image` for the world map |
+| `AssetSceneLoader` | `AssetWorldDefinitionRepository` metadata, `RootBundleAssetTextSource`, `WorldDefinitionJsonCodec`, `AssetMapImageLoader` → `LoadedScene` for a runtime world swap |
 
 Loaders cache nothing and hand ownership to the caller: `GameScreen` transfers
 character resources to `EchoesGame` and disposes anything it still owns on a
-failure path. `characterAnimationResourcesLoaderProvider` and
-`mapImageLoaderProvider` expose them to the screen.
+failure path. `EchoesGame` disposes a `LoadedScene.mapImage` it never mounts.
+`characterAnimationResourcesLoaderProvider`, `mapImageLoaderProvider` and
+`sceneLoaderProvider` expose them to the screen. `pathmereSceneLinks` also lives
+here, because it composes domain `SceneEdgeLink` values with Pathmere ids.
 
 ## Local save persistence and sync
 
@@ -277,15 +321,48 @@ components`, `core → any feature`.
 
 `main.dart` initialises Flutter, locks landscape orientation and installs a
 `ProviderScope`. `EchoesOfLogicApp` reads `appRouterProvider` and configures
-`MaterialApp.router`. `GameScreen` watches `worldDefinitionProvider`, loads the
-map image, protagonist/Turin resources and each unique NPC character through
+`MaterialApp.router`. `GameScreen` watches
+`worldDefinitionProvider(initialRegionIdProvider)`, loads the map image,
+protagonist/Turin resources and each unique NPC character through
 `lib/app/loaders/`, applies a pending save restore, then constructs `EchoesGame`
-with the shared `GameEventBus`, `GameCommandBus` and `npcResources`. Quest
-content loads through `questRepositoryProvider` and `questDefinitionsProvider`;
-`questControllerProvider` seeds progress and supplies the HUD objective. All
-dependencies flow inward from this composition root: `saveDatabaseProvider` and
-`saveRepositoryProvider` bind the Drift implementation, and a **SAVE** from the
-inventory reaches it through `SaveController`.
+with the shared `GameEventBus`, `GameCommandBus`, `sceneLoaderProvider` and
+`npcResources`. Quest content loads through `questRepositoryProvider` and
+`questDefinitionsProvider`; `questControllerProvider` seeds progress and supplies
+the HUD objective. `currentRegionIdProvider` mirrors `RegionChanged` for saves,
+and `BattleScreen` reads `combatControllerProvider` while pausing the overworld.
+All dependencies flow inward from this composition root: `saveDatabaseProvider`
+and `saveRepositoryProvider` bind the Drift implementation, and a **SAVE** from
+the inventory reaches it through `SaveController`.
+
+## Combat
+
+Combat is split so the rules are testable without Flame and the Flame side only
+renders and times.
+
+- **Domain (`lib/features/combat/domain/`)** — `CombatantStats`,
+  `CombatPhase`, sealed `CombatAction`, `CombatSkillDefinition`,
+  `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, the deterministic
+  `CombatEngine`, `DodgeSimulation` and the `debugCorruptedNodeEncounter`
+  fixture. The engine resolves FIGHT, stamina-costing SKILL, ITEM healing and
+  MERCY, selects an authored attack pattern per turn and terminates on a defeated
+  enemy, a full Spare bar or a defeated player. Actions outside `playerTurn`
+  throw, so an out-of-order UI cannot corrupt a turn. `DodgeSimulation` is a
+  standalone model: normalized movement, strict box clamping, authored
+  projectile spawns, circle collisions with i-frames and a finite duration.
+- **Application (`lib/features/combat/application/combat_controller.dart`)** —
+  `CombatController` (`combatControllerProvider`) starts encounters, routes
+  player actions, consumes `RestoreHealthEffect` items through
+  `InventoryController`, completes dodge runs and clears the battle.
+- **Engine (`lib/game/combat/`)** — `DodgeArenaGame` owns frame timing and
+  rendering, steps the shared simulation from `VirtualJoystick`, syncs
+  `SoulComponent`/`ProjectileComponent`/`DodgeBoxComponent` and emits one
+  `DodgeCompleted` through a battle-scoped `GameEventBus`.
+- **Presentation** — `BattleScreen` (`AppRoutes.battle`) pauses the overworld
+  through `MovementGate` while mounted, hosts the arena during `enemyDodge` and
+  applies results; `BattleHud` renders HP/Stamina/Spare bars, the four action
+  buttons, the SKILL menu and the terminal banners. `GameScreen` adds a
+  `kDebugMode`-only **TEST BATTLE** button, which is the only encounter source
+  today.
 
 ## Resolved foundation versions
 
