@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 9A.2 — doc and constant sync)
+Last updated: 2026-12-07 (Phase 10A.1 — pure-Dart cloud backend & AWS blueprint)
 
 - Branch: `main`.
 - Latest commit: `540488a` — Phase 8B.3 (live interior and region HUD labels).
@@ -15,11 +15,11 @@ Last updated: 2026-12-07 (Phase 9A.2 — doc and constant sync)
   collision solids, the opening sequence, the menu video and the soundtrack.
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 9A.2 (AppConstants.phaseLabel
-  set to `Phase 9A · Overworld Enemy Encounters`, architecture overview and
-  handoff sync; 613 passing tests across 231 formatted files). Phase 9A.1 is
-  committed as `6a949bacb06ad1b5e42409fef94ca2bb0a45e4ff`. Nothing was staged,
-  committed or pushed by the agent.
+- Working tree: **modified and uncommitted** — Phase 10A.1 (pure-Dart cloud
+  backend service under `backend/` plus AWS Terraform blueprint under
+  `infra/aws/`; 15 backend tests passing, root Flutter untouched). Phase 9A.2
+  is committed as `445609b92b32a6fe6143ca2d3da6e8799d66a65d`. Nothing was
+  staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -680,6 +680,23 @@ documents with this codebase; it changed documentation only.
   by a manual device playthrough. `BattleScreen`'s `/battle` route and the HUD
   region label still read the starting definition (`widget.definition`) rather
   than the engine's live region.
+
+### Phase 10A.1 — Pure-Dart cloud backend service & AWS blueprint (uncommitted)
+
+Adds an independent Dart backend package (`backend/`) and an AWS Terraform
+blueprint (`infra/aws/`). No Flutter client `lib/` or `test/` files touched.
+
+- `backend/`: `shelf` + `shelf_router` + `crypto` HTTP service with role modes
+  (`api` / `worker` / `all`), in-memory repository abstractions (AuthStore,
+  SaveArchiveStore, CommunityStore, ModerationQueueStore) with latest + previous
+  save backup retention, PEGI-7 moderation filter, async ModerationWorker, JWT
+  (HMAC-SHA256) auth with parental consent gate, cloud save checksum
+  verification, community posts. Dockerfile (AOT) + docker-compose (api, worker,
+  postgres, redis, minio).
+- `infra/aws/`: Terraform VPC (10.0.0.0/16), ALB + WAF, ECS Fargate services,
+  Multi-AZ RDS PostgreSQL, ElastiCache Redis, versioned S3, CloudFront.
+- Validation: `cd backend && dart analyze` 0 issues; `dart test` 15 passed;
+  `dart format` 0 changed. Root `flutter analyze` unchanged.
 
 ### Phase 9A.2 — AppConstants.phaseLabel and architecture doc sync (uncommitted)
 

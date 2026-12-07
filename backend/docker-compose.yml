@@ -1,0 +1,70 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    image: echoes-backend:latest
+    environment:
+      SERVER_ROLE: api
+      PORT: "8080"
+      JWT_SECRET: dev-secret-change-me
+      DATABASE_URL: postgres://echoes:echoes@postgres:5432/echoes
+      REDIS_URL: redis://redis:6379
+      S3_BUCKET: echoes-saves
+      MODERATION_POLL_MS: "200"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+      - redis
+      - minio
+
+  worker:
+    build: .
+    image: echoes-backend:latest
+    environment:
+      SERVER_ROLE: worker
+      PORT: "8081"
+      JWT_SECRET: dev-secret-change-me
+      DATABASE_URL: postgres://echoes:echoes@postgres:5432/echoes
+      REDIS_URL: redis://redis:6379
+      S3_BUCKET: echoes-saves
+      MODERATION_POLL_MS: "200"
+    ports:
+      - "8081:8081"
+    depends_on:
+      - postgres
+      - redis
+      - minio
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: echoes
+      POSTGRES_PASSWORD: echoes
+      POSTGRES_DB: echoes
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  miniodata:
