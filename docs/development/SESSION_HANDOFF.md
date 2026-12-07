@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 10E — PostgreSQL/S3 adapters and single_az_dev infra option)
+Last updated: 2026-12-07 (Phase 10E — PostgreSQL/S3 adapters, AWS SCP constraints, verified hybrid backend runtime)
 
 - Branch: `main`.
 - Latest commit: `f2f221fb02af82a82fffd889890300f1178e861b` — Phase 10C
@@ -1187,3 +1187,21 @@ queueing fails.
 - Validation: `dart format` 0 changed, `flutter analyze` 0 issues,
   `flutter test` 632 passed, `flutter build apk --debug` succeeded.
 - No staging, commit or push performed.
+
+## AWS Organization SCP Constraint & Hybrid Backend Runtime (2026-12-07)
+- IAM user `fox` in account `773005956465` is subject to organization SCP
+  `arn:aws:organizations::506192652778:policy/o-akvomesqda/service_control_policy/p-1ng36cgw`.
+- Permitted: `s3:ListBuckets`, `s3:HeadBucket`, `s3:GetObject`, `s3:PutObject`,
+  `wafv2:ListWebACLs`.
+- Denied: `ecr:*`, `ec2:*`, `ecs:*`, `rds:*`, `elasticache:*`, `s3:CreateBucket`.
+- `echoes-of-logic-saves-773005956465` could not be created; `infra/aws-s3/` was
+  removed after the failed Terraform apply. The SCP-safe S3-only root remains
+  available only if account permissions change.
+- Live hybrid backend smoke test succeeded against `http://localhost:8080`:
+  - register -> JWT issued
+  - `PUT /api/v1/saves/slot_1` -> `{"status":"ok","slotId":"slot_1"}`
+  - `GET /api/v1/saves/slot_1` -> restored encrypted payload and checksum
+  - `POST /api/v1/community/posts` -> approved community post created
+  - S3 object verified at
+    `s3://sagemaker-section-9-bucket/4a5bbca0e3e57899ad72f3e1d330276b/slot_1/latest.json`
+- Temporary Dart backend process was stopped cleanly after verification.
