@@ -9,9 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/character_animation_test_support.dart';
 
 void main() {
-  testWidgets('renders a 1600x1200 map sprite when an image is provided', (
-    tester,
-  ) async {
+  testWidgets('sizes the map sprite from the world bounds', (tester) async {
     final image = (await tester.runAsync(
       () => loadMapImageAsset('assets/maps/regions/pathmere/Village_1.png'),
     ))!;
@@ -31,10 +29,13 @@ void main() {
 
     expect(game.isLoaded, isTrue);
 
+    final bounds = game.worldDefinition.bounds;
     final sprites = game.world.children.whereType<SpriteComponent>().toList();
     expect(sprites, hasLength(1));
-    expect(sprites.single.size.x, closeTo(1600, 1e-9));
-    expect(sprites.single.size.y, closeTo(1200, 1e-9));
+    expect(sprites.single.size.x, closeTo(bounds.width, 1e-9));
+    expect(sprites.single.size.y, closeTo(bounds.height, 1e-9));
+    expect(sprites.single.position.x, closeTo(bounds.left, 1e-9));
+    expect(sprites.single.position.y, closeTo(bounds.top, 1e-9));
 
     expect(game.children.whereType<TemporaryBackground>(), isEmpty);
 

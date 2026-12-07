@@ -14,6 +14,8 @@ import '../features/exploration/domain/development_world_definition.dart';
 import '../features/exploration/domain/player_spawn_validator.dart';
 import '../features/exploration/domain/scene_edge_link.dart';
 import '../features/exploration/domain/world_definition.dart';
+import '../features/exploration/domain/world_interaction_zone.dart';
+import '../features/exploration/domain/world_npc_facing.dart';
 import '../features/exploration/domain/world_point.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
@@ -28,6 +30,7 @@ import 'movement/player_movement.dart';
 import 'scene/scene_fade.dart';
 import 'scene/scene_fade_overlay.dart';
 import 'scene/scene_loader.dart';
+import 'scene/scene_transition.dart';
 import 'world/solid_obstacle.dart';
 import 'world/temporary_background.dart';
 import 'world/temporary_ground_grid.dart';
@@ -126,7 +129,7 @@ class EchoesGame extends FlameGame {
   TurinComponent? _turin;
   CameraBoundsBehavior? _cameraBoundsBehavior;
   LoadedScene? _pendingScene;
-  SceneEdgeLink? _activeLink;
+  SceneTransition? _pendingTransition;
   bool _transitionActive = false;
   bool _exitArmed = true;
   bool _movementLocked = false;
@@ -259,6 +262,7 @@ class EchoesGame extends FlameGame {
         InteractionAvailable(
           triggerId: current.id,
           dialogueId: current.dialogueId,
+          targetRegionId: current.targetRegionId,
           promptLabel: current.promptLabel,
         ),
       );
@@ -299,7 +303,13 @@ class EchoesGame extends FlameGame {
           !_hasReachedEdge(link.edge, body)) {
         continue;
       }
-      _beginSceneTransition(link);
+      _beginSceneTransition(
+        SceneTransition(
+          targetWorldId: link.toWorldId,
+          entryPoint: link.entryPoint,
+          facing: _facingFor(link.edge),
+        ),
+      );
       return;
     }
   }
@@ -309,13 +319,17 @@ class EchoesGame extends FlameGame {
     SceneEdge.right => body.right >= _worldBounds.right - _edgeContactTolerance,
   };
 
-  void _beginSceneTransition(SceneEdgeLink link) {
+  void _beginSceneTransition(SceneTransition transition) {
+    final loader = _sceneLoader;
+    if (loader == null || _transitionActive) {
+      return;
+    }
     _transitionActive = true;
     _exitArmed = false;
     _movementLocked = true;
-    _activeLink = link;
+    _pendingTransition = transition;
     _sceneFade.start();
-    _loadDestinationScene(_sceneLoader!, link.toWorldId);
+    _loadDestinationScene(loader, transition.targetWorldId);
   }
 
   /// Loads the destination while the screen fades out, so the switch can happen
@@ -334,7 +348,7 @@ class EchoesGame extends FlameGame {
       }
       // A destination that cannot be loaded must not strand the player on a
       // black screen: fade the current world back in and keep playing it.
-      _activeLink = null;
+      _pendingTransition = null;
       _sceneFade.cancel();
     }
   }
@@ -342,11 +356,12 @@ class EchoesGame extends FlameGame {
   /// Swaps the active world while the viewport is fully black.
   void _applyPendingScene() {
     final scene = _pendingScene!;
-    final link = _activeLink;
+    final transition = _pendingTransition;
     _pendingScene = null;
-    _activeLink = null;
+    _pendingTransition = null;
 
-    if (link == null || !_isEntranceClear(scene.definition, link.entryPoint)) {
+    if (transition == null ||
+        !_isEntranceClear(scene.definition, transition.entryPoint)) {
       scene.mapImage?.dispose();
       _sceneFade.cancel();
       return;
@@ -384,8 +399,8 @@ class EchoesGame extends FlameGame {
     // wiring survive the switch; only their transform and collision geometry
     // change with the new world.
     final player = _player!;
-    player.position.setValues(link.entryPoint.x, link.entryPoint.y);
-    player.face(_facingFor(link.edge));
+    player.position.setValues(transition.entryPoint.x, transition.entryPoint.y);
+    player.face(transition.facing);
     player.updateCollisionResolver(_collisionResolver);
 
     final turin = _turin;
@@ -407,6 +422,14 @@ class EchoesGame extends FlameGame {
     SceneEdge.left => CharacterFacing.left,
     SceneEdge.right => CharacterFacing.right,
   };
+
+  static CharacterFacing _facingForZone(WorldNpcFacing facing) =>
+      switch (facing) {
+        WorldNpcFacing.down => CharacterFacing.down,
+        WorldNpcFacing.left => CharacterFacing.left,
+        WorldNpcFacing.right => CharacterFacing.right,
+        WorldNpcFacing.up => CharacterFacing.up,
+      };
 
   /// Whether the destination's authored entrance fits inside the world and is
   /// clear of solids, using the same Float32 position the player will store.
@@ -482,10 +505,11 @@ class EchoesGame extends FlameGame {
   /// world.
   void _mountWorldArt() {
     if (_worldMapImage != null) {
+      final bounds = _worldDefinition.bounds;
       _mapSprite = SpriteComponent(
         sprite: Sprite(_worldMapImage!),
-        size: Vector2(1600, 1200),
-        position: Vector2(-800, -600),
+        size: Vector2(bounds.width, bounds.height),
+        position: Vector2(bounds.left, bounds.top),
         anchor: Anchor.topLeft,
         priority: -1000,
       );
@@ -565,7 +589,41 @@ class EchoesGame extends FlameGame {
         // resting position immediately rather than on the next throttle tick.
         _emitPosition(player.position);
       }
+      return;
     }
+    if (command is ActivateInteractionZone) {
+      _activateInteractionZone(command.triggerId);
+    }
+  }
+
+  /// Starts the scene transition of the authored zone, if it has one.
+  ///
+  /// The zone is looked up in the active world, so a command that arrives after
+  /// a swap can only act on the world the player is really in. Dialogue zones
+  /// have no destination and are ignored: the application opens their content.
+  void _activateInteractionZone(String triggerId) {
+    if (_transitionActive) {
+      return;
+    }
+    WorldInteractionZone? zone;
+    for (final candidate in _worldDefinition.interactionZones) {
+      if (candidate.id == triggerId) {
+        zone = candidate;
+        break;
+      }
+    }
+    final regionId = zone?.targetRegionId;
+    final entryPoint = zone?.targetEntryPoint;
+    if (zone == null || regionId == null || entryPoint == null) {
+      return;
+    }
+    _beginSceneTransition(
+      SceneTransition(
+        targetWorldId: regionId,
+        entryPoint: entryPoint,
+        facing: _facingForZone(zone.facing),
+      ),
+    );
   }
 
   void _reportPosition(PlayerComponent player, double dt) {

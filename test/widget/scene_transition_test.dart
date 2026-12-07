@@ -423,8 +423,8 @@ void main() {
     );
     expect(game.world.children.whereType<NpcComponent>(), isEmpty);
     expect(
-      game.worldDefinition.interactionZones.single.id,
-      'pathmere_welcome_sign',
+      game.worldDefinition.interactionZones.map((zone) => zone.id),
+      contains('pathmere_welcome_sign'),
     );
 
     // Leaving through the far-left road enters the station plaza.

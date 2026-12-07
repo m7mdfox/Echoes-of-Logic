@@ -1,9 +1,13 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 8A.1 — Pathmere Village_2 and region-aware save/continue)
+Last updated: 2026-12-07 (Phase 8B.1 — Bakery, Café and Sans Shop interiors)
 
 - Branch: `main`.
-- Latest commit: `75b15a2` —
+- Latest commit: `9713efd` — `part of the interiors(cafe,bajery,sans shop)`, which
+  adds `assets/maps/interiors/{bakery,cafe,sans}.png` (310x226, 317x237,
+  455x236) with their LibreSprite atlas JSONs and touches
+  `opening_sequence.dart`, `app_boot_test.dart` and `pubspec.lock`. It sits on
+  top of `75b15a2` —
   `Merge branch 'main' of https://github.com/m7mdfox/Echoes-of-Logic`, which
   brings in `0cb882b` (`updating map`) and `eb12f9b` (`fixed map`).
 - `0cb882b` is the commit that first added runtime region transitions and is
@@ -13,10 +17,10 @@ Last updated: 2026-12-07 (Phase 8A.1 — Pathmere Village_2 and region-aware sav
   collision solids, the opening sequence, the menu video and the soundtrack.
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 8A.1 (region catalog,
-  `RegionChanged`, NPC/zone scene swaps, Aster/Nia relocation, save/continue by
-  region, dependency and test-import fixes, tests and this handoff). Nothing was
-  staged, committed or pushed by the agent.
+- Working tree: **modified and uncommitted** — Phase 8B.1 (interior worlds,
+  scene interaction zones, `SceneTransition`, dynamic map sprite bounds, tests
+  and this handoff) on top of the Phase 8A.1 changes. Nothing was staged,
+  committed or pushed by the agent.
 
 ## How to use this document
 
@@ -677,6 +681,94 @@ documents with this codebase; it changed documentation only.
   by a manual device playthrough. `BattleScreen`'s `/battle` route and the HUD
   region label still read the starting definition (`widget.definition`) rather
   than the engine's live region.
+
+### Phase 8B.1 — Bakery, Café and Sans Shop interiors (uncommitted)
+
+Walking up to the Bakery, Café or Sans Shop door in Pathmere now shows an
+**Enter** prompt; confirming it fades into a hand-authored interior with
+full perimeter/furniture collision, and the interior's exit mat fades back to
+the exact doorway facing down. Saving inside an interior and tapping
+**CONTINUE** restores the player inside it, because `RegionChanged` already
+drives `currentRegionIdProvider` and the region catalog resolves the region.
+
+- **Registration:** `pubspec.yaml` registers `assets/maps/interiors/`, and
+  `pathmereRegionAssetPaths` gains `pathmere_bakery`, `pathmere_cafe` and
+  `pathmere_sans_shop` (`assets/maps/interiors/*_world.json`). The world files
+  use the `_world` suffix because `bakery.json`/`cafe.json`/`sans.json` are
+  LibreSprite atlas metadata and are not read at runtime.
+- **Zone contract:** `WorldInteractionZone` keeps its dialogue constructor and
+  adds `WorldInteractionZone.scene(...)` with `targetRegionId`,
+  `targetEntryPoint` and an optional `facing` (default `down`). The class still
+  lives in `lib/features/exploration/domain/` and is pure Dart;
+  `isSceneTransition` states which kind it is and `dialogueId` is `null` for a
+  scene zone. `facing` reuses `WorldNpcFacing` so the exploration domain gains
+  no new enum and no character-feature import.
+- **Codec (schema v1, no bump):** `dialogueId`, `targetRegionId`,
+  `targetEntryPoint` and `targetFacing` are all optional in JSON, and every
+  existing document still parses. The kinds are mutually exclusive: declaring
+  both reports `ambiguous_zone_target`, declaring neither reports
+  `missing_zone_target`, and a partial scene zone reports the usual
+  `missing_field` on `$.interactionZones[i].targetRegionId` or
+  `...targetEntryPoint.y`. An unknown `targetFacing` value reports
+  `invalid_value` at `$.interactionZones[i].targetFacing`.
+- **Event and command:** `InteractionAvailable.dialogueId` is now nullable and
+  the event carries `targetRegionId` plus `isSceneTransition`, so the UI can
+  tell a content prompt from a door. `ActivateInteractionZone(triggerId)` is
+  the new command; `GameScreen` sends it for a scene zone and keeps opening the
+  dialogue itself for a dialogue zone, so widgets still never touch components.
+- **One transition path:** new `lib/game/scene/scene_transition.dart`
+  (`targetWorldId`, `entryPoint`, `facing`). `_updateSceneExits()` builds one
+  from a `SceneEdgeLink` (facing from the edge) and the new
+  `_activateInteractionZone()` builds one from the authored zone (facing from
+  the zone); both call `_beginSceneTransition(SceneTransition)`, so the fade,
+  the black-frame swap, entrance validation, NPC respawn, tracker rebuild and
+  `RegionChanged` are shared rather than duplicated. `_activeLink` became
+  `_pendingTransition`. A dialogue zone's command is ignored by the engine, and
+  a command arriving during a fade is ignored.
+- **Dynamic map bounds:** `_mountWorldArt()` now sizes and positions the map
+  sprite from `definition.bounds` instead of the hardcoded 1600x1200 at
+  `(-800, -600)`, which was what let a 310x226 interior render at the wrong
+  scale and offset. The development world and both villages are unaffected
+  because their bounds already were 1600x1200.
+- **Village content:** `pathmere_village_1.json` adds `bakery_door`
+  `{-395, -166, 52x36}`, `cafe_door` `{59, -140, 64x34}` and `sans_shop_door`
+  `{-572, -143, 64x36}`, each flush with its building's south face, clear of
+  every solid (the bakery zone is 52 wide to clear the lamp post at
+  `x -338..-309`), targeting the matching interior at the interior spawn with
+  `targetFacing: up`. Doorways were measured from `Village_1.png`.
+- **Interior content:** `bakery_world.json` (310x226, spawn `(0, 60)`,
+  `bakery_exit` at `{-30, 62, 44x30}`), `cafe_world.json` (317x237, spawn
+  `(70, 40)`, `cafe_exit` at `{34, 30, 46x32}`) and `sans_world.json` (455x236,
+  spawn `(75, 45)`, `sans_shop_exit` at `{50, 55, 50x32}`). Each world covers
+  the art's black margins with perimeter solids, blocks the counters, shelves,
+  freezers, tables and seating with furniture solids, leaves the exit corridor
+  open, and returns to the village doorway that enters it. Spawns put the body
+  centre inside the exit zone, so the **Exit** prompt is offered on arrival.
+- **Tests (551 -> 582):** scene-zone validation and XOR invariants
+  (`world_interaction_zone_test`), door-zone parsing plus
+  `ambiguous_zone_target` / `missing_zone_target` / invalid facing / partial
+  entry point (`world_definition_interaction_zones_test`), catalog bounds and
+  interior display names (`asset_world_definition_repository_test`), the new
+  `pathmere_interiors_test` (bounds, spawn body, exit-zone/solid clearance,
+  two-way village link, exit-entry clearance and body-BFS reachability),
+  Village_1 door geometry/clearance plus door-zone reachability
+  (`pathmere_world_definition_test`), and two widget tests:
+  `door_transition_test` (real Village_1 -> bakery -> Village_1 round trip with
+  `RegionChanged`, 310x226 map sprite, entry at `(0, 60)` facing up, exit at
+  `(-363, -140)` facing down, and a dialogue-zone command doing nothing) and
+  `game_screen_door_test` (Enter button -> interior -> Exit button, and the
+  welcome sign still opening dialogue). `echoes_game_map_test` now asserts the
+  sprite follows the world bounds instead of 1600x1200.
+- **Validation:** `dart format --output=none --set-exit-if-changed lib test`
+  0 changed (222 files), `flutter analyze` 0 issues, `flutter test` 582 passed,
+  `flutter build apk --debug` succeeded.
+- **Limitations:** the interiors were verified by unit tests and engine/widget
+  tests driving the fade and swap, not by a manual device playthrough, and the
+  map art was not inspected on screen. The HUD still shows the starting
+  definition's `Pathmere — …` pill (and `/battle` still reads
+  `widget.definition`) after entering an interior, because the region label was
+  not part of this phase. Interiors have no NPCs, so `pathmereNpcCharacterIds`
+  is unchanged.
 
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 

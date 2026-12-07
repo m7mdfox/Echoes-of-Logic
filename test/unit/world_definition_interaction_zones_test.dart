@@ -5,6 +5,7 @@ import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.d
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_npc_facing.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,6 +36,20 @@ void main() {
     },
     'dialogueId': 'welcome_dialogue',
     'promptLabel': 'Read sign',
+  };
+
+  Map<String, Object?> doorZoneJson() => <String, Object?>{
+    'id': 'bakery_door',
+    'bounds': <String, Object?>{
+      'left': -395,
+      'top': -166,
+      'width': 52,
+      'height': 36,
+    },
+    'promptLabel': 'Enter',
+    'targetRegionId': 'pathmere_bakery',
+    'targetEntryPoint': <String, Object?>{'x': 0, 'y': 60},
+    'targetFacing': 'up',
   };
 
   ContentFailure decodeFailure(String source) {
@@ -109,6 +124,115 @@ void main() {
       source: jsonEncode(blankPrompt),
       code: 'invalid_value',
       path: r'$.interactionZones[0].promptLabel',
+    );
+  });
+
+  test('parses scene zones with an entry point and arrival facing', () {
+    final definition = codec.decode(
+      jsonEncode(baseJson(interactionZones: <Object?>[doorZoneJson()])),
+    );
+
+    final zone = definition.interactionZones.single;
+    expect(zone.id, 'bakery_door');
+    expect(zone.dialogueId, isNull);
+    expect(zone.isSceneTransition, isTrue);
+    expect(zone.targetRegionId, 'pathmere_bakery');
+    expect(zone.targetEntryPoint, const WorldPoint(x: 0, y: 60));
+    expect(zone.facing, WorldNpcFacing.up);
+    expect(zone.promptLabel, 'Enter');
+    expect(zone.bounds.width, closeTo(52, 1e-9));
+  });
+
+  test('defaults a scene zone arrival facing to down', () {
+    final json = baseJson(interactionZones: <Object?>[doorZoneJson()]);
+    final zone =
+        (json['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    zone.remove('targetFacing');
+
+    final definition = codec.decode(jsonEncode(json));
+    expect(definition.interactionZones.single.facing, WorldNpcFacing.down);
+  });
+
+  test('rejects a zone that declares both destinations', () {
+    final json = baseJson(interactionZones: <Object?>[doorZoneJson()]);
+    final zone =
+        (json['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    zone['dialogueId'] = 'welcome_dialogue';
+
+    expectFailure(
+      source: jsonEncode(json),
+      code: 'ambiguous_zone_target',
+      path: r'$.interactionZones[0]',
+    );
+  });
+
+  test('rejects a zone that declares no destination', () {
+    final json = baseJson(interactionZones: <Object?>[doorZoneJson()]);
+    final zone =
+        (json['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    zone.remove('targetRegionId');
+    zone.remove('targetEntryPoint');
+    zone.remove('targetFacing');
+
+    expectFailure(
+      source: jsonEncode(json),
+      code: 'missing_zone_target',
+      path: r'$.interactionZones[0]',
+    );
+  });
+
+  test('reports a scene zone whose region is missing', () {
+    final json = baseJson(interactionZones: <Object?>[doorZoneJson()]);
+    final zone =
+        (json['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    zone.remove('targetRegionId');
+
+    expectFailure(
+      source: jsonEncode(json),
+      code: 'missing_field',
+      path: r'$.interactionZones[0].targetRegionId',
+    );
+  });
+
+  test('rejects an invalid arrival facing', () {
+    final json = baseJson(interactionZones: <Object?>[doorZoneJson()]);
+    final zone =
+        (json['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    zone['targetFacing'] = 'north';
+
+    expectFailure(
+      source: jsonEncode(json),
+      code: 'invalid_value',
+      path: r'$.interactionZones[0].targetFacing',
+    );
+  });
+
+  test('rejects an incomplete entry point or blank target region', () {
+    final missing = baseJson(interactionZones: <Object?>[doorZoneJson()]);
+    final missingZone =
+        (missing['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    (missingZone['targetEntryPoint'] as Map<String, Object?>).remove('y');
+    expectFailure(
+      source: jsonEncode(missing),
+      code: 'missing_field',
+      path: r'$.interactionZones[0].targetEntryPoint.y',
+    );
+
+    final blank = baseJson(interactionZones: <Object?>[doorZoneJson()]);
+    final blankZone =
+        (blank['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    blankZone['targetRegionId'] = '   ';
+    expectFailure(
+      source: jsonEncode(blank),
+      code: 'invalid_value',
+      path: r'$.interactionZones[0].targetRegionId',
     );
   });
 

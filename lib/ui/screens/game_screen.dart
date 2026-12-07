@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/loaders/asset_scene_loader.dart';
 import '../../app/providers/game_providers.dart';
+import '../../core/commands/game_command.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
@@ -305,6 +306,26 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     _inventoryController.replaceAll(stacks);
   }
 
+  /// Runs the Interact action for [interaction].
+  ///
+  /// A scene zone asks the engine to change world, so the engine stays the only
+  /// owner of transitions; a dialogue zone opens its sequence here. The prompt
+  /// is not cleared locally: the engine reports `InteractionUnavailable` when
+  /// the zone is left or the world is swapped.
+  void _activateInteraction(InteractionAvailable interaction) {
+    if (interaction.isSceneTransition) {
+      ref
+          .read(gameCommandBusProvider)
+          .send(ActivateInteractionZone(triggerId: interaction.triggerId));
+      return;
+    }
+    final dialogueId = interaction.dialogueId;
+    if (dialogueId == null) {
+      return;
+    }
+    ref.read(dialogueControllerProvider.notifier).open(dialogueId);
+  }
+
   void _onGameEvent(GameEvent event) {
     if (!mounted) {
       return;
@@ -452,9 +473,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
                 padding: const EdgeInsets.only(right: 24, bottom: 20),
                 child: FilledButton.icon(
                   key: const Key('interact-button'),
-                  onPressed: () => ref
-                      .read(dialogueControllerProvider.notifier)
-                      .open(activeInteraction.dialogueId),
+                  onPressed: () => _activateInteraction(activeInteraction),
                   icon: const Icon(Icons.chat_bubble_outline),
                   label: Text(activeInteraction.promptLabel),
                 ),

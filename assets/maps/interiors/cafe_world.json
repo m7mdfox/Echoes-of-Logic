@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "id": "pathmere_cafe",
+  "displayName": "Pathmere Café",
+  "bounds": {
+    "width": 317,
+    "height": 237
+  },
+  "spawn": {
+    "x": 70,
+    "y": 40
+  },
+  "solidAreas": [
+    {
+      "left": -158.5,
+      "top": -118.5,
+      "width": 317,
+      "height": 9
+    },
+    {
+      "left": -158.5,
+      "top": -109.5,
+      "width": 8,
+      "height": 228
+    },
+    {
+      "left": 149.5,
+      "top": -109.5,
+      "width": 9,
+      "height": 228
+    },
+    {
+      "left": 18,
+      "top": -109.5,
+      "width": 131,
+      "height": 81
+    },
+    {
+      "left": -150.5,
+      "top": 70.5,
+      "width": 190,
+      "height": 48
+    },
+    {
+      "left": 99.5,
+      "top": 70.5,
+      "width": 50,
+      "height": 48
+    },
+    {
+      "left": 39.5,
+      "top": 100.5,
+      "width": 60,
+      "height": 18
+    },
+    {
+      "left": -150,
+      "top": -64,
+      "width": 90,
+      "height": 34
+    },
+    {
+      "left": -120.5,
+      "top": -28.5,
+      "width": 44,
+      "height": 44
+    },
+    {
+      "left": -35.5,
+      "top": -33.5,
+      "width": 44,
+      "height": 44
+    },
+    {
+      "left": -83.5,
+      "top": 16,
+      "width": 44,
+      "height": 44
+    }
+  ],
+  "interactionZones": [
+    {
+      "id": "cafe_exit",
+      "bounds": {
+        "left": 34,
+        "top": 30,
+        "width": 46,
+        "height": 32
+      },
+      "promptLabel": "Exit",
+      "targetRegionId": "pathmere_village_1",
+      "targetEntryPoint": {
+        "x": 91,
+        "y": -128
+      },
+      "targetFacing": "down"
+    }
+  ],
+  "backgroundImageAsset": "assets/maps/interiors/cafe.png"
+}

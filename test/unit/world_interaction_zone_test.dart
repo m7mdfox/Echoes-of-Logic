@@ -1,5 +1,6 @@
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_npc_facing.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,6 +17,21 @@ void main() {
     bounds: bounds ?? box(),
     dialogueId: dialogueId,
     promptLabel: promptLabel,
+  );
+
+  WorldInteractionZone sceneZone({
+    String id = 'bakery_door',
+    String targetRegionId = 'pathmere_bakery',
+    WorldPoint targetEntryPoint = const WorldPoint(x: 0, y: 60),
+    String promptLabel = 'Enter',
+    WorldNpcFacing facing = WorldNpcFacing.up,
+  }) => WorldInteractionZone.scene(
+    id: id,
+    bounds: box(),
+    targetRegionId: targetRegionId,
+    targetEntryPoint: targetEntryPoint,
+    promptLabel: promptLabel,
+    facing: facing,
   );
 
   test('stores trimmed identity fields and its bounds', () {
@@ -45,5 +61,56 @@ void main() {
     expect(() => zone(id: '   '), throwsArgumentError);
     expect(() => zone(dialogueId: '   '), throwsArgumentError);
     expect(() => zone(promptLabel: '   '), throwsArgumentError);
+  });
+
+  test('dialogue zones have a dialogue target and no scene target', () {
+    final result = zone();
+
+    expect(result.dialogueId, 'pathmere_welcome_sign');
+    expect(result.targetRegionId, isNull);
+    expect(result.targetEntryPoint, isNull);
+    expect(result.isSceneTransition, isFalse);
+  });
+
+  test('scene zones carry a region, entry point and facing', () {
+    final result = sceneZone(
+      id: '  bakery_door  ',
+      targetRegionId: '  pathmere_bakery  ',
+      targetEntryPoint: const WorldPoint(x: 1, y: 2),
+      promptLabel: '  Enter  ',
+    );
+
+    expect(result.id, 'bakery_door');
+    expect(result.targetRegionId, 'pathmere_bakery');
+    expect(result.targetEntryPoint, const WorldPoint(x: 1, y: 2));
+    expect(result.promptLabel, 'Enter');
+    expect(result.facing, WorldNpcFacing.up);
+    expect(result.dialogueId, isNull);
+    expect(result.isSceneTransition, isTrue);
+    expect(result.bounds, box());
+  });
+
+  test('scene zones default their arrival facing to down', () {
+    final result = WorldInteractionZone.scene(
+      id: 'bakery_exit',
+      bounds: box(),
+      targetRegionId: 'pathmere_village_1',
+      targetEntryPoint: const WorldPoint(x: -363, y: -140),
+      promptLabel: 'Exit',
+    );
+
+    expect(result.facing, WorldNpcFacing.down);
+  });
+
+  test('scene zones reject blank targets and non-finite entry points', () {
+    expect(() => sceneZone(id: '   '), throwsArgumentError);
+    expect(() => sceneZone(promptLabel: '   '), throwsArgumentError);
+    expect(() => sceneZone(targetRegionId: '   '), throwsArgumentError);
+    expect(
+      () => sceneZone(
+        targetEntryPoint: const WorldPoint(x: double.infinity, y: 0),
+      ),
+      throwsArgumentError,
+    );
   });
 }

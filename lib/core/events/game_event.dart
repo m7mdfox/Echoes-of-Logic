@@ -22,17 +22,30 @@ final class GameLoadFailed extends GameEvent {
 /// The player entered an interaction zone.
 ///
 /// The payload is plain data: the UI uses [dialogueId] to load content and
-/// [promptLabel] to label the Interact action. No Flame component is exposed.
+/// [promptLabel] to label the Interact action. A scene zone instead carries
+/// [targetRegionId]; the UI then asks the engine to perform the transition with
+/// `ActivateInteractionZone` rather than opening a dialogue. No Flame component
+/// is exposed.
 final class InteractionAvailable extends GameEvent {
   const InteractionAvailable({
     required this.triggerId,
-    required this.dialogueId,
     required this.promptLabel,
+    this.dialogueId,
+    this.targetRegionId,
   });
 
   final String triggerId;
-  final String dialogueId;
+
+  /// Dialogue opened by the zone, or `null` for a scene zone.
+  final String? dialogueId;
+
+  /// Region the zone transitions to, or `null` for a dialogue zone.
+  final String? targetRegionId;
+
   final String promptLabel;
+
+  /// Whether activating the zone changes the active world.
+  bool get isSceneTransition => targetRegionId != null;
 }
 
 /// The player left the interaction zone identified by [triggerId].

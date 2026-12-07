@@ -73,11 +73,84 @@ void main() {
       expect(overlapsSolid, isFalse);
     });
 
-    test('is the outer entrance: one sign zone and no NPCs', () {
-      expect(definition.interactionZones, hasLength(1));
-      expect(definition.interactionZones.single.id, 'pathmere_welcome_sign');
+    test('authors the sign zone plus one door zone per shop', () {
+      expect(definition.interactionZones.map((zone) => zone.id), <String>[
+        'pathmere_welcome_sign',
+        'bakery_door',
+        'cafe_door',
+        'sans_shop_door',
+      ]);
       expect(definition.npcPlacements, isEmpty);
     });
+
+    test(
+      'door zones are walkable, clear of solids and enter the interiors',
+      () {
+        bool overlapsSolid(WorldInteractionZone zone) =>
+            definition.solidAreas.any(
+              (solid) =>
+                  zone.bounds.left < solid.right &&
+                  zone.bounds.right > solid.left &&
+                  zone.bounds.top < solid.bottom &&
+                  zone.bounds.bottom > solid.top,
+            );
+
+        final doors = definition.interactionZones
+            .where((zone) => zone.isSceneTransition)
+            .toList();
+        expect(doors.map((zone) => zone.id), <String>[
+          'bakery_door',
+          'cafe_door',
+          'sans_shop_door',
+        ]);
+
+        const expected = <String, (String, double, double, double, double)>{
+          // region, left, top, width, height
+          'bakery_door': ('pathmere_bakery', -395, -166, 52, 36),
+          'cafe_door': ('pathmere_cafe', 59, -140, 64, 34),
+          'sans_shop_door': ('pathmere_sans_shop', -572, -143, 64, 36),
+        };
+
+        for (final door in doors) {
+          final (regionId, left, top, width, height) = expected[door.id]!;
+          expect(door.dialogueId, isNull, reason: door.id);
+          expect(door.targetRegionId, regionId, reason: door.id);
+          expect(door.promptLabel, 'Enter', reason: door.id);
+          expect(door.facing, WorldNpcFacing.up, reason: door.id);
+          expect(door.targetEntryPoint, isNotNull, reason: door.id);
+          expect(door.bounds.left, closeTo(left, 1e-9), reason: door.id);
+          expect(door.bounds.top, closeTo(top, 1e-9), reason: door.id);
+          expect(door.bounds.width, closeTo(width, 1e-9), reason: door.id);
+          expect(door.bounds.height, closeTo(height, 1e-9), reason: door.id);
+          expect(overlapsSolid(door), isFalse, reason: door.id);
+          expect(
+            definition.bounds.contains(door.targetEntryPoint!),
+            isTrue,
+            reason: door.id,
+          );
+        }
+
+        // Each door sits in front of its own building's footprint.
+        expect(
+          definition.interactionZones
+              .firstWhere((zone) => zone.id == 'bakery_door')
+              .targetEntryPoint,
+          const WorldPoint(x: 0, y: 60),
+        );
+        expect(
+          definition.interactionZones
+              .firstWhere((zone) => zone.id == 'cafe_door')
+              .targetEntryPoint,
+          const WorldPoint(x: 70, y: 40),
+        );
+        expect(
+          definition.interactionZones
+              .firstWhere((zone) => zone.id == 'sans_shop_door')
+              .targetEntryPoint,
+          const WorldPoint(x: 75, y: 45),
+        );
+      },
+    );
 
     test('real Aster and Nia idle assets load and decode', () async {
       final animationRepository = AssetCharacterAnimationRepository(
@@ -251,6 +324,9 @@ void main() {
         const WorldPoint(x: 622, y: -63), // welcome-sign forecourt
         const WorldPoint(x: 0, y: -320), // north field between cottages
         const WorldPoint(x: 0, y: 200), // south field
+        const WorldPoint(x: -369, y: -148), // bakery door
+        const WorldPoint(x: 91, y: -123), // cafe door
+        const WorldPoint(x: -540, y: -125), // Sans shop door
       ]) {
         expect(
           reachable(target),

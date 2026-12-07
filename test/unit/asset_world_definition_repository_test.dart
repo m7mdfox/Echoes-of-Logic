@@ -37,16 +37,51 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AssetWorldDefinitionRepository', () {
-    test('loads every region in the catalog by its id', () async {
+    test(
+      'loads every region in the catalog with its authored bounds',
+      () async {
+        final repository = AssetWorldDefinitionRepository(
+          textSource: const _FileTextSource(),
+        );
+
+        const expectedSize = <String, (double, double)>{
+          'pathmere_village_1': (1600, 1200),
+          'pathmere_village_2': (1600, 1200),
+          'pathmere_bakery': (310, 226),
+          'pathmere_cafe': (317, 237),
+          'pathmere_sans_shop': (455, 236),
+        };
+        expect(pathmereRegionAssetPaths.keys, expectedSize.keys);
+
+        for (final entry in expectedSize.entries) {
+          final definition = await repository.loadWorldDefinition(entry.key);
+          expect(definition.id, entry.key);
+          expect(definition.bounds.width, closeTo(entry.value.$1, 1e-9));
+          expect(definition.bounds.height, closeTo(entry.value.$2, 1e-9));
+        }
+      },
+    );
+
+    test('loads the three interiors by id with their display names', () async {
       final repository = AssetWorldDefinitionRepository(
         textSource: const _FileTextSource(),
       );
 
-      for (final regionId in pathmereRegionAssetPaths.keys) {
-        final definition = await repository.loadWorldDefinition(regionId);
-        expect(definition.id, regionId);
-        expect(definition.bounds.width, closeTo(1600, 1e-9));
-        expect(definition.bounds.height, closeTo(1200, 1e-9));
+      const expectedNames = <String, String>{
+        'pathmere_bakery': 'Pathmere Bakery',
+        'pathmere_cafe': 'Pathmere Café',
+        'pathmere_sans_shop': "Sans's Shop",
+      };
+
+      for (final entry in expectedNames.entries) {
+        final definition = await repository.loadWorldDefinition(entry.key);
+        expect(definition.displayName, entry.value);
+        expect(definition.interactionZones, hasLength(1));
+        expect(definition.interactionZones.single.isSceneTransition, isTrue);
+        expect(
+          definition.backgroundImageAsset,
+          startsWith('assets/maps/interiors/'),
+        );
       }
     });
 

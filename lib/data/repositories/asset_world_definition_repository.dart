@@ -17,6 +17,14 @@ const String pathmereVillageWorldAssetPath =
 const String pathmereVillage2WorldAssetPath =
     'assets/maps/regions/pathmere/pathmere_village_2.json';
 
+/// Asset paths of the three Pathmere shop interiors.
+const String pathmereBakeryWorldAssetPath =
+    'assets/maps/interiors/bakery_world.json';
+const String pathmereCafeWorldAssetPath =
+    'assets/maps/interiors/cafe_world.json';
+const String pathmereSansShopWorldAssetPath =
+    'assets/maps/interiors/sans_world.json';
+
 /// Every playable region and the world definition asset that authors it.
 ///
 /// This is the single region catalog: the repository resolves `Continue` and
@@ -25,6 +33,9 @@ const String pathmereVillage2WorldAssetPath =
 const Map<String, String> pathmereRegionAssetPaths = <String, String>{
   'pathmere_village_1': pathmereVillageWorldAssetPath,
   'pathmere_village_2': pathmereVillage2WorldAssetPath,
+  'pathmere_bakery': pathmereBakeryWorldAssetPath,
+  'pathmere_cafe': pathmereCafeWorldAssetPath,
+  'pathmere_sans_shop': pathmereSansShopWorldAssetPath,
 };
 
 /// NPC characters that can appear in a Pathmere region.

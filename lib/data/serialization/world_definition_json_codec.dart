@@ -50,7 +50,11 @@ final class WorldDefinitionJsonCodec {
     'bounds',
     'dialogueId',
     'promptLabel',
+    'targetRegionId',
+    'targetEntryPoint',
+    'targetFacing',
   ];
+  static const List<String> _zoneEntryPointFields = <String>['x', 'y'];
   static const List<String> _interactionBoundsFields = <String>[
     'left',
     'top',
@@ -193,15 +197,53 @@ final class WorldDefinitionJsonCodec {
         readJsonObjectField(map, 'bounds', itemPath),
         '$itemPath.bounds',
       );
-      final dialogueId = readJsonString(map, 'dialogueId', itemPath);
       final promptLabel = readJsonString(map, 'promptLabel', itemPath);
+
+      // A zone has exactly one destination: the fields of the other kind are
+      // rejected, so half-authored zones cannot silently do the wrong thing.
+      final hasDialogue = map.containsKey('dialogueId');
+      final hasTarget =
+          map.containsKey('targetRegionId') ||
+          map.containsKey('targetEntryPoint') ||
+          map.containsKey('targetFacing');
+      if (hasDialogue == hasTarget) {
+        throw ContentFailure(
+          hasDialogue
+              ? '$itemPath: must not declare both "dialogueId" and a scene target'
+              : '$itemPath: must declare either "dialogueId" or "targetRegionId"',
+          code: hasDialogue ? 'ambiguous_zone_target' : 'missing_zone_target',
+        );
+      }
+
       try {
+        if (hasDialogue) {
+          zones.add(
+            WorldInteractionZone(
+              id: id,
+              bounds: bounds,
+              dialogueId: readJsonString(map, 'dialogueId', itemPath),
+              promptLabel: promptLabel,
+            ),
+          );
+          continue;
+        }
+
+        final targetRegionId = readJsonString(map, 'targetRegionId', itemPath);
+        final entryPath = jsonChildPath(itemPath, 'targetEntryPoint');
+        final entryMap = readJsonObjectField(map, 'targetEntryPoint', itemPath);
+        rejectUnknownJsonFields(entryMap, _zoneEntryPointFields, entryPath);
+        final entryPoint = WorldPoint(
+          x: readJsonNumber(entryMap, 'x', entryPath),
+          y: readJsonNumber(entryMap, 'y', entryPath),
+        );
         zones.add(
-          WorldInteractionZone(
+          WorldInteractionZone.scene(
             id: id,
             bounds: bounds,
-            dialogueId: dialogueId,
+            targetRegionId: targetRegionId,
+            targetEntryPoint: entryPoint,
             promptLabel: promptLabel,
+            facing: _decodeZoneFacing(map, itemPath),
           ),
         );
       } on ArgumentError catch (error) {
@@ -209,6 +251,25 @@ final class WorldDefinitionJsonCodec {
       }
     }
     return zones;
+  }
+
+  /// Reads the optional arrival facing of a scene zone, defaulting to `down`.
+  WorldNpcFacing _decodeZoneFacing(Map<String, Object?> map, String itemPath) {
+    if (!map.containsKey('targetFacing')) {
+      return WorldNpcFacing.down;
+    }
+    final facingPath = jsonChildPath(itemPath, 'targetFacing');
+    final facingText = readJsonString(map, 'targetFacing', itemPath).trim();
+    for (final facing in WorldNpcFacing.values) {
+      if (facing.name == facingText) {
+        return facing;
+      }
+    }
+    throw ContentFailure(
+      '$facingPath: expected one of '
+      '${WorldNpcFacing.values.map((facing) => facing.name).join(', ')}',
+      code: 'invalid_value',
+    );
   }
 
   List<WorldNpcPlacement> _decodeNpcPlacements(List<Object?> values) {
@@ -307,6 +368,8 @@ final class WorldDefinitionJsonCodec {
         'id' => '$itemPath.id',
         'dialogueId' => '$itemPath.dialogueId',
         'promptLabel' => '$itemPath.promptLabel',
+        'targetRegionId' => '$itemPath.targetRegionId',
+        'targetEntryPoint' => '$itemPath.targetEntryPoint',
         _ => itemPath,
       };
 

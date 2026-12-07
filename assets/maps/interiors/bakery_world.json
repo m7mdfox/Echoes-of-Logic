@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "pathmere_bakery",
+  "displayName": "Pathmere Bakery",
+  "bounds": {
+    "width": 310,
+    "height": 226
+  },
+  "spawn": {
+    "x": 0,
+    "y": 60
+  },
+  "solidAreas": [
+    {
+      "left": -155,
+      "top": -113,
+      "width": 310,
+      "height": 33
+    },
+    {
+      "left": -155,
+      "top": -80,
+      "width": 53,
+      "height": 193
+    },
+    {
+      "left": 98,
+      "top": -80,
+      "width": 57,
+      "height": 193
+    },
+    {
+      "left": -102,
+      "top": -80,
+      "width": 119,
+      "height": 119
+    },
+    {
+      "left": 17,
+      "top": -80,
+      "width": 81,
+      "height": 84
+    },
+    {
+      "left": -102,
+      "top": 74,
+      "width": 72,
+      "height": 39
+    },
+    {
+      "left": 14,
+      "top": 74,
+      "width": 84,
+      "height": 39
+    }
+  ],
+  "interactionZones": [
+    {
+      "id": "bakery_exit",
+      "bounds": {
+        "left": -30,
+        "top": 62,
+        "width": 44,
+        "height": 30
+      },
+      "promptLabel": "Exit",
+      "targetRegionId": "pathmere_village_1",
+      "targetEntryPoint": {
+        "x": -363,
+        "y": -140
+      },
+      "targetFacing": "down"
+    }
+  ],
+  "backgroundImageAsset": "assets/maps/interiors/bakery.png"
+}
