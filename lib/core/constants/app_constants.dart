@@ -7,7 +7,7 @@ abstract final class AppConstants {
   ///
   /// Documentation copy: no gameplay logic branches on this value. Update it
   /// with the handoff entry when a phase changes what the repository ships.
-  static const String phaseLabel = 'Phase 9A · Overworld Enemy Encounters';
+  static const String phaseLabel = 'Phase 10 · Offline-First Cloud & Community';
 
   /// Region the game starts in when no save is being continued.
   ///

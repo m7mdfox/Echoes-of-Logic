@@ -2,6 +2,14 @@
 
 ```
 echoes_of_logic/
+├── backend/
+│   ├── bin/
+│   ├── lib/src/
+│   ├── test/
+│   ├── Dockerfile
+│   └── docker-compose.yml
+├── infra/aws/
+│   └── Terraform modules + README.md
 ├── assets/
 │   ├── images/
 │   │   ├── characters/protagonist/{animations/body/{attack,idle,walk},animation/combat}/
@@ -28,9 +36,9 @@ echoes_of_logic/
 ├── lib/
 │   ├── main.dart
 │   ├── app/{app.dart,loaders,providers,router}/
-│   ├── core/{commands,constants,errors,events,extensions,utils}/
+│   ├── core/{commands,constants,crypto,errors,events,extensions,filters,utils}/
 │   ├── game/{camera,characters,collision,combat,components,effects,input,interaction,movement,scene,world}/
-│   ├── features/{characters,combat,dialogue,exploration,inventory,quests,save}/
+│   ├── features/{characters,combat,dialogue,exploration,inventory,online,quests,save}/
 │   ├── features/{abilities,navigation_map,progression,puzzles,status_effects}/ (reserved)
 │   ├── data/{database,repositories,serialization,services}/
 │   ├── services/{assets,audio}/
@@ -133,7 +141,9 @@ Dependency-free primitives shared across layers.
 
 - `commands/` — `GameCommand` contract, `GameCommandBus` and `MovementGate`.
 - `constants/` — app metadata, route paths and save schema version.
+- `crypto/` — `SaveEnvelopeCodec` (XOR/base64 + SHA-256) for cloud save envelopes.
 - `errors/` — sealed `AppFailure` hierarchy used across layer boundaries.
+- `filters/` — `Pegi7ContentFilter` for PEGI-7 safety checks.
 - `events/` — `GameEvent` contract and `GameEventBus`.
 - `extensions/` — small Dart extensions (reserved).
 - `utils/` — pure helpers (reserved).
@@ -192,6 +202,7 @@ Populated roots:
 | `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
 | `combat` | `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, `CombatEngine`, `DodgeSimulation`, the `debugCorruptedNodeEncounter` fixture, `encounterForEnemyId` (registry) and `CombatController` |
 | `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
+| `online` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
 
 Still reserved (`.gitkeep` only): `abilities`, `navigation_map`, `progression`,
 `puzzles`, `status_effects`.
@@ -211,8 +222,8 @@ Shared persistence and content infrastructure.
 - `datasources/` — local/remote data access (reserved).
 - `repositories/` — `AssetWorldDefinitionRepository`,
   `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`,
-  `AssetDialogueRepository`, `AssetQuestRepository` and
-  `DriftSaveRepository`.
+  `AssetDialogueRepository`, `AssetQuestRepository`,
+  `DriftSaveRepository` and `DriftOfflineSyncRepository`.
 - `serialization/` — `WorldDefinitionJsonCodec`,
   `CharacterAnimationManifestJsonCodec`, `AsepriteAtlasJsonCodec`,
   `DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec` and the shared
@@ -235,7 +246,7 @@ Platform capabilities behind interfaces.
 
 Flutter presentation shared by features.
 
-- `screens/` — top-level routes (`home`, `game`, `battle`, `not_found`).
+- `screens/` — top-level routes (`home`, `game`, `battle`, `online_hub`, `not_found`).
 - `theme/` — colors and `ThemeData`.
 - `overlays/` — `overworld_hud_overlay.dart`, `dialogue_overlay.dart`,
   `inventory_overlay.dart`.
@@ -257,8 +268,8 @@ Flutter presentation shared by features.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 613 tests across 231 formatted Dart files, all passing
-(Phase 9A.1). Drift tests open `SaveDatabase` on
+The suite runs 636 Flutter tests across 231 formatted Dart files, plus 15
+backend tests, all passing (Phase 10). Drift tests open `SaveDatabase` on
 `NativeDatabase.memory()`, so no file or platform channel is needed.
 
 ## `docs/`

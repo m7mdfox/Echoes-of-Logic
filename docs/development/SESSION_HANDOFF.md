@@ -1,12 +1,14 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 10C — Flutter Online Hub UI: Account/Parental Consent, Cloud Sync & Community Hub)
+Last updated: 2026-12-07 (Phase 10D — Sync README, architecture docs, handoff, and AppConstants.phaseLabel to Phase 10)
 
 - Branch: `main`.
-- Latest commit: `9fbc4667529f04950d2ee2ffe2d454a9cea78893` — Phase 10B
-  (Flutter client online services, offline-first sync queue & checksum validation).
-- Phase 10C work is uncommitted: OnlineHubScreen, HomeScreen entry point,
-  routing, widget tests; no backend/infra changes.
+- Latest commit: `f2f221fb02af82a82fffd889890300f1178e861b` — Phase 10C
+  (OnlineHubScreen for account/parental consent, cloud save sync, and PEGI-7
+  community).
+- Phase 10D work is uncommitted: documentation/constant sync only; no gameplay
+  or architecture code changed. Validation baseline: 636 Flutter tests + 15
+  backend tests.
 
 - Branch: `main`.
 - Latest commit: `540488a` — Phase 8B.3 (live interior and region HUD labels).
