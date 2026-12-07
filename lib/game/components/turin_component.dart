@@ -50,7 +50,7 @@ class TurinComponent extends PositionComponent {
 
   final Vector2 Function() _readProtagonistPosition;
   final CharacterFacing Function() _readProtagonistFacing;
-  final PlayerCollisionResolver _collisionResolver;
+  PlayerCollisionResolver _collisionResolver;
   final double _followDistance;
   final double _followSpeed;
   final double _stopDistance;
@@ -75,6 +75,11 @@ class TurinComponent extends PositionComponent {
 
   /// Current facing direction, retained while stationary.
   CharacterFacing get currentFacing => _facing;
+
+  /// Replaces the collision resolver after the active world changes.
+  void updateCollisionResolver(PlayerCollisionResolver resolver) {
+    _collisionResolver = resolver;
+  }
 
   /// World-space collision body, positioned around Turin's feet.
   ///

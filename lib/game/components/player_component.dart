@@ -51,7 +51,7 @@ class PlayerComponent extends PositionComponent {
 
   final PlayerMovement _movement;
   final Vector2 Function() _readInput;
-  final PlayerCollisionResolver _collisionResolver;
+  PlayerCollisionResolver _collisionResolver;
   final Vector2 _collisionBodySize;
   final Vector2 _collisionBodyOffset;
 
@@ -89,6 +89,24 @@ class PlayerComponent extends PositionComponent {
   final Paint _eyePaint = Paint()..color = const Color(0xFF101820);
   final Paint _beltPaint = Paint()..color = _beltColor;
   final Paint _devicePaint = Paint()..color = _deviceColor;
+
+  /// Sets the facing used to select the idle/walk animation.
+  ///
+  /// Used when a scene transition places the player with a fixed direction;
+  /// the next update selects the matching animation without changing the
+  /// character itself.
+  void face(CharacterFacing facing) {
+    if (_facing == facing) {
+      return;
+    }
+    _facing = facing;
+    _currentKey = null;
+  }
+
+  /// Replaces the collision resolver after the active world changes.
+  void updateCollisionResolver(PlayerCollisionResolver resolver) {
+    _collisionResolver = resolver;
+  }
 
   /// Current world-space collision body, positioned around the feet.
   Rect get collisionBody {

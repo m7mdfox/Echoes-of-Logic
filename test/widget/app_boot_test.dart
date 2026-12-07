@@ -1,39 +1,39 @@
 import 'package:echoes_of_logic/app/app.dart';
-import 'package:echoes_of_logic/app/providers/game_providers.dart';
-import 'package:echoes_of_logic/core/constants/app_constants.dart';
+import 'package:echoes_of_logic/ui/widgets/opening_sequence.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/fake_save_repository.dart';
-
 void main() {
-  testWidgets('boots to the home screen with the phase milestone', (
+  testWidgets('plays the opening sequence and reveals the main menu', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        // The home screen asks whether a local save exists; keep the real
-        // SQLite file out of the test.
-        overrides: [
-          saveRepositoryProvider.overrideWithValue(FakeSaveRepository()),
-        ],
-        child: const EchoesOfLogicApp(),
-      ),
-    );
+    await tester.pumpWidget(const ProviderScope(child: EchoesOfLogicApp()));
+    await tester.pump(const Duration(milliseconds: 1200));
+
+    expect(find.text('Made by:'), findsOneWidget);
+    expect(find.textContaining('Mohammed Mostafa'), findsOneWidget);
+
+    // The soundtrack is started as the app launches, so the provider is live.
+    expect(find.byType(OpeningSequence), findsOneWidget);
+
+    // Each opening card holds the screen for roughly four seconds.
+    await tester.pump(const Duration(milliseconds: 3400));
+    expect(find.byKey(OpeningSequence.inspirationKey), findsOneWidget);
+    expect(find.text('Inspired from:'), findsOneWidget);
+    expect(find.text('By Toby Fox'), findsOneWidget);
+    expect(find.text('Made by:'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 3900));
+    expect(find.byKey(OpeningSequence.oneshotKey), findsOneWidget);
+    expect(find.byKey(OpeningSequence.inspirationKey), findsNothing);
+    expect(find.text('Inspired from:'), findsOneWidget);
+    expect(find.text('By Future Cat'), findsOneWidget);
+    expect(find.text('By Toby Fox'), findsNothing);
+
     await tester.pumpAndSettle();
 
+    expect(find.byType(OpeningSequence), findsNothing);
     expect(find.text('ECHOES OF LOGIC'), findsOneWidget);
-    expect(find.text('A 2D top-down pixel-art RPG'), findsOneWidget);
-    expect(find.text(AppConstants.phaseLabel), findsOneWidget);
-    expect(find.text('ENTER PATHMERE'), findsOneWidget);
-    expect(
-      find.text(
-        'Explore Pathmere Village and uncover the secrets of the '
-        'World of Computing.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('OPEN ENGINE SHELL'), findsNothing);
-    expect(find.text('No gameplay implemented yet'), findsNothing);
+    expect(find.text('START GAME'), findsOneWidget);
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +16,7 @@ class EchoesOfLogicApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    unawaited(ref.read(openingSoundtrackProvider).start());
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(

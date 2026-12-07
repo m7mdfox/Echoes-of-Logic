@@ -19,10 +19,12 @@ import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_repository.dart';
 import '../../features/save/domain/save_repository.dart';
 import '../../game/characters/character_animation_resources_loader.dart';
+import '../../game/scene/scene_loader.dart';
 import '../../game/world/map_image_loader.dart';
 import '../../services/assets/asset_text_source.dart';
 import '../loaders/asset_character_animation_resources_loader.dart';
 import '../loaders/asset_map_image_loader.dart';
+import '../loaders/asset_scene_loader.dart';
 
 /// Single application-scoped channel for engine-to-application events.
 ///
@@ -136,6 +138,17 @@ final dialogueRepositoryProvider = Provider<DialogueRepository>(
 final worldDefinitionProvider = FutureProvider<WorldDefinition>(
   (ref) => ref.watch(worldDefinitionRepositoryProvider).loadWorldDefinition(),
   retry: (retryCount, error) => null,
+);
+
+/// Loads a destination scene when the engine switches worlds at runtime.
+///
+/// The engine only sees the [SceneLoader] contract; asset paths, decoding and
+/// image loading stay in the composition layer.
+final sceneLoaderProvider = Provider<SceneLoader>(
+  (ref) => AssetSceneLoader(
+    textSource: const RootBundleAssetTextSource(),
+    mapImageLoader: ref.watch(mapImageLoaderProvider),
+  ),
 );
 
 /// Loads the protagonist's runtime animation resources for the game.

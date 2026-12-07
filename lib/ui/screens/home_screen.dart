@@ -1,116 +1,298 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:video_player/video_player.dart';
 
-import '../../core/constants/app_constants.dart';
+import '../../app/providers/app_providers.dart';
+import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_routes.dart';
 import '../../features/save/application/save_controller.dart';
 import '../theme/app_theme.dart';
+import '../theme/pixel_text.dart';
+import '../widgets/opening_sequence.dart';
 
-/// Landing screen: the entry point into the overworld.
+/// Main menu, preceded by the twelve-second opening sequence on first launch.
 ///
-/// It proves theming, Riverpod bootstrapping and GoRouter navigation, and its
-/// actions route into the game screen, which loads Pathmere Village. When a
-/// local save exists it offers CONTINUE above the new-game entry; it owns no
-/// gameplay state itself.
-class HomeScreen extends ConsumerWidget {
+/// The three title cards take four seconds each; the looping menu video fades in
+/// as the last card leaves and the title and START GAME button follow over the
+/// final half second. The opening is remembered in
+/// [openingSequenceCompletedProvider] so returning from the game does not replay
+/// it. The soundtrack keeps playing through the opening and the menu until
+/// START GAME is pressed.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
-    final hasSave = ref.watch(hasSaveProvider).value ?? false;
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with SingleTickerProviderStateMixin {
+  static const double _introSeconds = OpeningSequence.durationSeconds;
+
+  late final AnimationController _intro;
+  VideoPlayerController? _video;
+  bool _videoReady = false;
+  bool _showIntro = false;
+  bool _starting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(
+      vsync: this,
+      duration: Duration(seconds: _introSeconds.round()),
+    );
+    _showIntro = !ref.read(openingSequenceCompletedProvider);
+    if (_showIntro) {
+      _intro.forward().whenComplete(_finishIntro);
+    }
+    unawaited(_loadVideo());
+  }
+
+  Future<void> _loadVideo() async {
+    final controller = VideoPlayerController.asset(
+      AppAssets.menuVideo,
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
+    _video = controller;
+    try {
+      await controller.initialize();
+      if (!mounted) {
+        return;
+      }
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      await controller.play();
+      if (!mounted) {
+        return;
+      }
+      setState(() => _videoReady = true);
+    } catch (_) {
+      // Playback unavailable on this host: the menu stays on black.
+    }
+  }
+
+  void _finishIntro() {
+    if (!mounted) {
+      return;
+    }
+    ref.read(openingSequenceCompletedProvider.notifier).complete();
+    setState(() => _showIntro = false);
+  }
+
+  Future<void> _handleStart() async {
+    if (_starting || _showIntro) {
+      return;
+    }
+    setState(() => _starting = true);
+    await ref.read(saveControllerProvider.notifier).startNewGame();
+    await ref.read(openingSoundtrackProvider).fadeOut();
+    if (!mounted) {
+      return;
+    }
+    context.go(AppRoutes.game);
+  }
+
+  double get _introSecondsNow =>
+      _showIntro ? _intro.value * _introSeconds : _introSeconds;
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    final video = _video;
+    _video = null;
+    if (video != null) {
+      unawaited(
+        video.dispose().then<void>(
+          (_) {},
+          onError: (Object _, StackTrace _) {},
+        ),
+      );
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final videoOpacity = _showIntro
+        ? openingRamp(
+            _introSecondsNow,
+            OpeningSequence.menuRevealSeconds,
+            _introSeconds,
+          )
+        : 1.0;
+    final menuOpacity = _showIntro
+        ? openingRamp(
+            _introSecondsNow,
+            OpeningSequence.menuChromeSeconds,
+            _introSeconds,
+          )
+        : 1.0;
 
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              const Spacer(flex: 2),
-              Text(
-                AppConstants.appName.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: textTheme.displayLarge,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                AppConstants.tagline,
-                textAlign: TextAlign.center,
-                style: textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                AppConstants.phaseLabel,
-                textAlign: TextAlign.center,
-                style: textTheme.bodySmall,
-              ),
-              const Spacer(flex: 2),
-              if (hasSave) ...<Widget>[
-                FilledButton.icon(
-                  key: const Key('continue-button'),
-                  onPressed: () => _continue(context, ref),
-                  icon: const Icon(Icons.play_arrow, size: 18),
-                  label: const Text('CONTINUE'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  key: const Key('enter-pathmere-button'),
-                  onPressed: () => _startNewGame(context, ref),
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('ENTER PATHMERE'),
-                ),
-              ] else
-                FilledButton.icon(
-                  key: const Key('enter-pathmere-button'),
-                  onPressed: () => _startNewGame(context, ref),
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('ENTER PATHMERE'),
-                ),
-              const SizedBox(height: 14),
-              Text(
-                'Explore Pathmere Village and uncover the secrets of the '
-                'World of Computing.',
-                textAlign: TextAlign.center,
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.mist.withValues(alpha: 0.6),
-                ),
-              ),
-              const Spacer(),
-            ],
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          AnimatedBuilder(
+            animation: _intro,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                _MenuVideo(controller: _video, ready: _videoReady),
+                const _MenuScrim(),
+              ],
+            ),
+            builder: (context, child) =>
+                Opacity(opacity: videoOpacity, child: child),
           ),
+          AnimatedBuilder(
+            animation: _intro,
+            builder: (context, _) => Center(
+              child: IgnorePointer(
+                ignoring: _showIntro || _starting,
+                child: Opacity(
+                  opacity: menuOpacity,
+                  child: _MenuContent(onStart: () => unawaited(_handleStart())),
+                ),
+              ),
+            ),
+          ),
+          if (_showIntro)
+            Positioned.fill(child: OpeningSequence(timeline: _intro)),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _starting ? 1 : 0,
+                duration: const Duration(milliseconds: 600),
+                child: const ColoredBox(color: Colors.black),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuVideo extends StatelessWidget {
+  const _MenuVideo({required this.controller, required this.ready});
+
+  final VideoPlayerController? controller;
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) {
+    final video = controller;
+    if (video == null || !ready) {
+      return const ColoredBox(color: Colors.black);
+    }
+    final size = video.value.size;
+
+    return ClipRect(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: size.width,
+          height: size.height,
+          child: VideoPlayer(video),
         ),
       ),
     );
   }
+}
 
-  Future<void> _continue(BuildContext context, WidgetRef ref) async {
-    final restored = await ref
-        .read(saveControllerProvider.notifier)
-        .prepareContinue();
-    if (!context.mounted) {
-      return;
-    }
-    if (restored) {
-      context.go(AppRoutes.game);
-      return;
-    }
-    final status = ref.read(saveControllerProvider);
-    if (status.phase == SavePhase.failed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(status.message ?? 'The save could not be read.'),
+/// Darkens the top and bottom of the video so the title and button stay legible.
+class _MenuScrim extends StatelessWidget {
+  const _MenuScrim();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            Color(0xB3000000),
+            Color(0x00000000),
+            Color(0xD9000000),
+          ],
+          stops: <double>[0, 0.45, 1],
         ),
-      );
-    }
+      ),
+    );
   }
+}
 
-  Future<void> _startNewGame(BuildContext context, WidgetRef ref) async {
-    await ref.read(saveControllerProvider.notifier).startNewGame();
-    if (!context.mounted) {
-      return;
-    }
-    context.go(AppRoutes.game);
+class _MenuContent extends StatelessWidget {
+  const _MenuContent({required this.onStart});
+
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'ECHOES OF LOGIC',
+              textAlign: TextAlign.center,
+              style: PixelText.of(
+                size: 30,
+                color: AppColors.parchment,
+                letterSpacing: 4,
+                height: 1.2,
+              ),
+            ),
+          ),
+          const SizedBox(height: 40),
+          _StartButton(onPressed: onStart),
+        ],
+      ),
+    );
+  }
+}
+
+class _StartButton extends StatelessWidget {
+  const _StartButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        border: Border.all(color: AppColors.parchment, width: 3),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('start-game-button'),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 18),
+            child: Text(
+              'START GAME',
+              style: PixelText.of(
+                size: 14,
+                color: AppColors.parchment,
+                letterSpacing: 2,
+                height: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

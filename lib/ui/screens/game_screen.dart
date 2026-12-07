@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/loaders/asset_scene_loader.dart';
 import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
@@ -210,6 +211,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           initialPlayerPosition: restore == null
               ? null
               : WorldPoint(x: restore.playerX, y: restore.playerY),
+          sceneLoader: ref.read(sceneLoaderProvider),
+          sceneLinks: pathmereSceneLinks,
         );
       } catch (_) {
         mapImage?.dispose();
