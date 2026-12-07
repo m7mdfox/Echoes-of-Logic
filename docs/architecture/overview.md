@@ -12,9 +12,10 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 8B.1
+This document describes the architecture as implemented through Phase 9A.1
 (turn-based combat, connected Pathmere regions, enterable shop interiors and
-scene transitions). Sections that are still planned say so explicitly.
+scene transitions, and overworld enemy encounters). Sections that are still
+planned say so explicitly.
 
 ## Layers
 
@@ -116,7 +117,9 @@ falls back to the authored spawn when the restored position is blocked.
 scene swap, so `SaveController` records the region the player is really in and a
 save taken inside the bakery reopens there. `DodgeCompleted` reports a finished
 dodge run as plain numbers (hits taken, duration) for `CombatController` to
-apply. `_WorldGameViewState` subscribes with
+apply. `EnemyEncounterTriggered` reports an overworld contact (placement id,
+enemy id) so `GameScreen` can start the battle and resolve the enemy from the
+popped `CombatPhase`. `_WorldGameViewState` subscribes with
 `eventBus.events.listen(_onGameEvent)` and folds each event into widget state.
 
 New events (combat started, and similar simulation notifications) are added as
@@ -134,13 +137,27 @@ NPC character once and transfers ownership to the game. Collision remains
 ordinary `WorldSolidArea` geometry (the NPC feet footprints), not component
 state.
 
+World enemies are declarative too. `WorldDefinition.enemyPlacements` holds
+validated `WorldEnemyPlacement` values (id, enemy id, world position,
+`WorldSize` hitbox, display name), and `EchoesGame` spawns one procedural
+`OverworldEnemyComponent` (`lib/game/components/overworld_enemy_component.dart`)
+per placement. The codec parses an optional `"enemies"` root array
+(`$.enemies[i]`); each entry needs `id`, `enemyId`, `x`/`y` and `width`/
+`height`. On first body-overlap, `EchoesGame` emits `EnemyEncounterTriggered`
+(placement id, enemy id) and suppresses repeats until the engagement resolves.
+`ResolveOverworldEnemy` removes a defeated placement for the session or re-arms
+an undefeated one only once the body leaves its footprint, so there is no
+re-trigger loop and no teleport. `encounterForEnemyId`
+(`lib/features/combat/domain/encounter_registry.dart`) resolves an enemy id to a
+fresh `CombatState`, and `CombatController.startEncounterById` drives it.
+
 ### UI → engine
 
 UI-originated intent travels the other way through `lib/core/commands/`:
 
 | Type | Responsibility |
 | --- | --- |
-| `GameCommand` | Sealed command contract: `SetPlayerMovementEnabled` gates player input, and `ActivateInteractionZone` asks the engine to perform a scene zone's world change. |
+| `GameCommand` | Sealed command contract: `SetPlayerMovementEnabled` gates player input, `ActivateInteractionZone` asks the engine to perform a scene zone's world change, and `ResolveOverworldEnemy` tells the engine to remove or re-arm an overworld enemy after a battle. |
 | `GameCommandBus` | Broadcast channel; `EchoesGame` subscribes and applies commands. |
 | `MovementGate` | Coordinates pauses from independent owners and sends a command only on the 0 -> 1 and 1 -> 0 transitions. |
 
@@ -165,12 +182,12 @@ state.
 
 | Feature | Layers | Responsibility |
 | --- | --- | --- |
-| `exploration` | `domain` | World definition, bounds, solids, interaction zones, NPC placements, spawn validation |
+| `exploration` | `domain` | World definition, bounds, solids, interaction zones, NPC placements, enemy placements (`WorldEnemyPlacement`, `WorldSize`), spawn validation |
 | `characters` | `domain` | Animation manifests, atlases, requirements, facings, portraits |
 | `dialogue` | `domain`, `application` | Dialogue sequences, repository contract, `DialogueController` |
 | `quests` | `domain`, `application` | `QuestDefinition`, steps, progress, repository contract, `QuestController` |
 | `inventory` | `domain`, `application` | Items, stacks, effects, `ItemCatalog`, `InventoryController` |
-| `combat` | `domain`, `application` | `CombatEngine`, `DodgeSimulation`, combat stats/state/actions, `CombatController` |
+| `combat` | `domain`, `application` | `CombatEngine`, `DodgeSimulation`, combat stats/state/actions, `encounterForEnemyId` registry, `CombatController` |
 | `save` | `domain`, `application` | `GameSaveSnapshot`, `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController` |
 
 Each feature exposes only its domain contracts and presentation providers.
@@ -361,8 +378,11 @@ renders and times.
   through `MovementGate` while mounted, hosts the arena during `enemyDodge` and
   applies results; `BattleHud` renders HP/Stamina/Spare bars, the four action
   buttons, the SKILL menu and the terminal banners. `GameScreen` adds a
-  `kDebugMode`-only **TEST BATTLE** button, which is the only encounter source
-  today.
+  `kDebugMode`-only **TEST BATTLE** button, and overworld contact with a
+  `WorldEnemyPlacement` (the Corrupted Node in Pathmere Village 2) now opens
+  the same `/battle` route; `BattleScreen._returnToPathmere` pops the terminal
+  `CombatPhase` so `GameScreen` can resolve the enemy (victory or spare
+  removes it for the session, anything else re-arms it on exit).
 
 ## Resolved foundation versions
 

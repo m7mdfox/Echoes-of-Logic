@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 9A.1 — overworld enemy encounters)
+Last updated: 2026-12-07 (Phase 9A.2 — doc and constant sync)
 
 - Branch: `main`.
 - Latest commit: `540488a` — Phase 8B.3 (live interior and region HUD labels).
@@ -15,12 +15,11 @@ Last updated: 2026-12-07 (Phase 9A.1 — overworld enemy encounters)
   collision solids, the opening sequence, the menu video and the soundtrack.
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 9A.1 (overworld enemy
-  encounters: a `corrupted_node` placement in `pathmere_village_2.json`,
-  contact detection in `EchoesGame`, battle navigation with terminal-outcome
-  handoff, session-scoped removal/re-arm, plus tests and doc sync). Phase 8B.3
-  is committed as `540488a`. Nothing was staged, committed or pushed by the
-  agent.
+- Working tree: **modified and uncommitted** — Phase 9A.2 (AppConstants.phaseLabel
+  set to `Phase 9A · Overworld Enemy Encounters`, architecture overview and
+  handoff sync; 613 passing tests across 231 formatted files). Phase 9A.1 is
+  committed as `6a949bacb06ad1b5e42409fef94ca2bb0a45e4ff`. Nothing was staged,
+  committed or pushed by the agent.
 
 ## How to use this document
 
@@ -682,7 +681,26 @@ documents with this codebase; it changed documentation only.
   region label still read the starting definition (`widget.definition`) rather
   than the engine's live region.
 
-### Phase 9A.1 — Overworld enemy encounters (uncommitted)
+### Phase 9A.2 — AppConstants.phaseLabel and architecture doc sync (uncommitted)
+
+Documentation and constant sync on top of the Phase 9A.1 commit. No gameplay,
+engine, asset or test behaviour changed.
+
+- `AppConstants.phaseLabel` updated from `Phase 8B · Combat, Regions &
+  Interiors` to `Phase 9A · Overworld Enemy Encounters` (HomeScreen copy only;
+  nothing branches on it). `app_boot_test.dart` passes unchanged.
+- `docs/architecture/overview.md` now describes the implementation through
+  Phase 9A.1: `WorldEnemyPlacement`/`WorldSize`, optional `"enemies"` parsing
+  in `WorldDefinitionJsonCodec`, `encounterForEnemyId`, `OverworldEnemyComponent`,
+  the `EnemyEncounterTriggered` event, the `ResolveOverworldEnemy` command, and
+  `BattleScreen` returning terminal `CombatPhase` outcomes to `GameScreen`.
+  Feature-module and command-table rows updated accordingly.
+- Baseline confirmed: 613 passing tests across 231 formatted Dart files.
+- Validation: `dart format --output=none --set-exit-if-changed lib test` 0
+  changed, `flutter analyze` 0 issues, `flutter test` 613 passed,
+  `flutter build apk --debug` succeeded.
+
+### Phase 9A.1 — Overworld enemy encounters (`6a949bacb06ad1b5e42409fef94ca2bb0a45e4ff`)
 
 Walking into the Corrupted Node in Pathmere Village 2 now launches
 `BattleScreen` against Corrupted Node. Victory or a spare removes the node for
