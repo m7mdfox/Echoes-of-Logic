@@ -1,21 +1,13 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 8B.3 — live interior and region HUD labels)
+Last updated: 2026-12-07 (Phase 9A.1 — overworld enemy encounters)
 
 - Branch: `main`.
-- Latest commit: `e8d2b39` —
-  `docs: sync README, architecture docs, handoff, and phaseLabel to Phase 8B`
-  (Phase 8B.2, documentation only). It sits on top of `8d2c88d` —
-  `feat(interiors): add Bakery, Cafe, and Sans Shop interiors with door
-  Enter/Exit transitions`, the Phase 8B.1 implementation (24 files: three
-  interior worlds, Village_1 door zones, the scene-zone contract, unified
-  `SceneTransition`, dynamic map bounds, tests and the handoff entry) — which
-  followed `9713efd` — `part of the interiors(cafe,bajery,sans shop)`, adding
-  `assets/maps/interiors/{bakery,cafe,sans}.png` (310x226, 317x237, 455x236)
-  with their LibreSprite atlas JSONs and touching `opening_sequence.dart`,
-  `app_boot_test.dart` and `pubspec.lock` — which in turn followed `52747c9`
-  (Phase 8A.1), `3ab6541` (Phase 7A.1) and the `75b15a2` merge bringing in
-  `0cb882b` (`updating map`) and `eb12f9b` (`fixed map`).
+- Latest commit: `540488a` — Phase 8B.3 (live interior and region HUD labels).
+  It sits on top of `e8d2b39` (Phase 8B.2, documentation only), `8d2c88d`
+  (Phase 8B.1, Bakery/Café/Sans Shop interiors), `52747c9` (Phase 8A.1),
+  `3ab6541` (Phase 7A.1) and the `75b15a2` merge bringing in `0cb882b`
+  (`updating map`) and `eb12f9b` (`fixed map`).
 - `0cb882b` is the commit that first added runtime region transitions and is
   recorded here for the first time: `SceneEdgeLink`, `SceneFade` /
   `SceneFadeOverlay`, `SceneLoader` / `AssetSceneLoader`, the engine's edge-exit
@@ -23,10 +15,12 @@ Last updated: 2026-12-07 (Phase 8B.3 — live interior and region HUD labels)
   collision solids, the opening sequence, the menu video and the soundtrack.
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 8B.3 (live region labels on
-  `RegionChanged`, HUD wiring and tests plus this handoff entry). Phases 8B.1 and
-  8B.2 are committed as `8d2c88d` and `e8d2b39`. Nothing was staged, committed or
-  pushed by the agent.
+- Working tree: **modified and uncommitted** — Phase 9A.1 (overworld enemy
+  encounters: a `corrupted_node` placement in `pathmere_village_2.json`,
+  contact detection in `EchoesGame`, battle navigation with terminal-outcome
+  handoff, session-scoped removal/re-arm, plus tests and doc sync). Phase 8B.3
+  is committed as `540488a`. Nothing was staged, committed or pushed by the
+  agent.
 
 ## How to use this document
 
@@ -688,7 +682,51 @@ documents with this codebase; it changed documentation only.
   region label still read the starting definition (`widget.definition`) rather
   than the engine's live region.
 
-### Phase 8B.3 — Live interior and region HUD labels (uncommitted)
+### Phase 9A.1 — Overworld enemy encounters (uncommitted)
+
+Walking into the Corrupted Node in Pathmere Village 2 now launches
+`BattleScreen` against Corrupted Node. Victory or a spare removes the node for
+the session; defeat or escape re-arms it only after the player steps clear.
+
+- **Placement:** `pathmere_village_2.json` gains an `enemies` array with one
+  entry — `plaza_corrupted_node` at `(0, -100)`, enemy id `corrupted_node`,
+  36x36 hitbox, display name `Corrupted Node`.
+- **Domain:** new pure-Dart `WorldSize` and `WorldEnemyPlacement` (hitbox
+  `Rect`/`Offset` from `dart:ui` per the placement contract, with a doc note),
+  plus `WorldDefinition.enemyPlacements` (unmodifiable, duplicate-id and
+  bounds/solid-overlap validation) and an optional `"enemies"` root field in
+  `WorldDefinitionJsonCodec` (path `$.enemies[i]`).
+- **Registry:** `encounterForEnemyId` in
+  `lib/features/combat/domain/encounter_registry.dart` resolves `corrupted_node`
+  to a fresh `CombatState` (encounter id `pathmere_corrupted_node`) built from
+  the shared `pathmerePlayerStats`/`pathmereSkills` now exposed by
+  `combat_fixtures.dart` (debug encounter behaviour unchanged);
+  `CombatController.startEncounterById` drives it.
+- **Engine:** `EchoesGame` keeps `_enemies`, `_defeatedPlacementIds`,
+  `_engagedPlacementId` and `_rearmOnExitPlacementId`; `_spawnEnemies` mounts a
+  procedural `OverworldEnemyComponent` (priority 6) per placement, and
+  `_updateEnemyContact` emits `EnemyEncounterTriggered` on first overlap,
+  suppressing repeats until the engagement resolves. `ResolveOverworldEnemy`
+  removes a defeated placement and clears the session set, or re-arms an
+  undefeated one only once the body leaves the footprint (no teleport, no
+  re-trigger loop).
+- **UI:** `GameScreen._onGameEvent` handles `EnemyEncounterTriggered` and
+  `_startOverworldEncounter` starts the encounter, pushes `/battle`, then
+  resolves the enemy from the popped `CombatPhase` (victory or spared =>
+  defeated). `BattleScreen._returnToPathmere` now pops with the captured
+  outcome instead of dropping it. A routerless mount (widget tests) resolves as
+  not defeated instead of crashing.
+- **Events/commands:** new `EnemyEncounterTriggered` event and
+  `ResolveOverworldEnemy` command.
+- **Tests (583 -> 613):** `world_enemy_placement_test.dart`,
+  `encounter_registry_test.dart`, `pathmere_village_2_enemies_test.dart`,
+  `echoes_game_enemy_test.dart`, `game_screen_encounter_test.dart`.
+- **Validation:** `dart format` 0 changed (231 files), `flutter analyze` 0
+  issues, `flutter test` 613 passed, `flutter build apk --debug` succeeded.
+- **Limitations:** no enemy PNG (procedural component); no SQLite persistence;
+  no JSON enemy catalog beyond the single placement.
+
+### Phase 8B.3 — Live interior and region HUD labels (`540488a`)
 
 Entering a shop now renames the overworld HUD pill. Before this, the pill always
 read the starting definition, so standing in the bakery still said `Pathmere`.

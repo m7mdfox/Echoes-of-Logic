@@ -101,16 +101,29 @@ final EnemyDefinition corruptedNode = EnemyDefinition(
   attackPatterns: <AttackPatternDefinition>[_logicRain, _crossCheck],
 );
 
+/// Party statistics used by every Pathmere encounter in this slice.
+///
+/// Shared so the debug battle and authored overworld encounters start from the
+/// same numbers instead of drifting apart.
+final PlayerCombatStats pathmerePlayerStats = PlayerCombatStats(
+  hp: 20,
+  maxHp: 20,
+  stamina: 20,
+  maxStamina: 20,
+);
+
+/// Skills offered to the player in Pathmere encounters.
+final List<CombatSkillDefinition> pathmereSkills =
+    List<CombatSkillDefinition>.unmodifiable(<CombatSkillDefinition>[
+      _basicStrike,
+      _logicPulse,
+    ]);
+
 /// The deterministic encounter used by the Phase 7A.1 debug battle.
 final CombatState debugCorruptedNodeEncounter = const CombatEngine()
     .startEncounter(
       encounterId: 'debug_corrupted_node',
       enemy: corruptedNode,
-      playerStats: PlayerCombatStats(
-        hp: 20,
-        maxHp: 20,
-        stamina: 20,
-        maxStamina: 20,
-      ),
-      skills: <CombatSkillDefinition>[_basicStrike, _logicPulse],
+      playerStats: pathmerePlayerStats,
+      skills: pathmereSkills,
     );

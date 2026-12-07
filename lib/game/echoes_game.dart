@@ -21,6 +21,7 @@ import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
 import 'components/npc_component.dart';
+import 'components/overworld_enemy_component.dart';
 import 'components/player_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
@@ -117,6 +118,22 @@ class EchoesGame extends FlameGame {
   late PlayerCollisionResolver _collisionResolver;
   late InteractionProximityTracker _interactionTracker;
   final List<NpcComponent> _npcs = <NpcComponent>[];
+  final List<OverworldEnemyComponent> _enemies = <OverworldEnemyComponent>[];
+
+  /// Placements already removed for the active session, by placement id. Kept
+  /// across scene swaps so a shop door cannot respawn a defeated node.
+  final Set<String> _defeatedPlacementIds = <String>{};
+
+  /// The enemy whose battle is currently the application's responsibility, if
+  /// any. Contact is not reported again until it is resolved, which is what
+  /// stops the trigger from firing every frame while a battle is open.
+  String? _engagedPlacementId;
+
+  /// A placement the player must step clear of before it can trigger again.
+  ///
+  /// Set when a battle ends without defeating the enemy, so a loss or an
+  /// abandoned fight cannot immediately re-open the battle on the same spot.
+  String? _rearmOnExitPlacementId;
   StreamSubscription<GameCommand>? _commandSubscription;
   bool _movementEnabled = true;
   bool _readyEmitted = false;
@@ -192,6 +209,7 @@ class EchoesGame extends FlameGame {
       }
 
       _spawnNpcs();
+      _spawnEnemies();
 
       camera.viewfinder.zoom = _cameraZoom;
       camera.follow(player, snap: true);
@@ -246,6 +264,7 @@ class EchoesGame extends FlameGame {
     }
 
     _reportPosition(player, dt);
+    _updateEnemyContact(player);
 
     final center = player.collisionBody.center;
     final transition = _interactionTracker.update(
@@ -393,6 +412,7 @@ class EchoesGame extends FlameGame {
     _rebuildInteractionTracker();
     _mountWorldArt();
     _spawnNpcs();
+    _spawnEnemies();
     _attachCameraClamp();
 
     // The player and companion components are reused, so animations and input
@@ -507,6 +527,98 @@ class EchoesGame extends FlameGame {
     }
   }
 
+  /// Mounts one component per unresolved authored enemy in the active world.
+  ///
+  /// Enemies mount after NPCs so their draw priority decides the stacking, and
+  /// placements defeated earlier in the session stay absent after a swap.
+  void _spawnEnemies() {
+    for (final enemy in _enemies) {
+      enemy.removeFromParent();
+    }
+    _enemies.clear();
+    _engagedPlacementId = null;
+    _rearmOnExitPlacementId = null;
+    for (final placement in _worldDefinition.enemyPlacements) {
+      if (_defeatedPlacementIds.contains(placement.id)) {
+        continue;
+      }
+      final enemy = OverworldEnemyComponent(placement: placement);
+      _enemies.add(enemy);
+      world.add(enemy);
+    }
+  }
+
+  /// Reports contact with an overworld enemy exactly once per engagement.
+  ///
+  /// Contact is suppressed while a scene transition or a battle is already in
+  /// flight, and a placement that ended an unresolved fight only triggers again
+  /// after the player has stepped clear of it once.
+  void _updateEnemyContact(PlayerComponent player) {
+    if (_transitionActive) {
+      return;
+    }
+    final body = player.collisionBody;
+
+    final rearmId = _rearmOnExitPlacementId;
+    if (rearmId != null && !_touches(body, rearmId)) {
+      _rearmOnExitPlacementId = null;
+    }
+    if (_engagedPlacementId != null) {
+      return;
+    }
+
+    for (final enemy in _enemies) {
+      if (!body.overlaps(enemy.hitboxRect)) {
+        continue;
+      }
+      if (_rearmOnExitPlacementId == enemy.placement.id) {
+        continue;
+      }
+      _engagedPlacementId = enemy.placement.id;
+      _rearmOnExitPlacementId = null;
+      _eventBus.emit(
+        EnemyEncounterTriggered(
+          placementId: enemy.placement.id,
+          enemyId: enemy.placement.enemyId,
+        ),
+      );
+      return;
+    }
+  }
+
+  bool _touches(Rect body, String placementId) {
+    for (final enemy in _enemies) {
+      if (enemy.placement.id == placementId &&
+          body.overlaps(enemy.hitboxRect)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Applies the outcome of a battle to the overworld enemy that started it.
+  void _resolveOverworldEnemy(ResolveOverworldEnemy command) {
+    if (command.defeated) {
+      _defeatedPlacementIds.add(command.placementId);
+      for (final enemy in _enemies) {
+        if (enemy.placement.id == command.placementId) {
+          enemy.removeFromParent();
+        }
+      }
+      _enemies.removeWhere(
+        (enemy) => enemy.placement.id == command.placementId,
+      );
+      _engagedPlacementId = null;
+      _rearmOnExitPlacementId = null;
+      return;
+    }
+
+    if (_engagedPlacementId == command.placementId) {
+      _engagedPlacementId = null;
+    }
+    _rearmOnExitPlacementId = command.placementId;
+  }
+
   void _configureGeometry(WorldDefinition definition) {
     _worldBounds = toGameWorldBounds(definition);
     _solidObstacleBounds = toSolidObstacleRects(definition);
@@ -608,6 +720,10 @@ class EchoesGame extends FlameGame {
     }
     if (command is ActivateInteractionZone) {
       _activateInteractionZone(command.triggerId);
+      return;
+    }
+    if (command is ResolveOverworldEnemy) {
+      _resolveOverworldEnemy(command);
     }
   }
 

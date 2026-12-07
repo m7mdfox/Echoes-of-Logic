@@ -186,11 +186,11 @@ Populated roots:
 | Feature | Contents |
 | --- | --- |
 | `characters` | Animation domain: manifests, atlases, requirements, facings, portraits, reactions, validation |
-| `exploration` | `WorldDefinition`, bounds, points, solids, interaction zones, `WorldNpcFacing`, `WorldNpcPlacement`, spawn validation, zone lookup |
+| `exploration` | `WorldDefinition`, bounds, points, solids, interaction zones, `WorldNpcFacing`, `WorldNpcPlacement`, `WorldEnemyPlacement`, `WorldSize`, spawn validation, zone lookup |
 | `dialogue` | `DialogueSequence`, `DialogueRepository` and `DialogueController` |
 | `quests` | `QuestDefinition`, `QuestStep`, `QuestProgress`, `QuestStatus`, `QuestRepository` and `QuestController` |
 | `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
-| `combat` | `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, `CombatEngine`, `DodgeSimulation`, the `debugCorruptedNodeEncounter` fixture and `CombatController` |
+| `combat` | `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, `CombatEngine`, `DodgeSimulation`, the `debugCorruptedNodeEncounter` fixture, `encounterForEnemyId` (registry) and `CombatController` |
 | `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
 
 Still reserved (`.gitkeep` only): `abilities`, `navigation_map`, `progression`,
@@ -244,19 +244,21 @@ Flutter presentation shared by features.
 
 ## `test/`
 
-- `unit/` — 62 files: domain rules, codecs, repositories, controllers, buses,
-  the Drift save repository, combat/dodge rules and pure game helpers.
-- `widget/` — 29 files: screens and widgets with Riverpod overrides, including
-  `battle_screen_test.dart`, `door_transition_test.dart` and
-  `scene_transition_test.dart`, which drive the real Pathmere content.
+- `unit/` — 65 files: domain rules, codecs, repositories, controllers, buses,
+  the Drift save repository, combat/dodge rules, enemy placement and encounter
+  registry, and pure game helpers.
+- `widget/` — 31 files: screens and widgets with Riverpod overrides, including
+  `battle_screen_test.dart`, `door_transition_test.dart`,
+  `scene_transition_test.dart`, `echoes_game_enemy_test.dart` and
+  `game_screen_encounter_test.dart`, which drive the real Pathmere content.
 - `support/` — shared test helpers (`character_animation_test_support.dart`,
   `fake_save_repository.dart`).
 - `integration/` — reserved for app-level flows.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 582 tests across 222 formatted Dart files, all passing
-(Phase 8B.1 baseline). Drift tests open `SaveDatabase` on
+The suite runs 613 tests across 231 formatted Dart files, all passing
+(Phase 9A.1). Drift tests open `SaveDatabase` on
 `NativeDatabase.memory()`, so no file or platform channel is needed.
 
 ## `docs/`

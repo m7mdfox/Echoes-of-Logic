@@ -14,6 +14,7 @@ import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
+import '../../features/combat/domain/combat_phase.dart';
 import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_point.dart';
@@ -97,6 +98,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   // then; afterwards they follow the world the player is really in.
   String? _liveDisplayName;
   String? _liveObjectiveLabel;
+
+  /// Whether an overworld encounter has already sent the player to the battle
+  /// route. The engine reports one contact per engagement, but a second event
+  /// must never stack a second battle route.
+  bool _encounterInFlight = false;
 
   Object? _resourceError;
   bool _resourcesLoading = true;
@@ -360,9 +366,73 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           _liveDisplayName = event.displayName;
           _liveObjectiveLabel = event.objectiveLabel;
         });
+      case EnemyEncounterTriggered():
+        unawaited(_startOverworldEncounter(event));
       case DodgeCompleted():
         break;
     }
+  }
+
+  /// Opens the battle an overworld contact asked for, then resolves the enemy.
+  ///
+  /// The encounter content is resolved through the registry before the route is
+  /// pushed, so an unknown enemy id never opens a battle. A victory or a spare
+  /// removes the overworld enemy for the session; anything else (a loss, or
+  /// backing out of the route) leaves it in place and re-arms it so it only
+  /// triggers again once the player steps clear.
+  Future<void> _startOverworldEncounter(EnemyEncounterTriggered event) async {
+    if (_encounterInFlight) {
+      return;
+    }
+    _encounterInFlight = true;
+
+    final started = ref
+        .read(combatControllerProvider.notifier)
+        .startEncounterById(event.enemyId);
+    if (!started) {
+      _encounterInFlight = false;
+      ref
+          .read(gameCommandBusProvider)
+          .send(
+            ResolveOverworldEnemy(
+              placementId: event.placementId,
+              defeated: false,
+            ),
+          );
+      return;
+    }
+
+    // Battle routes require a GoRouter ancestor (always present in the real
+    // app). Widget tests that mount GameScreen without one still exercise the
+    // restore/spawn paths; resolve the enemy as not defeated instead of
+    // crashing so those tests stay focused on their own behaviour.
+    if (GoRouter.maybeOf(context) == null) {
+      _encounterInFlight = false;
+      ref
+          .read(gameCommandBusProvider)
+          .send(
+            ResolveOverworldEnemy(
+              placementId: event.placementId,
+              defeated: false,
+            ),
+          );
+      return;
+    }
+
+    final outcome = await context.push<CombatPhase>(AppRoutes.battle);
+    _encounterInFlight = false;
+    if (!mounted) {
+      return;
+    }
+    ref
+        .read(gameCommandBusProvider)
+        .send(
+          ResolveOverworldEnemy(
+            placementId: event.placementId,
+            defeated:
+                outcome == CombatPhase.victory || outcome == CombatPhase.spared,
+          ),
+        );
   }
 
   @override

@@ -103,6 +103,38 @@ final class RegionChanged extends GameEvent {
   String toString() => 'RegionChanged($regionId, $displayName)';
 }
 
+/// The player's collision body touched an authored overworld enemy.
+///
+/// The engine reports contact once and then waits for a resolve command, so the
+/// application can open a battle without the trigger firing every frame. Only
+/// plain identifiers cross the boundary; the encounter content is resolved by
+/// the application through the combat registry.
+final class EnemyEncounterTriggered extends GameEvent {
+  const EnemyEncounterTriggered({
+    required this.placementId,
+    required this.enemyId,
+  });
+
+  /// Identity of the placement in the active world definition.
+  final String placementId;
+
+  /// Registry key of the encounter the placement starts.
+  final String enemyId;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EnemyEncounterTriggered &&
+          other.placementId == placementId &&
+          other.enemyId == enemyId;
+
+  @override
+  int get hashCode => Object.hash(placementId, enemyId);
+
+  @override
+  String toString() => 'EnemyEncounterTriggered($placementId, $enemyId)';
+}
+
 /// A dodge-box run finished.
 ///
 /// Carries only plain data so the application can apply the result without

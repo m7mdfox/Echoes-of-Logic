@@ -16,8 +16,9 @@ synchronisation planned as a non-essential capability.
 > single save slot stores the live region, player position, item quantities and
 > quest progress (`saveSchemaVersion = 2`), with **SAVE** in the inventory and
 > **CONTINUE** / **ENTER PATHMERE** on the home screen. Enemy and ability JSON
-> catalogs, status effects, item catalog content, overworld encounters, puzzles,
-> audio and cloud synchronisation are still unimplemented.
+> catalogs, status effects, item catalog content, puzzles, audio and cloud
+> synchronisation are still unimplemented. (The Corrupted Node overworld
+> encounter in Pathmere Village 2 now launches battle on contact.)
 
 ## Technology stack
 
@@ -32,7 +33,7 @@ synchronisation planned as a non-essential capability.
 | Cloud synchronisation | Not yet added (future, optional) |
 | Data-driven content | JSON world, character, dialogue, quest and interior content (schema v1 codecs) |
 | Combat | Pure-Dart turn engine plus a Flame dodge-box arena behind a debug encounter trigger |
-| Tests | `flutter_test` — 582 tests across 222 formatted Dart files |
+| Tests | `flutter_test` — 613 tests across 231 formatted Dart files |
 
 Pure-Dart domain contracts cover exploration, dialogue, quest progression and
 combat; Riverpod controllers own application state, and Flame components consume
@@ -164,8 +165,8 @@ Not implemented yet:
 
 - JSON enemy and ability catalogs, status effects, and combat content beyond the
   single in-code debug encounter (no Chapter 1 boss);
-- overworld enemy encounters — **TEST BATTLE** is the only way into battle, and
-  it is compiled out of release builds;
+- a second overworld enemy beyond the single in-code Corrupted Node placement
+  (the **TEST BATTLE** button remains compiled out of release builds);
 - puzzles;
 - item catalog content (the restored catalog is empty, so no item stacks can be
   recreated yet) and item-effect resolution outside combat healing;

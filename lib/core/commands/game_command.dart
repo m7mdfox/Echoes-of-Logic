@@ -40,3 +40,36 @@ final class ActivateInteractionZone extends GameCommand {
   @override
   String toString() => 'ActivateInteractionZone($triggerId)';
 }
+
+/// Resolves the overworld enemy identified by [placementId] after a battle.
+///
+/// A [defeated] enemy stays gone for the active session, so it is removed from
+/// the world. An undefeated one stays in place but is re-armed: it only starts a
+/// battle again once the player has stepped clear of its footprint and returned,
+/// which keeps a lost or abandoned fight from retriggering in a loop.
+final class ResolveOverworldEnemy extends GameCommand {
+  const ResolveOverworldEnemy({
+    required this.placementId,
+    required this.defeated,
+  });
+
+  /// Identity of the placement in the active world definition.
+  final String placementId;
+
+  /// Whether the enemy was removed (victory or spared) rather than escaped.
+  final bool defeated;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ResolveOverworldEnemy &&
+          other.placementId == placementId &&
+          other.defeated == defeated;
+
+  @override
+  int get hashCode => Object.hash(placementId, defeated);
+
+  @override
+  String toString() =>
+      'ResolveOverworldEnemy($placementId, defeated: $defeated)';
+}

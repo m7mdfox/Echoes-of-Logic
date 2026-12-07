@@ -4,10 +4,12 @@ import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/data/serialization/json_reader.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_enemy_placement.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_npc_facing.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_npc_placement.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_size.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_solid_area.dart';
 
 /// Decodes schema version 1 world definition JSON into a [WorldDefinition].
@@ -33,6 +35,7 @@ final class WorldDefinitionJsonCodec {
     'solidAreas',
     'interactionZones',
     'npcs',
+    'enemies',
     'backgroundImageAsset',
     'displayName',
     'objectiveLabel',
@@ -69,6 +72,14 @@ final class WorldDefinitionJsonCodec {
     'displayHeight',
   ];
   static const List<String> _npcPositionFields = <String>['x', 'y'];
+  static const List<String> _enemyFields = <String>[
+    'id',
+    'enemyId',
+    'position',
+    'hitboxSize',
+    'displayName',
+  ];
+  static const List<String> _enemyHitboxFields = <String>['width', 'height'];
 
   /// Decodes [source] into a validated [WorldDefinition].
   WorldDefinition decode(String source) {
@@ -104,6 +115,11 @@ final class WorldDefinitionJsonCodec {
     final npcPlacements = root.containsKey('npcs')
         ? _decodeNpcPlacements(readJsonList(root, 'npcs', jsonDocumentRoot))
         : const <WorldNpcPlacement>[];
+    final enemyPlacements = root.containsKey('enemies')
+        ? _decodeEnemyPlacements(
+            readJsonList(root, 'enemies', jsonDocumentRoot),
+          )
+        : const <WorldEnemyPlacement>[];
     final backgroundImageAsset = root.containsKey('backgroundImageAsset')
         ? readJsonString(root, 'backgroundImageAsset', jsonDocumentRoot)
         : null;
@@ -117,6 +133,7 @@ final class WorldDefinitionJsonCodec {
       solidAreas: solidAreas,
       interactionZones: interactionZones,
       npcPlacements: npcPlacements,
+      enemyPlacements: enemyPlacements,
       backgroundImageAsset: backgroundImageAsset,
       displayName: displayName,
       objectiveLabel: objectiveLabel,
@@ -317,6 +334,72 @@ final class WorldDefinitionJsonCodec {
     return placements;
   }
 
+  List<WorldEnemyPlacement> _decodeEnemyPlacements(List<Object?> values) {
+    const path = r'$.enemies';
+    final placements = <WorldEnemyPlacement>[];
+    for (var index = 0; index < values.length; index++) {
+      final itemPath = '$path[$index]';
+      final map = readJsonObject(values[index], itemPath);
+      rejectUnknownJsonFields(map, _enemyFields, itemPath);
+
+      final id = readJsonString(map, 'id', itemPath);
+      final enemyId = readJsonString(map, 'enemyId', itemPath);
+
+      final positionPath = jsonChildPath(itemPath, 'position');
+      final positionMap = readJsonObjectField(map, 'position', itemPath);
+      rejectUnknownJsonFields(positionMap, _npcPositionFields, positionPath);
+      final position = WorldPoint(
+        x: readJsonNumber(positionMap, 'x', positionPath),
+        y: readJsonNumber(positionMap, 'y', positionPath),
+      );
+
+      final hitboxPath = jsonChildPath(itemPath, 'hitboxSize');
+      final hitboxMap = readJsonObjectField(map, 'hitboxSize', itemPath);
+      rejectUnknownJsonFields(hitboxMap, _enemyHitboxFields, hitboxPath);
+      final WorldSize hitboxSize;
+      try {
+        hitboxSize = WorldSize(
+          width: readJsonNumber(hitboxMap, 'width', hitboxPath),
+          height: readJsonNumber(hitboxMap, 'height', hitboxPath),
+        );
+      } on ArgumentError catch (error) {
+        final dimension = error.name;
+        throw invalidJsonValue(
+          dimension == null ? hitboxPath : '$hitboxPath.$dimension',
+          error,
+        );
+      }
+
+      String? displayName;
+      if (map.containsKey('displayName')) {
+        final label = readJsonString(map, 'displayName', itemPath).trim();
+        if (label.isEmpty) {
+          throw ContentFailure(
+            '${jsonChildPath(itemPath, 'displayName')}: '
+            'expected a non-empty string',
+            code: 'invalid_value',
+          );
+        }
+        displayName = label;
+      }
+
+      try {
+        placements.add(
+          WorldEnemyPlacement(
+            id: id,
+            enemyId: enemyId,
+            position: position,
+            hitboxSize: hitboxSize,
+            displayName: displayName,
+          ),
+        );
+      } on ArgumentError catch (error) {
+        throw invalidJsonValue(_enemyPath(itemPath, error), error);
+      }
+    }
+    return placements;
+  }
+
   WorldBounds _decodeInteractionBounds(Map<String, Object?> map, String path) {
     rejectUnknownJsonFields(map, _interactionBoundsFields, path);
     final left = readJsonNumber(map, 'left', path);
@@ -342,6 +425,7 @@ final class WorldDefinitionJsonCodec {
     required List<WorldSolidArea> solidAreas,
     required List<WorldInteractionZone> interactionZones,
     required List<WorldNpcPlacement> npcPlacements,
+    required List<WorldEnemyPlacement> enemyPlacements,
     String? backgroundImageAsset,
     String? displayName,
     String? objectiveLabel,
@@ -354,6 +438,7 @@ final class WorldDefinitionJsonCodec {
         solidAreas: solidAreas,
         interactionZones: interactionZones,
         npcPlacements: npcPlacements,
+        enemyPlacements: enemyPlacements,
         backgroundImageAsset: backgroundImageAsset,
         displayName: displayName,
         objectiveLabel: objectiveLabel,
@@ -381,12 +466,23 @@ final class WorldDefinitionJsonCodec {
     _ => itemPath,
   };
 
+  String _enemyPath(String itemPath, ArgumentError error) =>
+      switch (error.name) {
+        'id' => '$itemPath.id',
+        'enemyId' => '$itemPath.enemyId',
+        'position' => '$itemPath.position',
+        'hitboxSize' => '$itemPath.hitboxSize',
+        'displayName' => '$itemPath.displayName',
+        _ => itemPath,
+      };
+
   String _definitionPath(ArgumentError error) => switch (error.name) {
     'id' => r'$.id',
     'spawnPoint' => r'$.spawn',
     'solidAreas' => r'$.solidAreas',
     'interactionZones' => r'$.interactionZones',
     'npcPlacements' => r'$.npcs',
+    'enemyPlacements' => r'$.enemies',
     'displayName' => r'$.displayName',
     'objectiveLabel' => r'$.objectiveLabel',
     _ => jsonDocumentRoot,

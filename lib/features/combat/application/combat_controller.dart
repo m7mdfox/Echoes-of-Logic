@@ -8,6 +8,7 @@ import '../domain/combat_fixtures.dart';
 import '../domain/combat_skill_definition.dart';
 import '../domain/combat_state.dart';
 import '../domain/combatant_stats.dart';
+import '../domain/encounter_registry.dart';
 import '../domain/enemy_definition.dart';
 
 /// Owns the active combat encounter for the application.
@@ -36,6 +37,19 @@ final class CombatController extends Notifier<CombatState?> {
       playerStats: playerStats,
       skills: skills,
     );
+  }
+
+  /// Starts the encounter registered for an authored overworld [enemyId].
+  ///
+  /// Returns `false` without touching the active encounter when the registry
+  /// has no entry, so an unknown or stale enemy can never open a battle.
+  bool startEncounterById(String enemyId) {
+    final encounter = encounterForEnemyId(enemyId);
+    if (encounter == null) {
+      return false;
+    }
+    state = encounter;
+    return true;
   }
 
   void performBasicFight() {

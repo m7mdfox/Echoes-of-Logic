@@ -1,4 +1,5 @@
 import 'world_bounds.dart';
+import 'world_enemy_placement.dart';
 import 'world_interaction_zone.dart';
 import 'world_npc_placement.dart';
 import 'world_point.dart';
@@ -23,6 +24,8 @@ final class WorldDefinition {
     Iterable<WorldInteractionZone> interactionZones =
         const <WorldInteractionZone>[],
     Iterable<WorldNpcPlacement> npcPlacements = const <WorldNpcPlacement>[],
+    Iterable<WorldEnemyPlacement> enemyPlacements =
+        const <WorldEnemyPlacement>[],
     this.backgroundImageAsset,
     this.displayName,
     this.objectiveLabel,
@@ -30,7 +33,10 @@ final class WorldDefinition {
        _interactionZones = List<WorldInteractionZone>.unmodifiable(
          interactionZones,
        ),
-       _npcPlacements = List<WorldNpcPlacement>.unmodifiable(npcPlacements) {
+       _npcPlacements = List<WorldNpcPlacement>.unmodifiable(npcPlacements),
+       _enemyPlacements = List<WorldEnemyPlacement>.unmodifiable(
+         enemyPlacements,
+       ) {
     if (id.trim().isEmpty) {
       throw ArgumentError.value(id, 'id', 'must not be empty');
     }
@@ -78,6 +84,36 @@ final class WorldDefinition {
         );
       }
     }
+    final seenEnemyIds = <String>{};
+    for (final placement in _enemyPlacements) {
+      if (!seenEnemyIds.add(placement.id)) {
+        throw ArgumentError.value(
+          placement.id,
+          'enemyPlacements',
+          'must not contain duplicate ids',
+        );
+      }
+      final rect = placement.hitboxRect;
+      if (rect.left < bounds.left ||
+          rect.right > bounds.right ||
+          rect.top < bounds.top ||
+          rect.bottom > bounds.bottom) {
+        throw ArgumentError.value(
+          placement.position,
+          'enemyPlacements',
+          'hitbox must be inside the world bounds $bounds',
+        );
+      }
+      for (final area in _solidAreas) {
+        if (placement.overlaps(area)) {
+          throw ArgumentError.value(
+            placement.id,
+            'enemyPlacements',
+            'hitbox must not overlap a solid area',
+          );
+        }
+      }
+    }
     _requireNonBlankLabel(displayName, 'displayName');
     _requireNonBlankLabel(objectiveLabel, 'objectiveLabel');
   }
@@ -99,6 +135,7 @@ final class WorldDefinition {
   final List<WorldSolidArea> _solidAreas;
   final List<WorldInteractionZone> _interactionZones;
   final List<WorldNpcPlacement> _npcPlacements;
+  final List<WorldEnemyPlacement> _enemyPlacements;
 
   /// Optional asset path of a background map image rendered by the engine.
   ///
@@ -132,4 +169,9 @@ final class WorldDefinition {
   /// are unique and every position lies inside [bounds]. Collision footprints
   /// remain ordinary [solidAreas] entries.
   List<WorldNpcPlacement> get npcPlacements => _npcPlacements;
+
+  /// Authored overworld enemies in definition order. Unmodifiable; placement
+  /// IDs are unique, every hitbox lies inside [bounds] and no hitbox overlaps a
+  /// solid area. Enemies are contact triggers, not collision geometry.
+  List<WorldEnemyPlacement> get enemyPlacements => _enemyPlacements;
 }

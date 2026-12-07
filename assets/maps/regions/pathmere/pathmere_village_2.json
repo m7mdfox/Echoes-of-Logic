@@ -323,5 +323,20 @@
       "facing": "down",
       "displayHeight": 42
     }
+  ],
+  "enemies": [
+    {
+      "id": "plaza_corrupted_node",
+      "enemyId": "corrupted_node",
+      "position": {
+        "x": 0,
+        "y": -100
+      },
+      "hitboxSize": {
+        "width": 36,
+        "height": 36
+      },
+      "displayName": "Corrupted Node"
+    }
   ]
 }

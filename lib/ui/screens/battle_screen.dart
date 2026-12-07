@@ -69,9 +69,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen> {
   }
 
   void _returnToPathmere() {
+    // The encounter is cleared here, so the terminal phase is captured first and
+    // handed back to whoever pushed this route: an overworld encounter needs it
+    // to decide whether the enemy that started it is removed or re-armed.
+    final outcome = ref.read(combatControllerProvider)?.phase;
     ref.read(combatControllerProvider.notifier).endEncounter();
     if (context.canPop()) {
-      context.pop();
+      context.pop<CombatPhase?>(outcome);
     } else {
       context.go(AppRoutes.game);
     }
