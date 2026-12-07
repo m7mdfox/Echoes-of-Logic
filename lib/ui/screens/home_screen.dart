@@ -13,10 +13,11 @@ import '../theme/app_theme.dart';
 import '../theme/pixel_text.dart';
 import '../widgets/opening_sequence.dart';
 
-/// Main menu, preceded by the ten-second opening sequence on first launch.
+/// Main menu, preceded by the twelve-second opening sequence on first launch.
 ///
-/// The looping menu video fades in at 7.5s and the title and START GAME button
-/// fade in over the final second. The opening is remembered in
+/// The three title cards take four seconds each; the looping menu video fades in
+/// as the last card leaves and the title and START GAME button follow over the
+/// final half second. The opening is remembered in
 /// [openingSequenceCompletedProvider] so returning from the game does not replay
 /// it. The soundtrack keeps playing through the opening and the menu until
 /// START GAME is pressed.
@@ -42,7 +43,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     super.initState();
     _intro = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 10),
+      duration: Duration(seconds: _introSeconds.round()),
     );
     _showIntro = !ref.read(openingSequenceCompletedProvider);
     if (_showIntro) {
@@ -117,10 +118,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final videoOpacity = _showIntro
-        ? openingRamp(_introSecondsNow, 7.5, _introSeconds)
+        ? openingRamp(
+            _introSecondsNow,
+            OpeningSequence.menuRevealSeconds,
+            _introSeconds,
+          )
         : 1.0;
     final menuOpacity = _showIntro
-        ? openingRamp(_introSecondsNow, 8.9, _introSeconds)
+        ? openingRamp(
+            _introSecondsNow,
+            OpeningSequence.menuChromeSeconds,
+            _introSeconds,
+          )
         : 1.0;
 
     return Scaffold(

@@ -107,11 +107,13 @@ void main() {
     });
 
     test('open forest beside and behind the shrine stays walkable', () {
+      // The relocated cottages stand over the old -600,-200 and 500,-200
+      // samples, so the forest checks now sit clear of them.
       for (final point in <WorldPoint>[
         const WorldPoint(x: -450, y: -450),
-        const WorldPoint(x: 400, y: -430),
-        const WorldPoint(x: -600, y: -200),
-        const WorldPoint(x: 500, y: -200),
+        const WorldPoint(x: 400, y: -450),
+        const WorldPoint(x: -450, y: -150),
+        const WorldPoint(x: 600, y: -300),
       ]) {
         expect(
           inAnySolid(point.x, point.y),
@@ -153,6 +155,26 @@ void main() {
           inAnySolid(point.x, point.y),
           isTrue,
           reason: 'obstacle not solid at ${point.x},${point.y}',
+        );
+      }
+    });
+
+    test('the relocated village cottages block movement', () {
+      for (final point in <WorldPoint>[
+        const WorldPoint(x: -502.5, y: -365), // north-west cottage
+        const WorldPoint(x: -616.5, y: -185), // west cottage
+        const WorldPoint(x: 531.5, y: -369), // north-east cottage
+        const WorldPoint(x: 495, y: -153), // east cottage
+        const WorldPoint(x: -550.5, y: 177), // south-west cottage
+        const WorldPoint(x: 9.5, y: 171), // south cottage
+        const WorldPoint(x: -298.5, y: 253), // south cottage
+        const WorldPoint(x: 559, y: 165), // south-east cottage
+        const WorldPoint(x: 385, y: 289), // furthest south-east cottage
+      ]) {
+        expect(
+          inAnySolid(point.x, point.y),
+          isTrue,
+          reason: 'cottage not solid at ${point.x},${point.y}',
         );
       }
     });

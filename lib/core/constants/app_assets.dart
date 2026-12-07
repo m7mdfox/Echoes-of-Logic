@@ -6,9 +6,9 @@ abstract final class AppAssets {
   /// Looping animated background of the main menu.
   static const String menuVideo = 'assets/menus/menu.mp4';
 
-  /// Deltarune wordmark shown on the inspiration screen.
-  static const String deltaruneLogo = 'assets/images/ui/deltarune.png';
+  /// Deltarune cover art shown on the inspiration screen.
+  static const String deltaruneCover = 'assets/images/ui/deltarune_cover.png';
 
-  /// OneShot artwork shown on the tribute screen.
+  /// OneShot artwork shown between the tribute screen's two text lines.
   static const String oneshotLogo = 'assets/images/ui/oneshot.png';
 }

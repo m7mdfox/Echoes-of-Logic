@@ -16,14 +16,19 @@ void main() {
     // The soundtrack is started as the app launches, so the provider is live.
     expect(find.byType(OpeningSequence), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 1800));
-    expect(find.text('Inspired by:'), findsOneWidget);
+    // Each opening card holds the screen for roughly four seconds.
+    await tester.pump(const Duration(milliseconds: 3400));
+    expect(find.byKey(OpeningSequence.inspirationKey), findsOneWidget);
+    expect(find.text('Inspired from:'), findsOneWidget);
     expect(find.text('By Toby Fox'), findsOneWidget);
     expect(find.text('Made by:'), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump(const Duration(milliseconds: 3900));
     expect(find.byKey(OpeningSequence.oneshotKey), findsOneWidget);
-    expect(find.text('Inspired by:'), findsNothing);
+    expect(find.byKey(OpeningSequence.inspirationKey), findsNothing);
+    expect(find.text('Inspired from:'), findsOneWidget);
+    expect(find.text('By Future Cat'), findsOneWidget);
+    expect(find.text('By Toby Fox'), findsNothing);
 
     await tester.pumpAndSettle();
 

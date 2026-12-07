@@ -42,7 +42,16 @@
     { "left": 153, "top": -96, "width": 24, "height": 20 },
     { "left": 133, "top": -76, "width": 24, "height": 16 },
     { "left": -215, "top": -74, "width": 116, "height": 30 },
-    { "left": 38, "top": -74, "width": 116, "height": 30 }
+    { "left": 38, "top": -74, "width": 116, "height": 30 },
+    { "left": -593, "top": -411, "width": 181, "height": 92 },
+    { "left": -707, "top": -231, "width": 181, "height": 92 },
+    { "left": 441, "top": -415, "width": 181, "height": 92 },
+    { "left": 405, "top": -199, "width": 180, "height": 92 },
+    { "left": -641, "top": 131, "width": 181, "height": 92 },
+    { "left": -81, "top": 125, "width": 181, "height": 92 },
+    { "left": -389, "top": 207, "width": 181, "height": 92 },
+    { "left": 469, "top": 119, "width": 180, "height": 92 },
+    { "left": 295, "top": 243, "width": 180, "height": 92 }
   ],
   "backgroundImageAsset": "assets/maps/regions/pathmere/Village_2.png"
 }

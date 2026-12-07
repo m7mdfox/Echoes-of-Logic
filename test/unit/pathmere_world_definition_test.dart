@@ -94,6 +94,103 @@ void main() {
       expect(inAnySolid(622, -157.5), isTrue); // welcome sign
       expect(inAnySolid(-28, 135), isTrue); // shop tent
       expect(inAnySolid(-574 + 90, 150 + 49), isTrue); // south mint house
+
+      // Relocated and newly added cottages, measured from Village_1.png.
+      expect(inAnySolid(-393, -405), isTrue); // north cottage
+      expect(inAnySolid(-127, -158), isTrue); // mid-row cottage
+      expect(inAnySolid(-497, 168), isTrue); // south-west cottage
+      expect(inAnySolid(-279, 197), isTrue); // south cottage
+      expect(inAnySolid(-556, 350), isTrue); // south-west lower cottage
+      expect(inAnySolid(236, 442), isTrue); // south-east lower cottage
+    });
+
+    test('the cottage layout leaves every path reachable from the spawn', () {
+      const step = 4.0;
+      const halfWidth = 9.0;
+      const topOffset = 9.0;
+      const bottomOffset = 21.0;
+
+      bool bodyIsFree(double x, double y) {
+        final left = x - halfWidth;
+        final right = x + halfWidth;
+        final top = y + topOffset;
+        final bottom = y + bottomOffset;
+        if (left < definition.bounds.left ||
+            right > definition.bounds.right ||
+            top < definition.bounds.top ||
+            bottom > definition.bounds.bottom) {
+          return false;
+        }
+        for (final solid in definition.solidAreas) {
+          if (right > solid.left &&
+              left < solid.right &&
+              bottom > solid.top &&
+              top < solid.bottom) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      final minX = definition.bounds.left;
+      final minY = definition.bounds.top;
+      final cols = (definition.bounds.width / step).round();
+      final rows = (definition.bounds.height / step).round();
+      int index(int cx, int cy) => cy * (cols + 1) + cx;
+
+      final free = List<bool>.filled((cols + 1) * (rows + 1), false);
+      for (var cy = 0; cy <= rows; cy++) {
+        for (var cx = 0; cx <= cols; cx++) {
+          free[index(cx, cy)] = bodyIsFree(minX + cx * step, minY + cy * step);
+        }
+      }
+
+      final start = index(
+        ((definition.spawnPoint.x - minX) / step).round(),
+        ((definition.spawnPoint.y - minY) / step).round(),
+      );
+      expect(free[start], isTrue, reason: 'spawn body overlaps a solid');
+
+      final seen = List<bool>.filled(free.length, false);
+      seen[start] = true;
+      final queue = <int>[start];
+      for (var head = 0; head < queue.length; head++) {
+        final current = queue[head];
+        final cx = current % (cols + 1);
+        final cy = current ~/ (cols + 1);
+        for (final (dx, dy) in <(int, int)>[(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+          final nx = cx + dx;
+          final ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx > cols || ny > rows) {
+            continue;
+          }
+          final next = index(nx, ny);
+          if (!seen[next] && free[next]) {
+            seen[next] = true;
+            queue.add(next);
+          }
+        }
+      }
+
+      bool reachable(WorldPoint p) =>
+          seen[index(
+            ((p.x - minX) / step).round(),
+            ((p.y - minY) / step).round(),
+          )];
+
+      for (final target in <WorldPoint>[
+        const WorldPoint(x: -720, y: 0), // left return entrance
+        const WorldPoint(x: 700, y: 0), // far right of the road
+        const WorldPoint(x: 622, y: -63), // welcome-sign forecourt
+        const WorldPoint(x: 0, y: -320), // north field between cottages
+        const WorldPoint(x: 0, y: 200), // south field
+      ]) {
+        expect(
+          reachable(target),
+          isTrue,
+          reason: 'unreachable ground at ${target.x},${target.y}',
+        );
+      }
     });
 
     test('keeps the main road corridor and spawns walkable', () {

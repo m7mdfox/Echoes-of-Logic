@@ -37,10 +37,10 @@
       "height": 112
     },
     {
-      "left": -476,
-      "top": -418,
-      "width": 179,
-      "height": 95
+      "left": -483,
+      "top": -451,
+      "width": 180,
+      "height": 92
     },
     {
       "left": -196,
@@ -55,10 +55,10 @@
       "height": 96
     },
     {
-      "left": -255,
-      "top": -264,
+      "left": -217,
+      "top": -204,
       "width": 180,
-      "height": 95
+      "height": 92
     },
     {
       "left": 255,
@@ -103,9 +103,9 @@
       "height": 114
     },
     {
-      "left": -574,
-      "top": 150,
-      "width": 181,
+      "left": -588,
+      "top": 119,
+      "width": 182,
       "height": 98
     },
     {
@@ -127,10 +127,10 @@
       "height": 96
     },
     {
-      "left": -624,
-      "top": 298,
-      "width": 179,
-      "height": 95
+      "left": -646,
+      "top": 304,
+      "width": 180,
+      "height": 92
     },
     {
       "left": -349,
@@ -143,6 +143,18 @@
       "top": 312,
       "width": 179,
       "height": 95
+    },
+    {
+      "left": -370,
+      "top": 151,
+      "width": 182,
+      "height": 92
+    },
+    {
+      "left": 146,
+      "top": 396,
+      "width": 180,
+      "height": 92
     }
   ],
   "interactionZones": [
