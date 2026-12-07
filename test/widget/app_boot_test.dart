@@ -19,14 +19,14 @@ void main() {
     // Each opening card holds the screen for roughly four seconds.
     await tester.pump(const Duration(milliseconds: 3400));
     expect(find.byKey(OpeningSequence.inspirationKey), findsOneWidget);
-    expect(find.text('Inspired from:'), findsOneWidget);
+    expect(find.text('Inspired by:'), findsOneWidget);
     expect(find.text('By Toby Fox'), findsOneWidget);
     expect(find.text('Made by:'), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 3900));
     expect(find.byKey(OpeningSequence.oneshotKey), findsOneWidget);
     expect(find.byKey(OpeningSequence.inspirationKey), findsNothing);
-    expect(find.text('Inspired from:'), findsOneWidget);
+    expect(find.text('Inspired by:'), findsOneWidget);
     expect(find.text('By Future Cat'), findsOneWidget);
     expect(find.text('By Toby Fox'), findsNothing);
 

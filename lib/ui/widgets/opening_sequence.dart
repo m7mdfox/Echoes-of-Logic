@@ -202,7 +202,7 @@ class _InspirationContent extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Inspired from:',
+              'Inspired by:',
               textAlign: TextAlign.center,
               style: PixelText.of(size: 13, letterSpacing: 2),
             ),
@@ -249,7 +249,7 @@ class _OneshotContent extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Inspired from:',
+              'Inspired by:',
               textAlign: TextAlign.center,
               style: PixelText.of(size: 13, letterSpacing: 2),
             ),

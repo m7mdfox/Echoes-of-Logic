@@ -1,0 +1,24 @@
+{ "frames": {
+   "cafe.ase": {
+    "frame": { "x": 0, "y": 0, "w": 317, "h": 237 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 317, "h": 237 },
+    "sourceSize": { "w": 317, "h": 237 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://github.com/LibreSprite/LibreSprite/",
+  "version": "1.3",
+  "image": "C:\\Users\\minec\\OneDrive\\Documents\\AAST\\Semester 7\\Architecture\\Echoes Of Logic\\interiors\\cafe.png",
+  "format": "RGBA8888",
+  "size": { "w": 317, "h": 237 },
+  "scale": "1",
+  "frameTags": [
+  ],
+  "layers": [
+   { "name": "Layer 1", "opacity": 255, "blendMode": "normal" }
+  ]
+ }
+}
