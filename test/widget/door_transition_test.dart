@@ -179,10 +179,23 @@ void main() {
     expect(player.position.x, closeTo(-363, 1e-6));
     expect(player.position.y, closeTo(-140, 1e-6));
     expect(player.currentFacing, CharacterFacing.down);
-    expect(
-      events.whereType<RegionChanged>().map((event) => event.regionId),
-      <String>['pathmere_village_1', 'pathmere_bakery', 'pathmere_village_1'],
-    );
+    final regions = events.whereType<RegionChanged>().toList();
+    expect(regions.map((event) => event.regionId), <String>[
+      'pathmere_village_1',
+      'pathmere_bakery',
+      'pathmere_village_1',
+    ]);
+
+    // The live labels travel with the region, so the HUD can name the shop the
+    // player is standing in and go back to the region name on the way out.
+    expect(regions.map((event) => event.displayName), <String?>[
+      'Pathmere',
+      'Pathmere Bakery',
+      'Pathmere',
+    ]);
+    expect(regions.first.objectiveLabel, 'Explore the village');
+    expect(regions[1].objectiveLabel, isNull);
+    expect(regions.last.objectiveLabel, 'Explore the village');
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

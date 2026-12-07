@@ -118,6 +118,14 @@ void main() {
     'pathmere_sans_shop': ("Sans's Shop", 455, 236),
   };
 
+  test('interiors expose their player-facing region names', () {
+    // The HUD pill reads these strings after a door transition, so they are
+    // asserted directly rather than only through the per-region group.
+    expect(_region('pathmere_bakery').displayName, 'Pathmere Bakery');
+    expect(_region('pathmere_cafe').displayName, 'Pathmere Café');
+    expect(_region('pathmere_sans_shop').displayName, "Sans's Shop");
+  });
+
   for (final entry in expected.entries) {
     final regionId = entry.key;
     final (displayName, width, height) = entry.value;

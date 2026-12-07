@@ -92,6 +92,12 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
   InteractionAvailable? _activeInteraction;
 
+  // Live region labels reported by the engine. `null` until the first
+  // `RegionChanged` arrives, so the authored starting definition is used until
+  // then; afterwards they follow the world the player is really in.
+  String? _liveDisplayName;
+  String? _liveObjectiveLabel;
+
   Object? _resourceError;
   bool _resourcesLoading = true;
 
@@ -350,6 +356,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         _positionTracker.record(event.x, event.y);
       case RegionChanged():
         ref.read(currentRegionIdProvider.notifier).setRegion(event.regionId);
+        setState(() {
+          _liveDisplayName = event.displayName;
+          _liveObjectiveLabel = event.objectiveLabel;
+        });
       case DodgeCompleted():
         break;
     }
@@ -457,8 +467,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
               child: Padding(
                 padding: const EdgeInsets.only(top: 12, right: 24),
                 child: OverworldHudOverlay(
-                  displayName: widget.definition.displayName,
-                  objectiveLabel: widget.definition.objectiveLabel,
+                  displayName:
+                      _liveDisplayName ?? widget.definition.displayName,
+                  objectiveLabel:
+                      _liveObjectiveLabel ?? widget.definition.objectiveLabel,
                   activeObjectiveLabel: questState.activeObjectiveLabel,
                   onOpenInventory: _inventoryController.open,
                 ),

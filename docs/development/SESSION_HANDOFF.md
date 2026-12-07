@@ -1,16 +1,18 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 8B.2 — documentation and phase-label sync)
+Last updated: 2026-12-07 (Phase 8B.3 — live interior and region HUD labels)
 
 - Branch: `main`.
-- Latest commit: `8d2c88d` —
+- Latest commit: `e8d2b39` —
+  `docs: sync README, architecture docs, handoff, and phaseLabel to Phase 8B`
+  (Phase 8B.2, documentation only). It sits on top of `8d2c88d` —
   `feat(interiors): add Bakery, Cafe, and Sans Shop interiors with door
   Enter/Exit transitions`, the Phase 8B.1 implementation (24 files: three
   interior worlds, Village_1 door zones, the scene-zone contract, unified
-  `SceneTransition`, dynamic map bounds, tests and the handoff entry). It sits on
-  top of `9713efd` — `part of the interiors(cafe,bajery,sans shop)`, which added
+  `SceneTransition`, dynamic map bounds, tests and the handoff entry) — which
+  followed `9713efd` — `part of the interiors(cafe,bajery,sans shop)`, adding
   `assets/maps/interiors/{bakery,cafe,sans}.png` (310x226, 317x237, 455x236)
-  with their LibreSprite atlas JSONs and touched `opening_sequence.dart`,
+  with their LibreSprite atlas JSONs and touching `opening_sequence.dart`,
   `app_boot_test.dart` and `pubspec.lock` — which in turn followed `52747c9`
   (Phase 8A.1), `3ab6541` (Phase 7A.1) and the `75b15a2` merge bringing in
   `0cb882b` (`updating map`) and `eb12f9b` (`fixed map`).
@@ -21,9 +23,10 @@ Last updated: 2026-12-07 (Phase 8B.2 — documentation and phase-label sync)
   collision solids, the opening sequence, the menu video and the soundtrack.
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 8B.2 (README, architecture
-  documents, `AppConstants.phaseLabel` and this handoff). Phase 8B.1 is committed
-  as `8d2c88d`. Nothing was staged, committed or pushed by the agent.
+- Working tree: **modified and uncommitted** — Phase 8B.3 (live region labels on
+  `RegionChanged`, HUD wiring and tests plus this handoff entry). Phases 8B.1 and
+  8B.2 are committed as `8d2c88d` and `e8d2b39`. Nothing was staged, committed or
+  pushed by the agent.
 
 ## How to use this document
 
@@ -685,7 +688,42 @@ documents with this codebase; it changed documentation only.
   region label still read the starting definition (`widget.definition`) rather
   than the engine's live region.
 
-### Phase 8B.2 — Documentation, phase label and handoff sync (uncommitted)
+### Phase 8B.3 — Live interior and region HUD labels (uncommitted)
+
+Entering a shop now renames the overworld HUD pill. Before this, the pill always
+read the starting definition, so standing in the bakery still said `Pathmere`.
+
+- **`RegionChanged` carries labels.** The event keeps its positional `regionId`
+  and adds optional `displayName` and `objectiveLabel` (both default `null`, and
+  both included in `==`/`hashCode`), so existing `RegionChanged(id)` callers and
+  assertions still compile and match.
+- **The engine reports the destination's own labels.** A new private
+  `EchoesGame._emitRegion()` sends `RegionChanged(_worldDefinition.id,
+  displayName: …, objectiveLabel: …)` from `onLoad` and from
+  `_applyPendingScene()`, so an edge transition and a door transition both report
+  the world the player actually arrived in.
+- **`GameScreen` mirrors them.** `_WorldGameViewState` keeps
+  `_liveDisplayName`/`_liveObjectiveLabel`, updated on `RegionChanged`, and passes
+  `_liveDisplayName ?? widget.definition.displayName` (same for the objective) to
+  `OverworldHudOverlay`. `OverworldHudOverlay` itself is unchanged, and a quest's
+  `activeObjectiveLabel` still wins over the authored objective.
+- **Content:** the three interior worlds already declare `Pathmere Bakery`,
+  `Pathmere Café` and `Sans's Shop`; `pathmere_interiors_test.dart` now asserts
+  those strings directly. Neither the bakery nor the café authors an objective
+  line, so the pill falls back to the quest objective there.
+- **Tests:** `door_transition_test.dart` asserts the `displayName` sequence
+  `Pathmere -> Pathmere Bakery -> Pathmere` with the matching objective labels;
+  `game_screen_door_test.dart` asserts the rendered pill text changes from
+  `Pathmere — Explore the village` to `Pathmere Bakery — Explore the village` on
+  entry and back on exit.
+- **Validation:** `dart format --output=none --set-exit-if-changed lib test` 0
+  changed (222 files), `flutter analyze` 0 issues, `flutter test` 583 passed
+  (582 + the new interior-name test), `flutter build apk --debug` succeeded.
+- **Limitations:** the pill still prefers the active quest objective, so a quest
+  in a shop would show the shop name with the quest line; `BattleScreen` and its
+  `/battle` route still read their own definition, which is out of scope here.
+
+### Phase 8B.2 — Documentation, phase label and handoff sync (`e8d2b39`)
 
 Documentation-only phase: no gameplay, engine, asset or test behaviour changed.
 The repository now describes what Phases 7A.1, 8A.1 and 8B.1 actually shipped.

@@ -71,24 +71,36 @@ final class PlayerPositionChanged extends GameEvent {
 
 /// The active world changed, either on load or through a region transition.
 ///
-/// Carries only the region identity so the application can save and restore the
-/// region the player is really in without reaching into the engine.
+/// Carries the region identity so the application can save and restore the
+/// region the player is really in, plus the destination's authored labels so
+/// the HUD names the region the player is standing in rather than the one the
+/// session started in. Labels are `null` when the world authors none, and are
+/// optional so callers that only care about identity stay unchanged.
 final class RegionChanged extends GameEvent {
-  const RegionChanged(this.regionId);
+  const RegionChanged(this.regionId, {this.displayName, this.objectiveLabel});
 
   /// World definition id of the active region.
   final String regionId;
 
+  /// Authored player-facing region name of the active world, if any.
+  final String? displayName;
+
+  /// Authored objective line of the active world, if any.
+  final String? objectiveLabel;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is RegionChanged && other.regionId == regionId;
+      other is RegionChanged &&
+          other.regionId == regionId &&
+          other.displayName == displayName &&
+          other.objectiveLabel == objectiveLabel;
 
   @override
-  int get hashCode => regionId.hashCode;
+  int get hashCode => Object.hash(regionId, displayName, objectiveLabel);
 
   @override
-  String toString() => 'RegionChanged($regionId)';
+  String toString() => 'RegionChanged($regionId, $displayName)';
 }
 
 /// A dodge-box run finished.

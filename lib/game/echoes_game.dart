@@ -200,7 +200,7 @@ class EchoesGame extends FlameGame {
 
       _commandSubscription = _commandBus?.commands.listen(_onCommand);
       _emitPosition(player.position);
-      _eventBus.emit(RegionChanged(_worldDefinition.id));
+      _emitRegion();
 
       if (!_readyEmitted) {
         _readyEmitted = true;
@@ -415,7 +415,22 @@ class EchoesGame extends FlameGame {
 
     camera.follow(player, snap: true);
     _sceneFade.reveal();
-    _eventBus.emit(RegionChanged(_worldDefinition.id));
+    _emitRegion();
+  }
+
+  /// Reports the active region with its authored labels.
+  ///
+  /// Sent after a load and after every scene swap, so the HUD names the world
+  /// the player is really in (a shop interior, or a region after a transition)
+  /// instead of the one the session started in.
+  void _emitRegion() {
+    _eventBus.emit(
+      RegionChanged(
+        _worldDefinition.id,
+        displayName: _worldDefinition.displayName,
+        objectiveLabel: _worldDefinition.objectiveLabel,
+      ),
+    );
   }
 
   static CharacterFacing _facingFor(SceneEdge edge) => switch (edge) {

@@ -91,6 +91,7 @@ WorldDefinition _village({required double spawnX, required double spawnY}) =>
 
 WorldDefinition _interior() => WorldDefinition(
   id: _interiorId,
+  displayName: 'Pathmere Bakery',
   bounds: WorldBounds.centered(width: 600, height: 400),
   spawnPoint: const WorldPoint(x: 0, y: 120),
   interactionZones: <WorldInteractionZone>[
@@ -173,6 +174,7 @@ void main() {
 
     expect(find.byKey(const Key('interact-button')), findsOneWidget);
     expect(find.text('Enter'), findsOneWidget);
+    expect(find.text('Pathmere — Explore the village'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('interact-button')));
     await tester.pump();
@@ -183,6 +185,9 @@ void main() {
     expect(sceneLoader.requestedWorldIds, <String>[_interiorId]);
     expect(container.read(currentRegionIdProvider), _interiorId);
     expect(find.text('Exit'), findsOneWidget);
+    // The HUD names the interior the player is standing in.
+    expect(find.text('Pathmere Bakery — Explore the village'), findsOneWidget);
+    expect(find.text('Pathmere — Explore the village'), findsNothing);
 
     // Activating the exit mat returns to the village prompt world.
     await tester.tap(find.byKey(const Key('interact-button')));
@@ -195,6 +200,9 @@ void main() {
     expect(container.read(currentRegionIdProvider), _worldId);
     expect(find.text('Exit'), findsNothing);
     expect(find.text('Enter'), findsOneWidget);
+    // Leaving the interior restores the overworld region name.
+    expect(find.text('Pathmere — Explore the village'), findsOneWidget);
+    expect(find.text('Pathmere Bakery — Explore the village'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
