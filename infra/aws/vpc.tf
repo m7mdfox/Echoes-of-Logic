@@ -68,14 +68,18 @@ resource "aws_internet_gateway" "igw" {
 }
 
 resource "aws_eip" "nat" {
+  count  = var.single_az_dev ? 1 : 2
   domain = "vpc"
+
+  tags = { Name = "${var.project_name}-nat-${count.index}" }
 }
 
 resource "aws_nat_gateway" "nat" {
-  allocation_id = aws_eip.nat.id
-  subnet_id     = aws_subnet.public_a.id
+  count         = var.single_az_dev ? 1 : 2
+  allocation_id = aws_eip.nat[count.index].id
+  subnet_id     = count.index == 0 ? aws_subnet.public_a.id : aws_subnet.public_b.id
 
-  tags = { Name = "${var.project_name}-nat" }
+  tags = { Name = "${var.project_name}-nat-${count.index}" }
 }
 
 resource "aws_route_table" "public" {
@@ -98,30 +102,31 @@ resource "aws_route_table_association" "public_b" {
 }
 
 resource "aws_route_table" "private" {
+  count  = var.single_az_dev ? 1 : 2
   vpc_id = aws_vpc.main.id
 
   route {
     cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.nat.id
+    nat_gateway_id = aws_nat_gateway.nat[count.index].id
   }
 }
 
 resource "aws_route_table_association" "app_a" {
   subnet_id      = aws_subnet.app_a.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = aws_route_table.private[0].id
 }
 
 resource "aws_route_table_association" "app_b" {
   subnet_id      = aws_subnet.app_b.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = var.single_az_dev ? aws_route_table.private[0].id : aws_route_table.private[1].id
 }
 
 resource "aws_route_table_association" "data_a" {
   subnet_id      = aws_subnet.data_a.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = aws_route_table.private[0].id
 }
 
 resource "aws_route_table_association" "data_b" {
   subnet_id      = aws_subnet.data_b.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = var.single_az_dev ? aws_route_table.private[0].id : aws_route_table.private[1].id
 }

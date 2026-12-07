@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 10D — Sync README, architecture docs, handoff, and AppConstants.phaseLabel to Phase 10)
+Last updated: 2026-12-07 (Phase 10E — PostgreSQL/S3 adapters and single_az_dev infra option)
 
 - Branch: `main`.
 - Latest commit: `f2f221fb02af82a82fffd889890300f1178e861b` — Phase 10C

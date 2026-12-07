@@ -13,6 +13,8 @@ class ServerConfig {
     this.databaseUrl,
     this.redisUrl,
     this.s3Bucket,
+    this.s3Endpoint,
+    this.awsRegion = 'us-east-1',
   });
 
   /// HTTP listen port.
@@ -36,6 +38,12 @@ class ServerConfig {
   /// Optional S3 bucket name for save archives (unused by in-memory stores).
   final String? s3Bucket;
 
+  /// Optional S3-compatible endpoint (MinIO) for save archives.
+  final String? s3Endpoint;
+
+  /// AWS region used for S3 SigV4 signing.
+  final String awsRegion;
+
   factory ServerConfig.fromEnvironment() {
     return ServerConfig(
       port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
@@ -46,6 +54,8 @@ class ServerConfig {
       databaseUrl: Platform.environment['DATABASE_URL'],
       redisUrl: Platform.environment['REDIS_URL'],
       s3Bucket: Platform.environment['S3_BUCKET'],
+      s3Endpoint: Platform.environment['S3_ENDPOINT'],
+      awsRegion: Platform.environment['AWS_REGION'] ?? 'us-east-1',
     );
   }
 

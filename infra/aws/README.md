@@ -11,11 +11,41 @@ Terraform configuration for the client-server architecture:
 
 ## Usage
 
+### 1. Install Terraform (Windows)
+
+```powershell
+winget install Hashicorp.Terraform
+```
+
+### 2. Build and push the backend image to ECR
+
+```powershell
+docker build -t echoes-backend:latest backend
+docker tag echoes-backend:latest 773005956465.dkr.ecr.us-east-1.amazonaws.com/echoes-of-logic-backend:latest
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 773005956465.dkr.ecr.us-east-1.amazonaws.com
+docker push 773005956465.dkr.ecr.us-east-1.amazonaws.com/echoes-of-logic-backend:latest
+```
+
+```bash
+cd backend
+docker build -t echoes-backend:latest .
+docker tag echoes-backend:latest 773005956465.dkr.ecr.us-east-1.amazonaws.com/echoes-of-logic-backend:latest
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 773005956465.dkr.ecr.us-east-1.amazonaws.com
+docker push 773005956465.dkr.ecr.us-east-1.amazonaws.com/echoes-of-logic-backend:latest
+```
+
+### 3. Initialize and apply Terraform
+
+```powershell
+cd infra/aws
+terraform init
+terraform apply -var="db_password=..." -var="jwt_secret=..." -var="container_image=773005956465.dkr.ecr.us-east-1.amazonaws.com/echoes-of-logic-backend:latest"
+```
+
 ```bash
 cd infra/aws
 terraform init
-terraform plan -var="db_password=..." -var="jwt_secret=..."
-terraform apply -var="db_password=..." -var="jwt_secret=..."
+terraform apply -var="db_password=..." -var="jwt_secret=..." -var="container_image=773005956465.dkr.ecr.us-east-1.amazonaws.com/echoes-of-logic-backend:latest"
 ```
 
 ## Notes

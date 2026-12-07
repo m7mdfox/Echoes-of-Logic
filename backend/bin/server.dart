@@ -5,15 +5,41 @@ import 'package:echoes_backend/src/config/server_config.dart';
 import 'package:echoes_backend/src/moderation/moderation_worker.dart';
 import 'package:echoes_backend/src/router.dart';
 import 'package:echoes_backend/src/storage/backend_stores.dart';
+import 'package:echoes_backend/src/storage/postgres_backend_stores.dart';
+import 'package:echoes_backend/src/storage/s3_save_archive_store.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 
 Future<void> main() async {
   final config = ServerConfig.fromEnvironment();
 
-  final authStore = InMemoryAuthStore();
-  final saveStore = InMemorySaveArchiveStore();
-  final communityStore = InMemoryCommunityStore();
-  final queue = InMemoryModerationQueueStore();
+  AuthStore authStore = InMemoryAuthStore();
+  CommunityStore communityStore = InMemoryCommunityStore();
+  ModerationQueueStore queue = InMemoryModerationQueueStore();
+  SaveArchiveStore saveStore = InMemorySaveArchiveStore();
+
+  PostgresBackendStores? postgres;
+  if (config.databaseUrl != null && config.databaseUrl!.isNotEmpty) {
+    postgres = await PostgresBackendStores.open(config.databaseUrl!);
+    authStore = postgres;
+    communityStore = postgres;
+    queue = postgres;
+  }
+
+  if (config.s3Bucket != null && config.s3Bucket!.isNotEmpty) {
+    final accessKeyId = Platform.environment['AWS_ACCESS_KEY_ID'] ?? '';
+    final secretAccessKey = Platform.environment['AWS_SECRET_ACCESS_KEY'] ?? '';
+    if (accessKeyId.isNotEmpty && secretAccessKey.isNotEmpty) {
+      saveStore = S3SaveArchiveStore(
+        bucket: config.s3Bucket!,
+        region: config.awsRegion,
+        endpoint: config.s3Endpoint,
+        accessKeyId: accessKeyId,
+        secretAccessKey: secretAccessKey,
+        sessionToken: Platform.environment['AWS_SESSION_TOKEN'],
+      );
+    }
+  }
+
   final jwt = JwtService(config.jwtSecret);
 
   ModerationWorker? worker;
@@ -49,6 +75,7 @@ Future<void> main() async {
 
   ProcessSignal.sigint.watch().listen((_) async {
     worker?.stop();
+    await postgres?.close();
     await server.close(force: true);
     exit(0);
   });

@@ -32,3 +32,14 @@ variable "jwt_secret" {
   type      = string
   sensitive = true
 }
+
+variable "single_az_dev" {
+  type    = bool
+  default = true
+}
+
+variable "aws_session_token" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
