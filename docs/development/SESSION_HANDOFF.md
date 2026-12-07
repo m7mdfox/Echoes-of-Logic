@@ -1205,3 +1205,20 @@ queueing fails.
   - S3 object verified at
     `s3://sagemaker-section-9-bucket/4a5bbca0e3e57899ad72f3e1d330276b/slot_1/latest.json`
 - Temporary Dart backend process was stopped cleanly after verification.
+
+## Live Amazon S3 Round-Trip Verification (`echoes-of-logic-bucket`, 2026-12-07)
+- Bucket: `echoes-of-logic-bucket` (region `eu-north-1`).
+- AWS SCP note: user `fox` in account `773005956465` remains subject to
+  organization SCP `arn:aws:organizations::506192652778:policy/o-akvomesqda/service_control_policy/p-1ng36cgw`.
+  Existing buckets can be used; `s3:CreateBucket` remains denied.
+- Live backend smoke test against `http://localhost:8080` succeeded:
+  - register -> JWT issued
+  - `PUT /api/v1/saves/slot_1` -> `{"status":"ok","slotId":"slot_1"}`
+  - `GET /api/v1/saves/slot_1` -> restored payload and checksum identically
+  - `POST /api/v1/community/posts` -> PEGI-7 approved post created
+  - S3 object verified at
+    `s3://echoes-of-logic-bucket/4947fbed917d1062b5180096b4cc5468/slot_1/latest.json`
+- Smoke-test S3 object was removed after verification.
+- Temporary Dart backend process was stopped cleanly.
+- `backend/docker-compose.yml` S3 bucket default/example updated to
+  `echoes-of-logic-bucket`.

@@ -10,7 +10,7 @@ services:
       JWT_SECRET: dev-secret-change-me
       DATABASE_URL: postgres://echoes:echoes@postgres:5432/echoes
       REDIS_URL: redis://redis:6379
-      S3_BUCKET: echoes-saves
+      S3_BUCKET: echoes-of-logic-bucket
       MODERATION_POLL_MS: "200"
     ports:
       - "8080:8080"
@@ -28,7 +28,7 @@ services:
       JWT_SECRET: dev-secret-change-me
       DATABASE_URL: postgres://echoes:echoes@postgres:5432/echoes
       REDIS_URL: redis://redis:6379
-      S3_BUCKET: echoes-saves
+      S3_BUCKET: echoes-of-logic-bucket
       MODERATION_POLL_MS: "200"
     ports:
       - "8081:8081"
