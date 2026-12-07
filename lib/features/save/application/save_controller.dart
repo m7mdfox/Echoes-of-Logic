@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers/game_providers.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/crypto/save_envelope.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/events/game_event.dart';
 import '../../exploration/domain/world_point.dart';
@@ -191,6 +192,18 @@ final class SaveController extends Notifier<SaveStatus> {
     state = const SaveStatus(phase: SavePhase.saving);
     try {
       await ref.read(saveRepositoryProvider).save(snapshot);
+      try {
+        final envelope = SaveEnvelopeCodec.encode(
+          snapshot,
+          key: SaveEnvelopeCodec.defaultEncryptionKey,
+        );
+        await ref.read(offlineSyncRepositoryProvider).enqueueSaveSync(envelope);
+        await ref
+            .read(cloudSyncControllerProvider.notifier)
+            .refreshPendingCount();
+      } on Object catch (_) {
+        // Offline queuing must never fail a local save.
+      }
       if (_disposed) {
         return;
       }

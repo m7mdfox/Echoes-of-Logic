@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 10A.1 — pure-Dart cloud backend & AWS blueprint)
+Last updated: 2026-12-07 (Phase 10B — Flutter client online services, offline-first sync queue & checksum validation)
 
 - Branch: `main`.
 - Latest commit: `540488a` — Phase 8B.3 (live interior and region HUD labels).
@@ -1141,3 +1141,41 @@ reviewed.
 - Do not modify unrelated files.
 - Report blockers or architecture conflicts before making major changes.
 - Stop when the requested scope is complete and await review.
+
+### Phase 10B — Flutter client online services, offline-first sync queue & checksum validation (uncommitted)
+
+Builds on Phase 10A.1 (`9729629`). Adds the Flutter-side online layer while
+keeping the game 100% offline-first. Local save never fails because cloud
+queueing fails.
+
+- Dependencies: `crypto: ^3.0.6`, `http: ^1.3.0`. `AppConstants.saveSchemaVersion`
+  bumped from `2` to `3`; added `defaultBackendBaseUrl = 'http://localhost:8080'`.
+- Save envelope: `lib/core/crypto/save_envelope.dart` (`SaveEnvelopeCodec`) with
+  deterministic JSON, XOR/base64 stream cipher, SHA-256 checksum over the encoded
+  payload, and `decodeAndVerify` that checks the checksum before decoding.
+- Client PEGI-7 filter: `lib/core/filters/pegi7_content_filter.dart`
+  (`Pegi7ContentFilter`), matching backend rules for profanity, email, phone,
+  street addresses and external URLs.
+- Online domain: `auth_session.dart`, `cloud_save_record.dart`,
+  `community_post.dart` (incl. `QueuedCommunityDraft`), `online_repository.dart`.
+- HTTP repository: `lib/features/online/data/http_online_repository.dart`
+  (`HttpOnlineRepository`) mapping HTTP/network errors into `AppFailure`
+  subclasses.
+- Drift schema v3: `SaveDatabase` migration creates `offline_sync_queue`
+  (`id`, `operation_type`, `dedupe_key`, `payload_json`, `created_at_utc`,
+  `attempt_count`); `DriftOfflineSyncRepository` upserts by `dedupe_key`.
+- Controllers: `AuthController`, `CloudSyncController` (flush queue, restore with
+  previous-backup fallback), `CommunityHubController` (local PEGI-7 rejection,
+  online publish, offline draft queueing).
+- `SaveController.saveNow()` now persists locally then enqueues a
+  `SaveEnvelope` best-effort.
+- Providers registered in `lib/app/providers/game_providers.dart`.
+- Tests: `test/unit/save_envelope_test.dart`,
+  `test/unit/pegi7_content_filter_test.dart`,
+  `test/unit/http_online_repository_test.dart`,
+  `test/unit/offline_sync_queue_test.dart`,
+  `test/unit/community_hub_controller_test.dart`; updated
+  `drift_save_repository_test.dart` and `save_controller_test.dart` to schema v3.
+- Validation: `dart format` 0 changed, `flutter analyze` 0 issues,
+  `flutter test` 632 passed, `flutter build apk --debug` succeeded.
+- No staging, commit or push performed.

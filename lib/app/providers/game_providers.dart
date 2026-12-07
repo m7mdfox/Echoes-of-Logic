@@ -7,6 +7,7 @@ import '../../data/database/save_database.dart';
 import '../../data/repositories/asset_dialogue_repository.dart';
 import '../../data/repositories/asset_quest_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
+import '../../data/repositories/drift_offline_sync_repository.dart';
 import '../../data/repositories/drift_save_repository.dart';
 import '../../features/combat/application/combat_controller.dart';
 import '../../features/combat/domain/combat_state.dart';
@@ -14,6 +15,12 @@ import '../../features/dialogue/domain/dialogue_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
 import '../../features/inventory/domain/item_catalog.dart';
+import '../../features/online/application/auth_controller.dart';
+import '../../features/online/application/cloud_sync_controller.dart';
+import '../../features/online/application/community_hub_controller.dart';
+import '../../features/online/data/http_online_repository.dart';
+import '../../features/online/domain/auth_session.dart';
+import '../../features/online/domain/online_repository.dart';
 import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_repository.dart';
@@ -80,6 +87,33 @@ final saveDatabaseProvider = Provider<SaveDatabase>((ref) {
 final saveRepositoryProvider = Provider<SaveRepository>(
   (ref) => DriftSaveRepository(ref.watch(saveDatabaseProvider)),
 );
+
+/// Cloud backend repository.
+final onlineRepositoryProvider = Provider<OnlineRepository>(
+  (ref) => HttpOnlineRepository(),
+);
+
+/// Offline sync queue backed by Drift.
+final offlineSyncRepositoryProvider = Provider<OfflineSyncRepository>(
+  (ref) => DriftOfflineSyncRepository(ref.watch(saveDatabaseProvider)),
+);
+
+/// Authenticated cloud session, if any.
+final authControllerProvider = NotifierProvider<AuthController, AuthSession?>(
+  AuthController.new,
+);
+
+/// Cloud sync state and queue flushing.
+final cloudSyncControllerProvider =
+    NotifierProvider<CloudSyncController, CloudSyncState>(
+      CloudSyncController.new,
+    );
+
+/// Community hub state.
+final communityHubControllerProvider =
+    NotifierProvider<CommunityHubController, CommunityHubState>(
+      CommunityHubController.new,
+    );
 
 /// Authored item definitions used to resolve saved item ids.
 ///

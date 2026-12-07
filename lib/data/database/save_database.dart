@@ -38,6 +38,9 @@ final class SaveDatabase extends GeneratedDatabase {
   /// Name of the table holding save slots.
   static const String saveSlotsTable = 'save_slots';
 
+  /// Name of the table holding queued offline sync operations.
+  static const String offlineSyncQueueTable = 'offline_sync_queue';
+
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       const <TableInfo<Table, Object?>>[];
@@ -60,6 +63,16 @@ CREATE TABLE $saveSlotsTable (
   updated_at_utc INTEGER NOT NULL
 )
 ''');
+      await customStatement('''
+CREATE TABLE $offlineSyncQueueTable (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  operation_type TEXT NOT NULL,
+  dedupe_key TEXT NOT NULL UNIQUE,
+  payload_json TEXT NOT NULL,
+  created_at_utc INTEGER NOT NULL,
+  attempt_count INTEGER NOT NULL DEFAULT 0
+)
+''');
     },
     onUpgrade: (Migrator migrator, int from, int to) async {
       if (from < 2) {
@@ -73,6 +86,24 @@ CREATE TABLE $saveSlotsTable (
         );
         await migrator.database.customStatement(
           'UPDATE $saveSlotsTable SET schema_version = 2, quests_json = \'[]\'',
+        );
+      }
+      if (from < 3) {
+        // Revision 3 adds the offline sync queue used by the cloud sync
+        // controllers. Existing databases gain the table without touching save
+        // rows.
+        await migrator.database.customStatement('''
+CREATE TABLE IF NOT EXISTS $offlineSyncQueueTable (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  operation_type TEXT NOT NULL,
+  dedupe_key TEXT NOT NULL UNIQUE,
+  payload_json TEXT NOT NULL,
+  created_at_utc INTEGER NOT NULL,
+  attempt_count INTEGER NOT NULL DEFAULT 0
+)
+''');
+        await migrator.database.customStatement(
+          'UPDATE $saveSlotsTable SET schema_version = 3',
         );
       }
     },
