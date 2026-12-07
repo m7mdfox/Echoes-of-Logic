@@ -29,7 +29,7 @@ void main() {
     DateTime? updatedAtUtc,
   }) {
     return GameSaveSnapshot(
-      schemaVersion: 2,
+      schemaVersion: 3,
       slotId: slotId,
       regionId: regionId,
       playerX: playerX,
@@ -116,7 +116,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 2, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 3, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -127,7 +127,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 2, 0],
+      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 3, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -138,7 +138,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 2, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 3, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -176,7 +176,7 @@ void main() {
           variables: <Variable<Object>>[Variable.withString('primary')],
         )
         .get();
-    expect(rows.single.read<int>('schema_version'), 2);
+    expect(rows.single.read<int>('schema_version'), 3);
     expect(rows.single.read<String>('quests_json'), '[]');
   });
 }

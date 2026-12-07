@@ -12,10 +12,10 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 9A.1
-(turn-based combat, connected Pathmere regions, enterable shop interiors and
-scene transitions, and overworld enemy encounters). Sections that are still
-planned say so explicitly.
+This document describes the architecture as implemented through Phase 10
+(offline-first cloud and community: Online Hub, Drift v3 sync queue,
+SHA-256 checksummed save envelopes, PEGI-7 moderation, pure-Dart shelf backend,
+and AWS VPC blueprint). Sections that are still planned say so explicitly.
 
 ## Layers
 
@@ -189,6 +189,7 @@ state.
 | `inventory` | `domain`, `application` | Items, stacks, effects, `ItemCatalog`, `InventoryController` |
 | `combat` | `domain`, `application` | `CombatEngine`, `DodgeSimulation`, combat stats/state/actions, `encounterForEnemyId` registry, `CombatController` |
 | `save` | `domain`, `application` | `GameSaveSnapshot`, `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController` |
+| `online` | `domain`, `data`, `application` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
 
 Each feature exposes only its domain contracts and presentation providers.
 `dialogue` references quest ids as plain strings and advances them through the
@@ -290,10 +291,10 @@ save slot ships today.
   `save_version_mismatch`, `save_corrupt`).
 - `GameSaveSnapshot`, `SaveItemEntry` and `SaveQuestEntry` are pure domain values
   validated on construction. `AppConstants.primarySaveSlot` names the single
-  slot and `AppConstants.saveSchemaVersion = 2` is written into every row and
+  slot and `AppConstants.saveSchemaVersion = 3` is written into every row and
   compared on load. `SaveDatabase.onUpgrade` adds `quests_json` to v1 databases
-  and rewrites their rows with empty quest progress, preserving region,
-  position and inventory.
+  and creates the `offline_sync_queue` table for cloud sync and community post
+  synchronisation, preserving region, position and inventory.
 - `SaveController` builds a snapshot from the loaded world, the mirrored
   position (`playerPositionProvider`, fed by `PlayerPositionChanged`), the
   inventory stacks and the active quest progress, then writes it when the
@@ -383,6 +384,44 @@ renders and times.
   the same `/battle` route; `BattleScreen._returnToPathmere` pops the terminal
   `CombatPhase` so `GameScreen` can resolve the enemy (victory or spare
   removes it for the session, anything else re-arms it on exit).
+
+## Online architecture (Phase 10)
+
+Offline play remains primary; cloud features are optional and never block
+gameplay. The client stores queued operations in Drift and flushes them when
+connectivity and authentication allow.
+
+### Client (`lib/features/online/`, `lib/core/crypto/`, `lib/core/filters/`)
+
+- `SaveEnvelopeCodec` (`lib/core/crypto/save_envelope.dart`) encodes a
+  `GameSaveSnapshot` as XOR/base64 with a SHA-256 checksum; cloud restore
+  validates the checksum and falls back to the previous verified backup on
+  failure.
+- `Pegi7ContentFilter` (`lib/core/filters/pegi7_content_filter.dart`) blocks
+  profanity and PII (email, phone, URL, street address) before community
+  submission.
+- `AuthController` manages Freebuff JWT sessions and PEGI-7 parental consent
+  for child accounts.
+- `CloudSyncController` flushes the Drift v3 `offline_sync_queue`, uploads
+  checksummed envelopes, and restores cloud backups into the local save slot.
+- `CommunityHubController` loads approved posts by region and submits PEGI-7
+  moderated tips, queueing when offline.
+- `OnlineHubScreen` (`lib/ui/screens/online_hub_screen.dart`, route
+  `AppRoutes.online`) exposes Account, Cloud Sync and Community tabs and is
+  reachable from `HomeScreen` without blocking NEW GAME or CONTINUE.
+- `DriftOfflineSyncRepository` (`lib/data/repositories/`
+  `drift_offline_sync_repository.dart`) persists queued sync operations.
+
+### Backend (`backend/`)
+
+A pure-Dart `shelf` service with role modes `api`, `worker` and `all`, HMAC-
+SHA256 JWT auth with parental-consent gating, cloud save versioning with latest
++ previous backup retention, PEGI-7 moderation, and a Docker Compose stack.
+
+### Deployment (`infra/aws/`)
+
+Terraform blueprint for a `10.0.0.0/16` VPC: ALB + WAF, ECS Fargate services,
+Multi-AZ RDS PostgreSQL, ElastiCache Redis, versioned S3 and CloudFront.
 
 ## Resolved foundation versions
 

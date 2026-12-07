@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../app/providers/app_providers.dart';
+import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_routes.dart';
 import '../../features/save/application/save_controller.dart';
@@ -132,6 +133,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           )
         : 1.0;
 
+    final pendingSyncCount = ref
+        .watch(cloudSyncControllerProvider)
+        .pendingCount;
+    final signedInUsername = ref.watch(authControllerProvider)?.username;
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -156,7 +162,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ignoring: _showIntro || _starting,
                 child: Opacity(
                   opacity: menuOpacity,
-                  child: _MenuContent(onStart: () => unawaited(_handleStart())),
+                  child: _MenuContent(
+                    onStart: () => unawaited(_handleStart()),
+                    onOnlineHub: () => context.push(AppRoutes.online),
+                    pendingSyncCount: pendingSyncCount,
+                    signedInUsername: signedInUsername,
+                  ),
                 ),
               ),
             ),
@@ -230,12 +241,21 @@ class _MenuScrim extends StatelessWidget {
 }
 
 class _MenuContent extends StatelessWidget {
-  const _MenuContent({required this.onStart});
+  const _MenuContent({
+    required this.onStart,
+    required this.onOnlineHub,
+    required this.pendingSyncCount,
+    required this.signedInUsername,
+  });
 
   final VoidCallback onStart;
+  final VoidCallback onOnlineHub;
+  final int pendingSyncCount;
+  final String? signedInUsername;
 
   @override
   Widget build(BuildContext context) {
+    final badge = pendingSyncCount > 0 ? '$pendingSyncCount' : signedInUsername;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       child: Column(
@@ -256,8 +276,73 @@ class _MenuContent extends StatelessWidget {
           ),
           const SizedBox(height: 40),
           _StartButton(onPressed: onStart),
+          const SizedBox(height: 16),
+          _OnlineHubButton(onPressed: onOnlineHub, badge: badge),
         ],
       ),
+    );
+  }
+}
+
+class _OnlineHubButton extends StatelessWidget {
+  const _OnlineHubButton({required this.onPressed, required this.badge});
+
+  final VoidCallback onPressed;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            border: Border.all(color: AppColors.parchment, width: 3),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const Key('home-online-hub-button'),
+              onTap: onPressed,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 36, vertical: 18),
+                child: Text(
+                  'ONLINE HUB',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.parchment,
+                    letterSpacing: 2,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (badge != null && badge!.isNotEmpty)
+          Positioned(
+            top: -8,
+            right: -8,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.ember,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Text(
+                  badge!,
+                  style: const TextStyle(
+                    color: AppColors.voidBlack,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

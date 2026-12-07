@@ -7,7 +7,7 @@ abstract final class AppConstants {
   ///
   /// Documentation copy: no gameplay logic branches on this value. Update it
   /// with the handoff entry when a phase changes what the repository ships.
-  static const String phaseLabel = 'Phase 9A · Overworld Enemy Encounters';
+  static const String phaseLabel = 'Phase 10 · Offline-First Cloud & Community';
 
   /// Region the game starts in when no save is being continued.
   ///
@@ -28,8 +28,11 @@ abstract final class AppConstants {
   /// save surfaces a `StorageFailure` instead of being decoded incorrectly.
   /// Bump it whenever the persisted shape changes and add a migration.
   ///
-  /// Revision 2 added the `quests_json` column. `SaveDatabase.onUpgrade` adds it
-  /// to existing databases and rewrites their rows to this revision with empty
-  /// quest progress, so a v1 save keeps its region, position and inventory.
-  static const int saveSchemaVersion = 2;
+  /// Revision 3 adds the offline sync queue (`offline_sync_queue` table) for
+  /// cloud save and community post synchronisation. `SaveDatabase.onUpgrade`
+  /// creates it for existing databases.
+  static const int saveSchemaVersion = 3;
+
+  /// Default base URL for the Echoes of Logic cloud backend.
+  static const String defaultBackendBaseUrl = 'http://localhost:8080';
 }

@@ -5,6 +5,7 @@ import '../../ui/screens/battle_screen.dart';
 import '../../ui/screens/game_screen.dart';
 import '../../ui/screens/home_screen.dart';
 import '../../ui/screens/not_found_screen.dart';
+import '../../ui/screens/online_hub_screen.dart';
 
 /// Builds the application navigation graph.
 ///
@@ -29,6 +30,11 @@ GoRouter createAppRouter() {
         path: AppRoutes.battle,
         name: AppRoutes.battleName,
         builder: (context, state) => const BattleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.online,
+        name: AppRoutes.onlineName,
+        builder: (context, state) => const OnlineHubScreen(),
       ),
     ],
     errorBuilder: (context, state) =>

@@ -1,5 +1,8 @@
+import 'package:drift/native.dart';
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
+import 'package:echoes_of_logic/data/database/save_database.dart';
+import 'package:echoes_of_logic/data/repositories/drift_offline_sync_repository.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
@@ -30,12 +33,15 @@ void main() {
   );
 
   late FakeSaveRepository repository;
+  late SaveDatabase syncDatabase;
+  late DriftOfflineSyncRepository syncRepository;
   late ProviderContainer container;
 
   ProviderContainer createContainer() {
     final created = ProviderContainer(
       overrides: [
         saveRepositoryProvider.overrideWithValue(repository),
+        offlineSyncRepositoryProvider.overrideWithValue(syncRepository),
         worldDefinitionProvider.overrideWith(
           (ref, regionId) async => definition,
         ),
@@ -47,7 +53,13 @@ void main() {
 
   setUp(() {
     repository = FakeSaveRepository();
+    syncDatabase = SaveDatabase(NativeDatabase.memory());
+    syncRepository = DriftOfflineSyncRepository(syncDatabase);
     container = createContainer();
+  });
+
+  tearDown(() {
+    syncDatabase.close();
   });
 
   Future<void> loadWorld() =>
@@ -61,7 +73,7 @@ void main() {
     await container.read(saveControllerProvider.notifier).saveNow();
 
     final saved = repository.slots['primary']!;
-    expect(saved.schemaVersion, 2);
+    expect(saved.schemaVersion, 3);
     expect(saved.regionId, 'pathmere_village_1');
     expect(saved.playerX, 120.5);
     expect(saved.playerY, -40);
@@ -125,7 +137,7 @@ void main() {
 
   test('prepareContinue queues the stored snapshot', () async {
     repository.slots['primary'] = GameSaveSnapshot(
-      schemaVersion: 2,
+      schemaVersion: 3,
       slotId: 'primary',
       regionId: 'pathmere_village_1',
       playerX: 5,
@@ -167,7 +179,7 @@ void main() {
     'startNewGame deletes the slot and clears the queued snapshot',
     () async {
       repository.slots['primary'] = GameSaveSnapshot(
-        schemaVersion: 2,
+        schemaVersion: 3,
         slotId: 'primary',
         regionId: 'pathmere_village_1',
         playerX: 5,
@@ -190,6 +202,7 @@ void main() {
     final questContainer = ProviderContainer(
       overrides: [
         saveRepositoryProvider.overrideWithValue(repository),
+        offlineSyncRepositoryProvider.overrideWithValue(syncRepository),
         worldDefinitionProvider.overrideWith(
           (ref, regionId) async => definition,
         ),
