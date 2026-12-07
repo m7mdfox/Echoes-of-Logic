@@ -31,7 +31,8 @@ class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
   final WorldDefinition definition;
 
   @override
-  Future<WorldDefinition> loadWorldDefinition() async => definition;
+  Future<WorldDefinition> loadWorldDefinition(String regionId) async =>
+      definition;
 }
 
 class _AsterDialogueRepository implements DialogueRepository {

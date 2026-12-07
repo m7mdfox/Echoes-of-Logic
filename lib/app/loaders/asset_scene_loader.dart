@@ -7,12 +7,6 @@ import '../../game/scene/scene_loader.dart';
 import '../../game/world/map_image_loader.dart';
 import '../../services/assets/asset_text_source.dart';
 
-/// Bundled Pathmere scenes and the world definition asset for each.
-const Map<String, String> pathmereSceneAssetPaths = <String, String>{
-  'pathmere_village_1': pathmereVillageWorldAssetPath,
-  'pathmere_village_2': pathmereVillage2WorldAssetPath,
-};
-
 /// Authored exits between the two Pathmere villages.
 ///
 /// Each link states the boundary the player must reach and the entrance used in
@@ -43,7 +37,7 @@ final class AssetSceneLoader implements SceneLoader {
     required AssetTextSource textSource,
     required MapImageLoader mapImageLoader,
     WorldDefinitionJsonCodec codec = const WorldDefinitionJsonCodec(),
-    Map<String, String> assetPaths = pathmereSceneAssetPaths,
+    Map<String, String> assetPaths = pathmereRegionAssetPaths,
   }) : _textSource = textSource,
        _mapImageLoader = mapImageLoader,
        _codec = codec,

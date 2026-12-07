@@ -100,6 +100,31 @@ final playerPositionProvider =
 final pendingRestoreProvider =
     NotifierProvider<PendingRestore, GameSaveSnapshot?>(PendingRestore.new);
 
+/// Region the current game session starts in.
+///
+/// A `Continue` starts in the region its snapshot was written in; a new game
+/// starts in [AppConstants.initialRegionId]. It lives beside the pending
+/// restore it derives from, which keeps the save feature from importing the
+/// provider file that already imports this one.
+///
+/// The region is captured once and does not follow [pendingRestoreProvider]: the
+/// game screen clears the snapshot as soon as it starts restoring, and the
+/// session must keep playing the region it was started in.
+final initialRegionIdProvider = NotifierProvider<InitialRegionId, String>(
+  InitialRegionId.new,
+);
+
+/// Holds the region the mounted session loads.
+final class InitialRegionId extends Notifier<String> {
+  @override
+  String build() =>
+      ref.read(pendingRestoreProvider)?.regionId ??
+      AppConstants.initialRegionId;
+
+  /// Re-reads the queued snapshot, used when `Continue` or a new game starts.
+  void reset() => ref.invalidateSelf();
+}
+
 /// Whether the primary slot holds a save, used by `HomeScreen`.
 final hasSaveProvider = FutureProvider<bool>(
   (ref) =>
@@ -129,9 +154,12 @@ final class SaveController extends Notifier<SaveStatus> {
     if (state.isSaving) {
       return;
     }
-    final definition = ref.read(worldDefinitionProvider).value;
     final position = ref.read(playerPositionProvider);
-    if (definition == null || position == null) {
+    // The engine reports the region it is really in; the authored default is
+    // only used before the first `RegionChanged` arrives.
+    final regionId =
+        ref.read(currentRegionIdProvider) ?? AppConstants.initialRegionId;
+    if (position == null) {
       state = const SaveStatus(
         phase: SavePhase.failed,
         message: 'The world is not ready to save yet.',
@@ -147,7 +175,7 @@ final class SaveController extends Notifier<SaveStatus> {
     final snapshot = GameSaveSnapshot(
       schemaVersion: AppConstants.saveSchemaVersion,
       slotId: AppConstants.primarySaveSlot,
-      regionId: definition.id,
+      regionId: regionId,
       playerX: position.x,
       playerY: position.y,
       inventoryItems: <SaveItemEntry>[
@@ -192,6 +220,7 @@ final class SaveController extends Notifier<SaveStatus> {
         return false;
       }
       ref.read(pendingRestoreProvider.notifier).set(snapshot);
+      ref.read(initialRegionIdProvider.notifier).reset();
       return true;
     } on AppFailure catch (failure) {
       if (_disposed) {
@@ -210,6 +239,8 @@ final class SaveController extends Notifier<SaveStatus> {
   /// new game, because the next save overwrites the slot anyway.
   Future<void> startNewGame() async {
     ref.read(pendingRestoreProvider.notifier).clear();
+    ref.read(initialRegionIdProvider.notifier).reset();
+    ref.read(currentRegionIdProvider.notifier).clear();
     ref.read(questControllerProvider.notifier).reset();
     try {
       await ref

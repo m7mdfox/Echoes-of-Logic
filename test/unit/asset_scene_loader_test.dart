@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:echoes_of_logic/app/loaders/asset_scene_loader.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
+import 'package:echoes_of_logic/data/repositories/asset_world_definition_repository.dart';
 import 'package:echoes_of_logic/features/exploration/domain/scene_edge_link.dart';
 import 'package:echoes_of_logic/game/world/map_image_loader.dart';
 import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
@@ -89,7 +90,7 @@ void main() {
 
   test('exposes both Pathmere villages and bidirectional exits', () {
     expect(
-      pathmereSceneAssetPaths.keys,
+      pathmereRegionAssetPaths.keys,
       containsAll(<String>['pathmere_village_1', 'pathmere_village_2']),
     );
 

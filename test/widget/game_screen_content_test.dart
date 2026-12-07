@@ -25,7 +25,7 @@ class _FakeWorldDefinitionRepository implements WorldDefinitionRepository {
   final Future<WorldDefinition> Function() _load;
 
   @override
-  Future<WorldDefinition> loadWorldDefinition() => _load();
+  Future<WorldDefinition> loadWorldDefinition(String regionId) => _load();
 }
 
 /// Loader that never resolves. The tests that stop at the loading or content

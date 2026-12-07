@@ -17,7 +17,8 @@ class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
   _StubWorldDefinitionRepository(this.definition);
   final WorldDefinition definition;
   @override
-  Future<WorldDefinition> loadWorldDefinition() async => definition;
+  Future<WorldDefinition> loadWorldDefinition(String regionId) async =>
+      definition;
 }
 
 class _ThrowingMapImageLoader implements MapImageLoader {

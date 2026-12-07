@@ -9,6 +9,13 @@ abstract final class AppConstants {
   /// with the handoff entry when a phase changes what the repository ships.
   static const String phaseLabel = 'Phase 6B · Quests & Pathmere NPCs';
 
+  /// Region the game starts in when no save is being continued.
+  ///
+  /// Region ids are matched against the asset catalog in
+  /// `asset_world_definition_repository.dart`; keeping the default here means
+  /// the screen and the save/continue path never use string literals.
+  static const String initialRegionId = 'pathmere_village_1';
+
   /// Slot identity used by the single local save written today.
   ///
   /// Multi-slot selection is not implemented; the id exists so save rows and

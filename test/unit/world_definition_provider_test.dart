@@ -1,21 +1,25 @@
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
+import 'package:echoes_of_logic/core/constants/app_constants.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/features/exploration/domain/development_world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition_repository.dart';
+import 'package:echoes_of_logic/features/save/application/save_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeWorldDefinitionRepository implements WorldDefinitionRepository {
   _FakeWorldDefinitionRepository(this._load);
 
-  final Future<WorldDefinition> Function() _load;
-  int loadCount = 0;
+  final Future<WorldDefinition> Function(String regionId) _load;
+  final List<String> requestedRegionIds = <String>[];
+
+  int get loadCount => requestedRegionIds.length;
 
   @override
-  Future<WorldDefinition> loadWorldDefinition() {
-    loadCount++;
-    return _load();
+  Future<WorldDefinition> loadWorldDefinition(String regionId) {
+    requestedRegionIds.add(regionId);
+    return _load(regionId);
   }
 }
 
@@ -32,14 +36,16 @@ void main() {
     return container;
   }
 
-  test('loads the world definition through the repository', () async {
-    final repository = _FakeWorldDefinitionRepository(() async => fixture);
+  test('loads the requested region through the repository', () async {
+    final repository = _FakeWorldDefinitionRepository((_) async => fixture);
     final container = containerWith(repository);
 
-    final definition = await container.read(worldDefinitionProvider.future);
+    final definition = await container.read(
+      worldDefinitionProvider('pathmere_village_2').future,
+    );
 
     expect(definition, same(fixture));
-    expect(repository.loadCount, 1);
+    expect(repository.requestedRegionIds, <String>['pathmere_village_2']);
   });
 
   test('propagates repository content failures unchanged', () async {
@@ -48,14 +54,26 @@ void main() {
       code: 'malformed_json',
     );
     final repository = _FakeWorldDefinitionRepository(
-      () async => throw failure,
+      (_) async => throw failure,
     );
     final container = containerWith(repository);
 
     await expectLater(
-      container.read(worldDefinitionProvider.future),
+      container.read(worldDefinitionProvider('pathmere_village_1').future),
       throwsA(same(failure)),
     );
     expect(repository.loadCount, 1);
+  });
+
+  test('initialRegionIdProvider defaults to the authored first region', () {
+    final container = containerWith(
+      _FakeWorldDefinitionRepository((_) async => fixture),
+    );
+
+    expect(
+      container.read(initialRegionIdProvider),
+      AppConstants.initialRegionId,
+    );
+    expect(container.read(currentRegionIdProvider), isNull);
   });
 }

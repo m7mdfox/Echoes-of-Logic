@@ -6,7 +6,10 @@ import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.d
 import 'package:echoes_of_logic/data/services/asset_byte_source.dart';
 import 'package:echoes_of_logic/data/services/image_decoder.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_npc_facing.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
+import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -70,77 +73,10 @@ void main() {
       expect(overlapsSolid, isFalse);
     });
 
-    test('authors Aster and Nia talk zones clear of every solid', () {
-      expect(definition.interactionZones, hasLength(3));
-
-      bool overlapsSolid(WorldInteractionZone zone) =>
-          definition.solidAreas.any(
-            (solid) =>
-                zone.bounds.left < solid.right &&
-                zone.bounds.right > solid.left &&
-                zone.bounds.top < solid.bottom &&
-                zone.bounds.bottom > solid.top,
-          );
-
-      final aster = definition.interactionZones.firstWhere(
-        (zone) => zone.id == 'aster_talk',
-      );
-      expect(aster.dialogueId, 'aster_intro');
-      expect(aster.promptLabel, 'Talk');
-      expect(aster.bounds.left, closeTo(-182, 1e-9));
-      expect(aster.bounds.top, closeTo(-15, 1e-9));
-      expect(aster.bounds.right, closeTo(-118, 1e-9));
-      expect(aster.bounds.bottom, closeTo(23, 1e-9));
-      expect(overlapsSolid(aster), isFalse);
-
-      final nia = definition.interactionZones.firstWhere(
-        (zone) => zone.id == 'nia_talk',
-      );
-      expect(nia.dialogueId, 'nia_intro');
-      expect(nia.promptLabel, 'Talk');
-      expect(nia.bounds.left, closeTo(118, 1e-9));
-      expect(nia.bounds.top, closeTo(-15, 1e-9));
-      expect(nia.bounds.right, closeTo(182, 1e-9));
-      expect(nia.bounds.bottom, closeTo(23, 1e-9));
-      expect(overlapsSolid(nia), isFalse);
-    });
-
-    test('authors Aster and Nia placements at their feet positions', () {
-      expect(definition.npcPlacements, hasLength(2));
-
-      final aster = definition.npcPlacements.firstWhere(
-        (placement) => placement.id == 'aster',
-      );
-      expect(aster.characterId, 'aster');
-      expect(aster.position.x, closeTo(-150, 1e-9));
-      expect(aster.position.y, closeTo(-52, 1e-9));
-      expect(aster.facing, WorldNpcFacing.down);
-      expect(aster.displayHeight, closeTo(64, 1e-9));
-
-      final nia = definition.npcPlacements.firstWhere(
-        (placement) => placement.id == 'nia',
-      );
-      expect(nia.characterId, 'nia');
-      expect(nia.position.x, closeTo(150, 1e-9));
-      expect(nia.position.y, closeTo(-41, 1e-9));
-      expect(nia.facing, WorldNpcFacing.down);
-      expect(nia.displayHeight, closeTo(42, 1e-9));
-
-      bool inAnySolid(double x, double y) => definition.solidAreas.any(
-        (solid) =>
-            x >= solid.left &&
-            x < solid.right &&
-            y >= solid.top &&
-            y < solid.bottom,
-      );
-
-      // Feet footprints block the player at the authored NPC positions.
-      expect(inAnySolid(-150, -20), isTrue);
-      expect(inAnySolid(150, -20), isTrue);
-
-      // The placements themselves are visual centers, not collision points.
-      expect(inAnySolid(aster.position.x, aster.position.y), isFalse);
-      expect(inAnySolid(nia.position.x, nia.position.y), isFalse);
+    test('is the outer entrance: one sign zone and no NPCs', () {
+      expect(definition.interactionZones, hasLength(1));
+      expect(definition.interactionZones.single.id, 'pathmere_welcome_sign');
+      expect(definition.npcPlacements, isEmpty);
     });
 
     test('real Aster and Nia idle assets load and decode', () async {
@@ -409,6 +345,80 @@ void main() {
       for (var x = 0.0; x <= spawn.x; x += 40) {
         expect(inAnySolid(x, spawn.y), isFalse, reason: 'road blocked at $x');
       }
+    });
+
+    test('places Aster and Nia in front of the navigation station', () {
+      expect(definition.displayName, 'Pathmere');
+      expect(definition.objectiveLabel, 'Explore the village');
+      expect(definition.npcPlacements, hasLength(2));
+
+      final aster = definition.npcPlacements.firstWhere(
+        (placement) => placement.id == 'aster',
+      );
+      expect(aster.characterId, 'aster');
+      expect(aster.position.x, closeTo(-110, 1e-9));
+      expect(aster.position.y, closeTo(-150, 1e-9));
+      expect(aster.facing, WorldNpcFacing.down);
+      expect(aster.displayHeight, closeTo(64, 1e-9));
+
+      final nia = definition.npcPlacements.firstWhere(
+        (placement) => placement.id == 'nia',
+      );
+      expect(nia.characterId, 'nia');
+      expect(nia.position.x, closeTo(110, 1e-9));
+      expect(nia.position.y, closeTo(-150, 1e-9));
+      expect(nia.facing, WorldNpcFacing.down);
+      expect(nia.displayHeight, closeTo(42, 1e-9));
+
+      bool inAnySolid(double x, double y) => definition.solidAreas.any(
+        (solid) =>
+            x >= solid.left &&
+            x < solid.right &&
+            y >= solid.top &&
+            y < solid.bottom,
+      );
+
+      // Feet footprints block the player at both authored positions.
+      expect(inAnySolid(-110, -118), isTrue);
+      expect(inAnySolid(110, -118), isTrue);
+
+      // The placements themselves are visual centres, not collision points.
+      expect(inAnySolid(aster.position.x, aster.position.y), isFalse);
+      expect(inAnySolid(nia.position.x, nia.position.y), isFalse);
+    });
+
+    test('authors talk zones below the feet, clear of every solid', () {
+      expect(definition.interactionZones.map((zone) => zone.id), <String>[
+        'aster_talk',
+        'nia_talk',
+      ]);
+
+      bool overlapsSolid(WorldInteractionZone zone) =>
+          definition.solidAreas.any(
+            (solid) =>
+                zone.bounds.left < solid.right &&
+                zone.bounds.right > solid.left &&
+                zone.bounds.top < solid.bottom &&
+                zone.bounds.bottom > solid.top,
+          );
+
+      final aster = definition.interactionZones.first;
+      expect(aster.dialogueId, 'aster_intro');
+      expect(aster.promptLabel, 'Talk');
+      expect(aster.bounds.left, closeTo(-122, 1e-9));
+      expect(aster.bounds.top, closeTo(-112, 1e-9));
+      expect(aster.bounds.right, closeTo(-58, 1e-9));
+      expect(aster.bounds.bottom, closeTo(-78, 1e-9));
+      expect(overlapsSolid(aster), isFalse);
+
+      final nia = definition.interactionZones.last;
+      expect(nia.dialogueId, 'nia_intro');
+      expect(nia.promptLabel, 'Talk');
+      expect(nia.bounds.left, closeTo(58, 1e-9));
+      expect(nia.bounds.top, closeTo(-112, 1e-9));
+      expect(nia.bounds.right, closeTo(122, 1e-9));
+      expect(nia.bounds.bottom, closeTo(-78, 1e-9));
+      expect(overlapsSolid(nia), isFalse);
     });
   });
 }

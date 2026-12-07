@@ -168,28 +168,6 @@
       },
       "dialogueId": "pathmere_welcome_sign",
       "promptLabel": "Read sign"
-    },
-    {
-      "id": "aster_talk",
-      "bounds": {
-        "left": -182,
-        "top": -15,
-        "width": 64,
-        "height": 38
-      },
-      "dialogueId": "aster_intro",
-      "promptLabel": "Talk"
-    },
-    {
-      "id": "nia_talk",
-      "bounds": {
-        "left": 118,
-        "top": -15,
-        "width": 64,
-        "height": 38
-      },
-      "dialogueId": "nia_intro",
-      "promptLabel": "Talk"
     }
   ],
   "backgroundImageAsset": "assets/maps/regions/pathmere/Village_1.png"

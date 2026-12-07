@@ -56,6 +56,28 @@ final class PlayerPositionChanged extends GameEvent {
   final double y;
 }
 
+/// The active world changed, either on load or through a region transition.
+///
+/// Carries only the region identity so the application can save and restore the
+/// region the player is really in without reaching into the engine.
+final class RegionChanged extends GameEvent {
+  const RegionChanged(this.regionId);
+
+  /// World definition id of the active region.
+  final String regionId;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RegionChanged && other.regionId == regionId;
+
+  @override
+  int get hashCode => regionId.hashCode;
+
+  @override
+  String toString() => 'RegionChanged($regionId)';
+}
+
 /// A dodge-box run finished.
 ///
 /// Carries only plain data so the application can apply the result without

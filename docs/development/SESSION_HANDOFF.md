@@ -1,17 +1,22 @@
 # Session Handoff
 
-Last updated: 2026-12-06 (Phase 7A.1 — combat and dodge-box foundation)
+Last updated: 2026-12-07 (Phase 8A.1 — Pathmere Village_2 and region-aware save/continue)
 
 - Branch: `main`.
-- Latest commit: `96e3d43` —
-  `docs: synchronize phase label and architecture for quests`
-  (Phase 6B.2).
+- Latest commit: `75b15a2` —
+  `Merge branch 'main' of https://github.com/m7mdfox/Echoes-of-Logic`, which
+  brings in `0cb882b` (`updating map`) and `eb12f9b` (`fixed map`).
+- `0cb882b` is the commit that first added runtime region transitions and is
+  recorded here for the first time: `SceneEdgeLink`, `SceneFade` /
+  `SceneFadeOverlay`, `SceneLoader` / `AssetSceneLoader`, the engine's edge-exit
+  handling, both Pathmere scene links, the `Village_2.png` art with its 42
+  collision solids, the opening sequence, the menu video and the soundtrack.
 - Origin: no commits pushed in this session; local `main` is ahead of
   `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 7A.1 combat domain,
-  controller/event wiring, Flame dodge arena, `BattleScreen`/`BattleHud`,
-  debug encounter trigger, tests and this handoff. Nothing was staged,
-  committed or pushed by the agent.
+- Working tree: **modified and uncommitted** — Phase 8A.1 (region catalog,
+  `RegionChanged`, NPC/zone scene swaps, Aster/Nia relocation, save/continue by
+  region, dependency and test-import fixes, tests and this handoff). Nothing was
+  staged, committed or pushed by the agent.
 
 ## How to use this document
 
@@ -610,6 +615,69 @@ documents with this codebase; it changed documentation only.
   `EchoesGame`, `PlayerComponent`, `TurinComponent`, `NpcComponent` and
   `VirtualJoystick` were not modified.
 
+### Phase 8A.1 — Pathmere Village_2 and region-aware save/continue (uncommitted)
+
+- **Dependency blocker cleared:** `pubspec.yaml` now requests
+  `audioplayers: ^6.1.0` and `video_player: ^2.9.2` instead of the merged
+  `^6.8.1` / `^2.14.1`, which require Flutter >= 3.44 while this host runs
+  3.38.5, so `flutter pub get` could not resolve at all. Resolution now succeeds
+  and the merged audio/video code compiles.
+- **Merge damage repaired:** `test/unit/pathmere_world_definition_test.dart`
+  used `WorldInteractionZone`, `WorldNpcFacing` and
+  `RootBundleAssetTextSource` without importing them; the three imports are
+  back. `test/widget/home_screen_continue_test.dart` no longer violates
+  `directives_ordering`.
+- **One region catalog:** `WorldDefinitionRepository.loadWorldDefinition` now
+  takes a `regionId`. `AssetWorldDefinitionRepository` resolves
+  `pathmereRegionAssetPaths` (`pathmere_village_1`, `pathmere_village_2`) and
+  throws `ContentFailure` codes `unknown_region` and `region_id_mismatch`.
+  `AssetSceneLoader` reuses that catalog (`pathmereSceneAssetPaths` deleted), so
+  a transition and a fresh start resolve regions through one list.
+- `AppConstants.initialRegionId = 'pathmere_village_1'`;
+  `worldDefinitionProvider` is a `FutureProvider.family` keyed by region id.
+  `initialRegionIdProvider` captures the session's start region once, because
+  the screen clears the pending restore as soon as it starts restoring; it
+  lives in `save_controller.dart` beside that snapshot to avoid a provider-file
+  import cycle. `currentRegionIdProvider` mirrors the engine's live region.
+- **`RegionChanged`** joined the event contract (value equality). `EchoesGame`
+  emits it after a successful `onLoad` and after every `_applyPendingScene()`.
+  `SaveController.saveNow()` writes
+  `currentRegionIdProvider ?? AppConstants.initialRegionId`, so a save made in
+  Village_2 records `pathmere_village_2`; `startNewGame()` clears the live
+  region and re-reads the start region.
+- **Scene swaps now carry world content.** `_spawnNpcs()` (shared by `onLoad`
+  and `_applyPendingScene`) spawns the destination's `npcPlacements`, `_npcs`
+  are removed with the old world, and `_rebuildInteractionTracker()` rebuilds
+  the proximity tracker from the new region's zones, emitting
+  `InteractionUnavailable` for a zone the player was standing in. Before this, a
+  transition kept Village_1's zones live and delivered an NPC-less Village_2.
+- `GameScreen` watches `worldDefinitionProvider(initialRegionIdProvider)` and,
+  when the definition belongs to the region catalog, preloads
+  `pathmereNpcCharacterIds` (Aster, Nia) on top of the starting region's own
+  placements, so arriving in Village_2 never hits the engine's
+  missing-resource `StateError`. Probe worlds outside the catalog load exactly
+  what they declare, which keeps the existing screen tests unchanged.
+- **Content:** `pathmere_village_1.json` keeps its 24 solids and now has only the
+  `pathmere_welcome_sign` zone; the orphaned `aster_talk` / `nia_talk` zones are
+  gone (their NPCs and feet solids were already removed by the merge).
+  `pathmere_village_2.json` keeps all 42 original solids, gains `displayName` /
+  `objectiveLabel`, two 20x10 feet solids, `aster_talk` / `nia_talk` zones, and
+  Aster at `(-110, -150)` / Nia at `(110, -150)`, both facing down in the
+  navigation-station courtyard.
+- **Tests:** repository region loading plus `unknown_region` /
+  `region_id_mismatch`, region-keyed provider and start region, live-region
+  saving and reset, Village_1 one-zone/no-NPC, Village_2 placements/feet/zones,
+  Village_2 talk-zone reachability, a real-content round trip
+  (Village_1 -> Village_2 -> Village_1 with `RegionChanged`, NPC spawning and
+  `aster_talk`), and a `Continue` test restoring Village_2 with its NPCs and
+  saved coordinates. 512 -> 551 tests.
+- Validation: format 218 files / 0 changed, analyze 0 issues, 551 tests passed,
+  debug APK built.
+- Limitations: transitions were verified by widget tests driving the engine, not
+  by a manual device playthrough. `BattleScreen`'s `/battle` route and the HUD
+  region label still read the starting definition (`widget.definition`) rather
+  than the engine's live region.
+
 ### Phase 3C.2 — Full building, sign, and perimeter solid collision (`1c214e2`)
 
 - Replaced tiny window/door cutouts in `pathmere_village_1.json` with full-structure
@@ -675,7 +743,9 @@ documents with this codebase; it changed documentation only.
 | Phase 4C.1 — Documentation and constant sync | `a18fdd3` | `phaseLabel` now `Phase 4B · Overworld & HUD` with a boot-test assertion; README, `overview.md`, `project_structure.md` rewritten to the Phase 4B.1 codebase. |
 | Phase 4C.2 — HomeScreen entry copy | `2de9b22` | "OPEN ENGINE SHELL" -> "ENTER PATHMERE"; "No gameplay implemented yet" -> Pathmere entry sentence; boot test asserts the new copy and the absence of the old strings. |
 | Phase 5A.1 — Local save persistence foundation | `28f81a5` | Drift/SQLite save layer, `GameSaveSnapshot` domain, engine position events and restore spawn, `SaveController`, SAVE in the inventory, CONTINUE on the home screen, 39 new tests. |
-| Phase 7A.1 — Combat and dodge-box foundation | uncommitted | Pure-Dart combat state/engine/dodge simulation, `CombatController`, `DodgeCompleted`, Flame dodge arena, `BattleHud`/`BattleScreen`, debug encounter trigger, 30 new tests. |
+| Phase 7A.1 — Combat and dodge-box foundation | `3ab6541` | Pure-Dart combat state/engine/dodge simulation, `CombatController`, `DodgeCompleted`, Flame dodge arena, `BattleHud`/`BattleScreen`, debug encounter trigger, 30 new tests. |
+| Phase 8A — Scene transitions, menu and audio | `0cb882b`, `eb12f9b`, merge `75b15a2` | `SceneEdgeLink` and `SceneFade` edge transitions between the two Pathmere villages, `SceneLoader`/`AssetSceneLoader`, `Village_2.png` with 42 collision solids, opening sequence, menu video and soundtrack. Undocumented until 8A.1. |
+| Phase 8A.1 — Pathmere Village_2 and region-aware save/continue | uncommitted | Region catalog and region-keyed provider, `RegionChanged`, NPC and interaction-zone scene swaps, Aster/Nia relocated to Village_2, save/continue by region, dependency and test-import repairs, 39 new tests. |
 | Phase 5A.2 — Documentation sync for the local save | uncommitted | `phaseLabel` now `Phase 5A · Overworld & Local Save`; README, `overview.md`, `project_structure.md` and this handoff describe the shipped Drift save layer, the `save` feature and the 412-test baseline. Documentation only. |
 
 **Commit split for the 3A.4.2.5 and 3A.4.3.1 rows:** `991865b` and `078afa6`
@@ -731,13 +801,14 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-06, Phase 7A.1)
+## Test baseline (verified 2026-12-07, Phase 8A.1)
 
 | Command | Output |
 | --- | --- |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 204 files (0 changed)`, exit 0 |
+| `flutter pub get` | dependency resolution succeeded, exit 0 |
+| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 218 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+512: All tests passed!`, exit 0 |
+| `flutter test` | `+551: All tests passed!`, exit 0 |
 | `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
 
 The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 -> 482 -> 512 across
@@ -815,9 +886,11 @@ handoff no longer tracks a separate drift list.
 
 ## Next recommended task
 
-Review the uncommitted Phase 7A.1 combat vertical slice, then decide whether the
-next step is combat content/schema (enemy and skill JSON) or Chapter 1 encounter
-integration. Do not deploy or push until reviewed.
+Review the uncommitted Phase 8A.1 slice (Village_2 content, region-aware
+save/continue), then decide whether the next step is combat content/schema
+(enemy and skill JSON), Chapter 1 encounter integration, or making the HUD and
+`BattleScreen` read the engine's live region. Do not deploy or push until
+reviewed.
 
 ## Session close-out rules
 

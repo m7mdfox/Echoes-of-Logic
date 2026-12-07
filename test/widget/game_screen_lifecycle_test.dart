@@ -21,7 +21,8 @@ class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
   final WorldDefinition definition;
 
   @override
-  Future<WorldDefinition> loadWorldDefinition() async => definition;
+  Future<WorldDefinition> loadWorldDefinition(String regionId) async =>
+      definition;
 }
 
 /// Pumps past the route transition, the content provider and the engine load.

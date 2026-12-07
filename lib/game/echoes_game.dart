@@ -70,9 +70,7 @@ class EchoesGame extends FlameGame {
        _sceneLoader = sceneLoader,
        _sceneLinks = List<SceneEdgeLink>.unmodifiable(sceneLinks) {
     _configureGeometry(_worldDefinition);
-    _interactionTracker = InteractionProximityTracker(
-      zones: _worldDefinition.interactionZones,
-    );
+    _rebuildInteractionTracker();
   }
 
   static const double _cameraZoom = 2;
@@ -114,7 +112,8 @@ class EchoesGame extends FlameGame {
   late WorldBounds _worldBounds;
   late List<Rect> _solidObstacleBounds;
   late PlayerCollisionResolver _collisionResolver;
-  late final InteractionProximityTracker _interactionTracker;
+  late InteractionProximityTracker _interactionTracker;
+  final List<NpcComponent> _npcs = <NpcComponent>[];
   StreamSubscription<GameCommand>? _commandSubscription;
   bool _movementEnabled = true;
   bool _readyEmitted = false;
@@ -189,23 +188,7 @@ class EchoesGame extends FlameGame {
         _turin = turin;
       }
 
-      for (final placement in _worldDefinition.npcPlacements) {
-        final resources = _npcResources[placement.characterId];
-        if (resources == null) {
-          throw StateError(
-            'No animation resources for NPC "${placement.id}" '
-            '(character "${placement.characterId}").',
-          );
-        }
-        await world.add(
-          NpcComponent(
-            resources: resources,
-            position: Vector2(placement.position.x, placement.position.y),
-            facing: placement.facing,
-            displayHeight: placement.displayHeight,
-          ),
-        );
-      }
+      _spawnNpcs();
 
       camera.viewfinder.zoom = _cameraZoom;
       camera.follow(player, snap: true);
@@ -214,6 +197,7 @@ class EchoesGame extends FlameGame {
 
       _commandSubscription = _commandBus?.commands.listen(_onCommand);
       _emitPosition(player.position);
+      _eventBus.emit(RegionChanged(_worldDefinition.id));
 
       if (!_readyEmitted) {
         _readyEmitted = true;
@@ -368,7 +352,18 @@ class EchoesGame extends FlameGame {
       return;
     }
 
+    // The zone belonged to the world being left; clear it so the Interact
+    // button never lingers over the new region.
+    final activeZone = _interactionTracker.activeZone;
+    if (activeZone != null) {
+      _eventBus.emit(InteractionUnavailable(triggerId: activeZone.id));
+    }
+
     _removeWorldArt();
+    for (final npc in _npcs) {
+      npc.removeFromParent();
+    }
+    _npcs.clear();
     for (final obstacle in _solidObstacles) {
       obstacle.removeFromParent();
     }
@@ -380,7 +375,9 @@ class EchoesGame extends FlameGame {
     _worldDefinition = scene.definition;
     _worldMapImage = scene.mapImage;
     _configureGeometry(_worldDefinition);
+    _rebuildInteractionTracker();
     _mountWorldArt();
+    _spawnNpcs();
     _attachCameraClamp();
 
     // The player and companion components are reused, so animations and input
@@ -403,6 +400,7 @@ class EchoesGame extends FlameGame {
 
     camera.follow(player, snap: true);
     _sceneFade.reveal();
+    _eventBus.emit(RegionChanged(_worldDefinition.id));
   }
 
   static CharacterFacing _facingFor(SceneEdge edge) => switch (edge) {
@@ -433,6 +431,41 @@ class EchoesGame extends FlameGame {
       return true;
     } on ArgumentError {
       return false;
+    }
+  }
+
+  /// Rebuilds the proximity tracker from the active world's zones.
+  ///
+  /// Called on construction and after every scene swap, so the destination
+  /// region's interaction zones become live as soon as it is installed.
+  void _rebuildInteractionTracker() {
+    _interactionTracker = InteractionProximityTracker(
+      zones: _worldDefinition.interactionZones,
+    );
+  }
+
+  /// Spawns one component per authored NPC placement in the active world.
+  ///
+  /// The screen preloads every character a reachable region can place, so a
+  /// missing resource means the wiring is wrong rather than that the world is
+  /// empty; it throws instead of silently dropping the NPC.
+  void _spawnNpcs() {
+    for (final placement in _worldDefinition.npcPlacements) {
+      final resources = _npcResources[placement.characterId];
+      if (resources == null) {
+        throw StateError(
+          'No animation resources for NPC "${placement.id}" '
+          '(character "${placement.characterId}").',
+        );
+      }
+      final npc = NpcComponent(
+        resources: resources,
+        position: Vector2(placement.position.x, placement.position.y),
+        facing: placement.facing,
+        displayHeight: placement.displayHeight,
+      );
+      _npcs.add(npc);
+      world.add(npc);
     }
   }
 

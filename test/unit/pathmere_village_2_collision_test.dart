@@ -303,6 +303,8 @@ void main() {
         const WorldPoint(x: -400, y: -450), // forest left of the shrine
         const WorldPoint(x: 400, y: -430), // forest right of the shrine
         const WorldPoint(x: -700, y: 0), // far end of the road
+        const WorldPoint(x: -90, y: -100), // Aster's talk zone
+        const WorldPoint(x: 90, y: -100), // Nia's talk zone
       ]) {
         expect(
           reachable(target),
@@ -317,6 +319,57 @@ void main() {
         isFalse,
         reason: 'altar base was reachable',
       );
+    });
+  });
+
+  group('Aster and Nia', () {
+    test('their talk zones overlap no solid', () {
+      expect(definition.interactionZones.map((zone) => zone.id), <String>[
+        'aster_talk',
+        'nia_talk',
+      ]);
+
+      for (final zone in definition.interactionZones) {
+        for (final solid in definition.solidAreas) {
+          final overlaps =
+              zone.bounds.left < solid.right &&
+              zone.bounds.right > solid.left &&
+              zone.bounds.top < solid.bottom &&
+              zone.bounds.bottom > solid.top;
+          expect(
+            overlaps,
+            isFalse,
+            reason: '${zone.id} overlaps ${solid.left},${solid.top}',
+          );
+        }
+      }
+    });
+
+    test('each zone centre is standable ground', () {
+      for (final zone in definition.interactionZones) {
+        final centerX = (zone.bounds.left + zone.bounds.right) / 2;
+        final centerY = (zone.bounds.top + zone.bounds.bottom) / 2;
+        expect(
+          bodyIsFree(centerX, centerY),
+          isTrue,
+          reason: '${zone.id} centre is blocked',
+        );
+      }
+    });
+
+    test('their feet footprints block movement', () {
+      for (final placement in definition.npcPlacements) {
+        expect(
+          inAnySolid(placement.position.x, placement.position.y + 32),
+          isTrue,
+          reason: '${placement.id} feet are not solid',
+        );
+        expect(
+          inAnySolid(placement.position.x, placement.position.y),
+          isFalse,
+          reason: '${placement.id} sprite centre sits inside a solid',
+        );
+      }
     });
   });
 }

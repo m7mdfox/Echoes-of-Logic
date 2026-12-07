@@ -12,6 +12,7 @@ import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
+import '../../data/repositories/asset_world_definition_repository.dart';
 import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_point.dart';
@@ -43,7 +44,9 @@ class GameScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final definition = ref.watch(worldDefinitionProvider);
+    final definition = ref.watch(
+      worldDefinitionProvider(ref.watch(initialRegionIdProvider)),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.voidBlack,
@@ -165,9 +168,19 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
       final npcResources = <String, CharacterAnimationResources>{};
       try {
-        final characterIds = widget.definition.npcPlacements
-            .map((placement) => placement.characterId)
-            .toSet();
+        // A transition can enter any region in the Pathmere catalog, so the
+        // NPCs those regions place are preloaded alongside the starting
+        // region's own placements. Probe worlds outside the catalog keep
+        // loading exactly what they declare.
+        final inPathmereCatalog = pathmereRegionAssetPaths.containsKey(
+          widget.definition.id,
+        );
+        final characterIds = <String>{
+          ...widget.definition.npcPlacements.map(
+            (placement) => placement.characterId,
+          ),
+          if (inPathmereCatalog) ...pathmereNpcCharacterIds,
+        };
         for (final characterId in characterIds) {
           npcResources[characterId] = await loader.loadCharacter(characterId);
         }
@@ -314,6 +327,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         }
       case PlayerPositionChanged():
         _positionTracker.record(event.x, event.y);
+      case RegionChanged():
+        ref.read(currentRegionIdProvider.notifier).setRegion(event.regionId);
       case DodgeCompleted():
         break;
     }

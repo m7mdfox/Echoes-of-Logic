@@ -36,7 +36,9 @@ void main() {
     final created = ProviderContainer(
       overrides: [
         saveRepositoryProvider.overrideWithValue(repository),
-        worldDefinitionProvider.overrideWith((ref) async => definition),
+        worldDefinitionProvider.overrideWith(
+          (ref, regionId) async => definition,
+        ),
       ],
     );
     addTearDown(created.dispose);
@@ -48,7 +50,8 @@ void main() {
     container = createContainer();
   });
 
-  Future<void> loadWorld() => container.read(worldDefinitionProvider.future);
+  Future<void> loadWorld() =>
+      container.read(worldDefinitionProvider('pathmere_village_1').future);
 
   test('saveNow persists region, position and inventory', () async {
     await loadWorld();
@@ -68,6 +71,29 @@ void main() {
       SaveItemEntry(itemId: 'herb', quantity: 2),
     );
     expect(container.read(saveControllerProvider).phase, SavePhase.saved);
+  });
+
+  test('saveNow records the region the engine reports', () async {
+    await loadWorld();
+    container
+        .read(currentRegionIdProvider.notifier)
+        .setRegion('pathmere_village_2');
+    container.read(playerPositionProvider.notifier).record(720, 0);
+
+    await container.read(saveControllerProvider.notifier).saveNow();
+
+    expect(repository.slots['primary']!.regionId, 'pathmere_village_2');
+    expect(repository.slots['primary']!.playerX, 720);
+  });
+
+  test('startNewGame forgets the live region', () async {
+    container
+        .read(currentRegionIdProvider.notifier)
+        .setRegion('pathmere_village_2');
+
+    await container.read(saveControllerProvider.notifier).startNewGame();
+
+    expect(container.read(currentRegionIdProvider), isNull);
   });
 
   test('saveNow fails cleanly when the world is not ready', () async {
@@ -164,7 +190,9 @@ void main() {
     final questContainer = ProviderContainer(
       overrides: [
         saveRepositoryProvider.overrideWithValue(repository),
-        worldDefinitionProvider.overrideWith((ref) async => definition),
+        worldDefinitionProvider.overrideWith(
+          (ref, regionId) async => definition,
+        ),
         questControllerProvider.overrideWith(() {
           managedQuestController ??= QuestController();
           return managedQuestController!;
@@ -186,7 +214,9 @@ void main() {
     ]);
     questController.recordObjective('pathmere_chapter_1', 'read_welcome_sign');
 
-    await questContainer.read(worldDefinitionProvider.future);
+    await questContainer.read(
+      worldDefinitionProvider('pathmere_village_1').future,
+    );
     questContainer.read(playerPositionProvider.notifier).record(1, 2);
     await questContainer.read(saveControllerProvider.notifier).saveNow();
 

@@ -1,10 +1,18 @@
+import 'dart:io';
+
+import 'package:echoes_of_logic/app/loaders/asset_scene_loader.dart';
+import 'package:echoes_of_logic/core/events/game_event.dart';
 import 'package:echoes_of_logic/core/events/game_event_bus.dart';
+import 'package:echoes_of_logic/data/repositories/asset_world_definition_repository.dart';
+import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_facing.dart';
 import 'package:echoes_of_logic/features/exploration/domain/scene_edge_link.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_solid_area.dart';
+import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
+import 'package:echoes_of_logic/game/components/npc_component.dart';
 import 'package:echoes_of_logic/game/components/player_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:echoes_of_logic/game/input/virtual_joystick.dart';
@@ -15,6 +23,8 @@ import 'package:echoes_of_logic/game/world/temporary_background.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/character_animation_test_support.dart';
 
 class _FakeSceneLoader implements SceneLoader {
   _FakeSceneLoader(this.scenes);
@@ -356,6 +366,121 @@ void main() {
     // The exit is not retriggered while the player remains on the boundary.
     game.update(1 / 60);
     expect(loader.calls, 1);
+
+    await _unmountGame(tester);
+  });
+
+  testWidgets('round-trips the real Pathmere regions with Aster and Nia', (
+    tester,
+  ) async {
+    final aster = (await tester.runAsync(loadAsterResources))!;
+    final nia = (await tester.runAsync(loadNiaResources))!;
+    addTearDown(() {
+      if (!aster.isDisposed) {
+        aster.dispose();
+      }
+      if (!nia.isDisposed) {
+        nia.dispose();
+      }
+    });
+
+    const codec = WorldDefinitionJsonCodec();
+    WorldDefinition readRegion(String regionId) => codec.decode(
+      File(pathmereRegionAssetPaths[regionId]!).readAsStringSync(),
+    );
+    final village1 = readRegion('pathmere_village_1');
+    final village2 = readRegion('pathmere_village_2');
+
+    final loader = _FakeSceneLoader(<String, LoadedScene>{
+      'pathmere_village_1': LoadedScene(definition: village1),
+      'pathmere_village_2': LoadedScene(definition: village2),
+    });
+
+    final eventBus = GameEventBus();
+    addTearDown(eventBus.dispose);
+    final events = <GameEvent>[];
+    final subscription = eventBus.events.listen(events.add);
+    addTearDown(subscription.cancel);
+
+    final game = EchoesGame(
+      eventBus: eventBus,
+      worldDefinition: village1,
+      sceneLoader: loader,
+      sceneLinks: pathmereSceneLinks,
+      npcResources: <String, CharacterAnimationResources>{
+        'aster': aster,
+        'nia': nia,
+      },
+    );
+
+    await _pumpGame(tester, game);
+    final player = game.world.children.whereType<PlayerComponent>().single;
+
+    // The outer entrance reports its region and hosts no NPCs.
+    expect(
+      events.whereType<RegionChanged>().map((event) => event.regionId),
+      <String>['pathmere_village_1'],
+    );
+    expect(game.world.children.whereType<NpcComponent>(), isEmpty);
+    expect(
+      game.worldDefinition.interactionZones.single.id,
+      'pathmere_welcome_sign',
+    );
+
+    // Leaving through the far-left road enters the station plaza.
+    player.position.setValues(village1.bounds.left + 9, 0);
+    game.update(1 / 60);
+    await tester.pump();
+    game.update(0.5);
+    await tester.pump();
+    game.update(0.5);
+
+    expect(game.worldDefinition.id, 'pathmere_village_2');
+    expect(player.position.x, closeTo(720, 1e-6));
+    expect(player.position.y, closeTo(0, 1e-6));
+    expect(
+      events.whereType<RegionChanged>().last.regionId,
+      'pathmere_village_2',
+    );
+    expect(
+      game.world.children.whereType<NpcComponent>().length,
+      2,
+      reason: 'Aster and Nia must be spawned by the scene swap',
+    );
+
+    // Aster's zone from the destination region now fires its dialogue.
+    player.position.setValues(-90, -100);
+    game.update(1 / 60);
+    // The bus delivers on a microtask, so the event lands on the next pump.
+    await tester.pump();
+    final available = events.whereType<InteractionAvailable>().toList();
+    expect(available, isNotEmpty);
+    expect(available.last.triggerId, 'aster_talk');
+    expect(available.last.dialogueId, 'aster_intro');
+    expect(available.last.promptLabel, 'Talk');
+
+    // Returning through the right edge restores the outer entrance.
+    player.position.setValues(village2.bounds.right - 9, 0);
+    game.update(1 / 60);
+    await tester.pump();
+    game.update(0.5);
+    await tester.pump();
+    game.update(0.5);
+
+    await tester.pump();
+    expect(game.worldDefinition.id, 'pathmere_village_1');
+    expect(player.position.x, closeTo(-720, 1e-6));
+    expect(game.world.children.whereType<NpcComponent>(), isEmpty);
+    expect(
+      events.whereType<InteractionUnavailable>().map(
+        (event) => event.triggerId,
+      ),
+      contains('aster_talk'),
+    );
+    expect(loader.requestedWorldIds, <String>[
+      'pathmere_village_2',
+      'pathmere_village_1',
+    ]);
 
     await _unmountGame(tester);
   });

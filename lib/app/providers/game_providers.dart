@@ -128,17 +128,41 @@ final dialogueRepositoryProvider = Provider<DialogueRepository>(
       AssetDialogueRepository(textSource: const RootBundleAssetTextSource()),
 );
 
-/// The world definition the game screen will play.
+/// The world definition for one region, keyed by region id.
 ///
 /// Loading is asynchronous; consumers render their own loading and failure
-/// states and never parse content themselves.
+/// states and never parse content themselves. Keying by region id is what lets
+/// `Continue` start in the region the save was written in.
 ///
 /// Automatic retries are disabled: bundled content failures are deterministic,
 /// so retrying would only delay the visible failure state.
-final worldDefinitionProvider = FutureProvider<WorldDefinition>(
-  (ref) => ref.watch(worldDefinitionRepositoryProvider).loadWorldDefinition(),
+final worldDefinitionProvider = FutureProvider.family<WorldDefinition, String>(
+  (ref, regionId) => ref
+      .watch(worldDefinitionRepositoryProvider)
+      .loadWorldDefinition(regionId),
   retry: (retryCount, error) => null,
 );
+
+/// Active region identity reported by the engine.
+///
+/// `null` until the engine has loaded a world. The screen mirrors
+/// `RegionChanged` here so saving never records the starting region after a
+/// transition.
+final currentRegionIdProvider = NotifierProvider<CurrentRegionId, String?>(
+  CurrentRegionId.new,
+);
+
+/// Mirrors the engine's active region id.
+final class CurrentRegionId extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// Records the region the engine switched to.
+  void setRegion(String regionId) => state = regionId;
+
+  /// Forgets the region, used when leaving the world or starting a new game.
+  void clear() => state = null;
+}
 
 /// Loads a destination scene when the engine switches worlds at runtime.
 ///
