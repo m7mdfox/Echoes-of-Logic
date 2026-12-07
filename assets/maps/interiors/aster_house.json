@@ -1,0 +1,25 @@
+{ "frames": {
+   "aster_house.ase": {
+    "frame": { "x": 0, "y": 0, "w": 316, "h": 235 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 316, "h": 235 },
+    "sourceSize": { "w": 316, "h": 235 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://github.com/LibreSprite/LibreSprite/",
+  "version": "1.3",
+  "image": "C:\\Users\\minec\\OneDrive\\Documents\\AAST\\Semester 7\\Architecture\\Echoes Of Logic\\interiors\\aster_house.png",
+  "format": "RGBA8888",
+  "size": { "w": 316, "h": 235 },
+  "scale": "1",
+  "frameTags": [
+  ],
+  "layers": [
+   { "name": "Layer 1", "opacity": 255, "blendMode": "normal" },
+   { "name": "Layer 2", "opacity": 255, "blendMode": "normal" }
+  ]
+ }
+}
