@@ -49,6 +49,10 @@ Future<CharacterAnimationResources> loadAsterResources() =>
 Future<CharacterAnimationResources> loadNiaResources() =>
     loadCharacterResources('nia');
 
+/// Builds real Guardian resources.
+Future<CharacterAnimationResources> loadGuardianResources() =>
+    loadCharacterResources('guardian');
+
 /// Hands out preloaded resources, one per [loadCharacter] call.
 class StubCharacterAnimationResourcesLoader
     implements CharacterAnimationResourcesLoader {

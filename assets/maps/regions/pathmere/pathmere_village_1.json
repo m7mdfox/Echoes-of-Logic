@@ -234,5 +234,105 @@
       "targetFacing": "up"
     }
   ],
+  "npcs": [
+    {
+      "id": "guardian",
+      "characterId": "guardian",
+      "position": {
+        "x": -572,
+        "y": -100
+      },
+      "facing": "down",
+      "displayHeight": 64
+    }
+  ],
+  "interactionZones": [
+    {
+      "id": "pathmere_welcome_sign",
+      "bounds": {
+        "left": 505,
+        "top": -106,
+        "width": 234,
+        "height": 86
+      },
+      "dialogueId": "pathmere_welcome_sign",
+      "promptLabel": "Read sign"
+    },
+    {
+      "id": "bakery_door",
+      "bounds": {
+        "left": -395,
+        "top": -166,
+        "width": 52,
+        "height": 36
+      },
+      "promptLabel": "Enter",
+      "targetRegionId": "pathmere_bakery",
+      "targetEntryPoint": {
+        "x": 0,
+        "y": 60
+      },
+      "targetFacing": "up"
+    },
+    {
+      "id": "cafe_door",
+      "bounds": {
+        "left": 59,
+        "top": -140,
+        "width": 64,
+        "height": 34
+      },
+      "promptLabel": "Enter",
+      "targetRegionId": "pathmere_cafe",
+      "targetEntryPoint": {
+        "x": 70,
+        "y": 40
+      },
+      "targetFacing": "up"
+    },
+    {
+      "id": "sans_shop_door",
+      "bounds": {
+        "left": -572,
+        "top": -143,
+        "width": 64,
+        "height": 36
+      },
+      "promptLabel": "Enter",
+      "targetRegionId": "pathmere_sans_shop",
+      "targetEntryPoint": {
+        "x": 75,
+        "y": 45
+      },
+      "targetFacing": "up"
+    },
+    {
+      "id": "aster_house_door",
+      "bounds": {
+        "left": 592,
+        "top": -296,
+        "width": 52,
+        "height": 34
+      },
+      "promptLabel": "Enter",
+      "targetRegionId": "pathmere_aster_house",
+      "targetEntryPoint": {
+        "x": 82,
+        "y": 84
+      },
+      "targetFacing": "up"
+    },
+    {
+      "id": "guardian_talk",
+      "bounds": {
+        "left": -584,
+        "top": -62,
+        "width": 64,
+        "height": 34
+      },
+      "dialogueId": "guardian_intro",
+      "promptLabel": "Talk"
+    }
+  ],
   "backgroundImageAsset": "assets/maps/regions/pathmere/Village_1.png"
 }

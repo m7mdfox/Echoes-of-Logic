@@ -125,7 +125,7 @@ void main() {
   ) async {
     final resources = (await tester.runAsync(loadProtagonistResources))!;
     addTearDown(resources.dispose);
-    final loader = StubCharacterAnimationResourcesLoader([resources]);
+    final loader = StubCharacterAnimationResourcesLoader([resources, resources]);
 
     final container = ProviderContainer(
       overrides: [
@@ -139,6 +139,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    container.read(guardianRecruitedProvider.notifier).setRecruited(true);
 
     // Exactly what app launch does: decode the protagonist once, up front.
     await tester.runAsync(
@@ -146,7 +147,12 @@ void main() {
           .read(characterAnimationResourcesCacheProvider)
           .load('protagonist'),
     );
-    expect(loader.calls, 1);
+    await tester.runAsync(
+      () => container
+          .read(characterAnimationResourcesCacheProvider)
+          .load('guardian'),
+    );
+    expect(loader.calls, 2);
 
     final router = _battleRouter();
     addTearDown(router.dispose);
@@ -162,12 +168,14 @@ void main() {
 
     // Entering the battle decodes nothing: the stage already has the art and
     // hands it to the combatants on the first frames.
-    expect(loader.calls, 1);
+    expect(loader.calls, 2);
     final combatants = tester.widget<BattleCombatants>(
       find.byType(BattleCombatants),
     );
     expect(combatants.protagonist, isNotNull);
     expect(combatants.protagonist!.isDisposed, isFalse);
+    expect(combatants.guardian, isNotNull);
+    expect(combatants.guardian!.isDisposed, isFalse);
   });
 
   testWidgets('mercy fills Spare and shows SPARED', (tester) async {

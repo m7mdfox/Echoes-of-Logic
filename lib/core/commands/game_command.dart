@@ -47,6 +47,20 @@ final class ActivateInteractionZone extends GameCommand {
 /// the world. An undefeated one stays in place but is re-armed: it only starts a
 /// battle again once the player has stepped clear of its footprint and returned,
 /// which keeps a lost or abandoned fight from retriggering in a loop.
+/// Recruits the Guardian (Rithm) into the party, if not already recruited.
+final class RecruitGuardian extends GameCommand {
+  const RecruitGuardian();
+
+  @override
+  bool operator ==(Object other) => other is RecruitGuardian;
+
+  @override
+  int get hashCode => 0;
+
+  @override
+  String toString() => 'RecruitGuardian()';
+}
+
 final class ResolveOverworldEnemy extends GameCommand {
   const ResolveOverworldEnemy({
     required this.placementId,

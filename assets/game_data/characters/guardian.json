@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "id": "guardian",
+  "requirements": {
+    "bodyStates": [
+      { "state": "idle", "facings": ["down", "left", "right", "up"] },
+      { "state": "walk", "facings": ["down", "left", "right", "up"] },
+      { "state": "attack" }
+    ],
+    "reactions": [],
+    "portraits": []
+  },
+  "bodyAnimations": [
+    {
+      "id": "idle_battle",
+      "state": "idle_battle",
+      "atlas": "assets/images/characters/guardian/animation/idle/idle_battle.json",
+      "frames": [
+        "idle_battle 0.ase",
+        "idle_battle 1.ase",
+        "idle_battle 2.ase",
+        "idle_battle 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "attack",
+      "state": "attack",
+      "atlas": "assets/images/characters/guardian/animation/attack/attack.json",
+      "frames": [
+        "attack 0.ase",
+        "attack 1.ase",
+        "attack 2.ase",
+        "attack 3.ase"
+      ],
+      "loop": false
+    },
+    {
+      "id": "idle_down",
+      "state": "idle",
+      "facing": "down",
+      "atlas": "assets/images/characters/guardian/animation/idle/idle_down.json",
+      "frames": ["idle_down.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_left",
+      "state": "idle",
+      "facing": "left",
+      "atlas": "assets/images/characters/guardian/animation/idle/idle_left.json",
+      "frames": ["idle_left.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_right",
+      "state": "idle",
+      "facing": "right",
+      "atlas": "assets/images/characters/guardian/animation/idle/idle_right.json",
+      "frames": ["idle_right.ase"],
+      "loop": true
+    },
+    {
+      "id": "idle_up",
+      "state": "idle",
+      "facing": "up",
+      "atlas": "assets/images/characters/guardian/animation/idle/idle_up.json",
+      "frames": ["idle_up.ase"],
+      "loop": true
+    },
+    {
+      "id": "walk_down",
+      "state": "walk",
+      "facing": "down",
+      "atlas": "assets/images/characters/guardian/animation/walk/walk_down.json",
+      "frames": [
+        "walk_down_1 0.ase",
+        "walk_down_1 1.ase",
+        "walk_down_1 2.ase",
+        "walk_down_1 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_left",
+      "state": "walk",
+      "facing": "left",
+      "atlas": "assets/images/characters/guardian/animation/walk/walk_left.json",
+      "frames": [
+        "walk_left_1 0.ase",
+        "walk_left_1 1.ase",
+        "walk_left_1 2.ase",
+        "walk_left_1 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_right",
+      "state": "walk",
+      "facing": "right",
+      "atlas": "assets/images/characters/guardian/animation/walk/walk_right.json",
+      "frames": [
+        "walk_right_1 0.ase",
+        "walk_right_1 1.ase",
+        "walk_right_1 2.ase",
+        "walk_right_1 3.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "walk_up",
+      "state": "walk",
+      "facing": "up",
+      "atlas": "assets/images/characters/guardian/animation/walk/walk_up.json",
+      "frames": [
+        "walk_up_1 0.ase",
+        "walk_up_1 1.ase",
+        "walk_up_1 2.ase",
+        "walk_up_1 3.ase"
+      ],
+      "loop": true
+    }
+  ],
+  "reactions": [],
+  "portraits": []
+}

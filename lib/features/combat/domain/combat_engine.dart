@@ -20,12 +20,16 @@ final class CombatEngine {
     required String encounterId,
     required EnemyDefinition enemy,
     required PlayerCombatStats playerStats,
+    PlayerCombatStats? guardianStats,
+    bool guardianRecruited = false,
     required Iterable<CombatSkillDefinition> skills,
   }) {
     return CombatState(
       encounterId: encounterId,
       enemy: enemy,
       playerStats: playerStats,
+      guardianStats: guardianRecruited ? (guardianStats ?? playerStats) : playerStats,
+      guardianRecruited: guardianRecruited,
       enemyStats: EnemyCombatStats(
         hp: enemy.maxHp,
         maxHp: enemy.maxHp,
@@ -37,13 +41,16 @@ final class CombatEngine {
       turnNumber: 1,
       activeAttackPattern: null,
       statusMessage: 'A ${enemy.name} blocks the way.',
+      activePartyMember: CombatPartyMember.protagonist,
     );
   }
 
   /// Applies one player action while the encounter is in [CombatPhase.playerTurn].
   ///
   /// Throws [StateError] when the phase is not `playerTurn`. A skill with an
-  /// insufficient stamina cost returns the same phase with a status message.
+  /// insufficient stamina cost returns the same phase with a status message and
+  /// does not advance the turn. Otherwise the turn advances to the other party
+  /// member, or to the enemy dodge phase once both have acted.
   CombatState applyPlayerAction(CombatState state, CombatAction action) {
     if (state.phase != CombatPhase.playerTurn) {
       throw StateError(
@@ -51,16 +58,78 @@ final class CombatEngine {
       );
     }
 
-    return switch (action) {
+    final active = state.activePartyMember;
+    final workingState = active == CombatPartyMember.protagonist
+        ? state
+        : state.copyWith(playerStats: state.guardianStats);
+
+    // Skill resource check belongs to the acting party member.
+    if (action is UseSkillAction) {
+      CombatSkillDefinition? skill;
+      for (final candidate in state.skills) {
+        if (candidate.id == action.skillId) {
+          skill = candidate;
+          break;
+        }
+      }
+      if (skill == null) {
+        throw StateError('Unknown combat skill "${action.skillId}".');
+      }
+      final actorStats = active == CombatPartyMember.protagonist
+          ? state.playerStats
+          : state.guardianStats;
+      if (actorStats.stamina < skill.staminaCost) {
+        return state.copyWith(
+          statusMessage: 'Not enough Stamina for ${skill.name}.',
+        );
+      }
+    }
+
+    final result = switch (action) {
       BasicFightAction() => _strike(
-        state,
+        workingState,
         damage: basicDamage,
         message: 'You strike the ${state.enemy.name}.',
       ),
-      UseSkillAction() => _useSkill(state, action),
-      UseItemAction() => _useItem(state, action),
-      MercyAction() => _mercy(state),
+      UseSkillAction() => _useSkill(workingState, action),
+      UseItemAction() => _useItem(workingState, action),
+      MercyAction() => _mercy(workingState),
     };
+
+    // Map the acting member's stats back to the correct slot.
+    var resolved = active == CombatPartyMember.protagonist
+        ? result
+        : result.copyWith(
+            guardianStats: result.playerStats,
+            playerStats: state.playerStats,
+          );
+
+    if (resolved.isTerminal) {
+      return resolved;
+    }
+
+    if (!state.guardianRecruited) {
+      return _beginDodge(
+        resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
+      );
+    }
+
+    // Advance the party turn sequence.
+    if (active == CombatPartyMember.protagonist) {
+      if (resolved.guardianStats.isDefeated) {
+        return _beginDodge(
+          resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
+        );
+      }
+      return resolved.copyWith(
+        activePartyMember: CombatPartyMember.guardian,
+        statusMessage: resolved.statusMessage,
+      );
+    }
+
+    return _beginDodge(
+      resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
+    );
   }
 
   /// Applies the dodge-box result while the encounter is in
@@ -95,6 +164,7 @@ final class CombatEngine {
       phase: CombatPhase.playerTurn,
       turnNumber: state.turnNumber + 1,
       clearActiveAttackPattern: true,
+      activePartyMember: CombatPartyMember.protagonist,
       statusMessage: hitsTaken == 0
           ? 'You avoided every attack.'
           : 'You took $damage damage.',
@@ -130,11 +200,9 @@ final class CombatEngine {
 
   CombatState _useItem(CombatState state, UseItemAction action) {
     final player = state.playerStats.restoreHealth(action.healAmount);
-    return _beginDodge(
-      state.copyWith(
-        playerStats: player,
-        statusMessage: 'You use ${action.itemId} and recover HP.',
-      ),
+    return state.copyWith(
+      playerStats: player,
+      statusMessage: 'You use ${action.itemId} and recover HP.',
     );
   }
 
@@ -148,11 +216,9 @@ final class CombatEngine {
         statusMessage: 'The ${state.enemy.name} is spared.',
       );
     }
-    return _beginDodge(
-      state.copyWith(
-        enemyStats: enemy,
-        statusMessage: 'You offer mercy to the ${state.enemy.name}.',
-      ),
+    return state.copyWith(
+      enemyStats: enemy,
+      statusMessage: 'You offer mercy to the ${state.enemy.name}.',
     );
   }
 
@@ -170,9 +236,7 @@ final class CombatEngine {
         statusMessage: 'The ${state.enemy.name} is defeated.',
       );
     }
-    return _beginDodge(
-      state.copyWith(enemyStats: enemy, statusMessage: message),
-    );
+    return state.copyWith(enemyStats: enemy, statusMessage: message);
   }
 
   CombatState _beginDodge(CombatState state) {

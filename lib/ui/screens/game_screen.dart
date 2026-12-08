@@ -92,6 +92,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   StreamSubscription<GameEvent>? _eventSubscription;
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
   InteractionAvailable? _activeInteraction;
+  bool _guardianDialoguePending = false;
 
   // Live region labels reported by the engine. `null` until the first
   // `RegionChanged` arrives, so the authored starting definition is used until
@@ -172,10 +173,14 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         rethrow;
       }
 
+      final inPathmereCatalog = pathmereRegionAssetPaths.containsKey(
+        widget.definition.id,
+      );
+
       if (!mounted) {
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources.dispose();
+        turinResources?.dispose();
         return;
       }
 
@@ -203,9 +208,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         }
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources.dispose();
+        turinResources?.dispose();
         rethrow;
       }
+
+      final guardianResources = npcResources['guardian'];
 
       if (!mounted) {
         for (final resources in npcResources.values) {
@@ -213,7 +220,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         }
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources.dispose();
+        turinResources?.dispose();
         return;
       }
 
@@ -232,6 +239,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           worldDefinition: widget.definition,
           protagonistResources: protagonistResources,
           turinResources: turinResources,
+          guardianResources: guardianResources,
           npcResources: npcResources,
           worldMapImage: mapImage,
           initialPlayerPosition: restore == null
@@ -243,7 +251,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       } catch (_) {
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources.dispose();
+        turinResources?.dispose();
+        guardianResources?.dispose();
         for (final resources in npcResources.values) {
           resources.dispose();
         }
@@ -270,6 +279,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       // resources this state still owned were released where they were created.
       _game?.disposeProtagonistResources();
       _game?.disposeTurinResources();
+      _game?.disposeGuardianResources();
       _game?.disposeNpcResources();
       _game?.disposeWorldMapImage();
       _game = null;
@@ -318,6 +328,21 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     _inventoryController.replaceAll(stacks);
   }
 
+  void _advanceDialogue() {
+    final session = ref.read(dialogueControllerProvider).value;
+    final completesGuardian =
+        _guardianDialoguePending &&
+        session != null &&
+        session.isLastLine &&
+        session.sequence.id == 'guardian_intro';
+    ref.read(dialogueControllerProvider.notifier).advance();
+    if (completesGuardian) {
+      _guardianDialoguePending = false;
+      ref.read(gameCommandBusProvider).send(const RecruitGuardian());
+      ref.read(guardianRecruitedProvider.notifier).setRecruited(true);
+    }
+  }
+
   /// Runs the Interact action for [interaction].
   ///
   /// A scene zone asks the engine to change world, so the engine stays the only
@@ -334,6 +359,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     final dialogueId = interaction.dialogueId;
     if (dialogueId == null) {
       return;
+    }
+    if (interaction.triggerId == 'guardian_talk') {
+      // Recruitment happens only after the dialogue finishes; see
+      // [_advanceDialogue].
+      _guardianDialoguePending = true;
     }
     ref.read(dialogueControllerProvider.notifier).open(dialogueId);
   }
@@ -388,7 +418,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
     final started = ref
         .read(combatControllerProvider.notifier)
-        .startEncounterById(event.enemyId);
+        .startEncounterById(
+          event.enemyId,
+          guardianRecruited: ref.read(guardianRecruitedProvider),
+        );
     if (!started) {
       _encounterInFlight = false;
       ref
@@ -459,6 +492,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     // resources and this call is a no-op.
     _game?.disposeProtagonistResources();
     _game?.disposeTurinResources();
+    _game?.disposeGuardianResources();
     _game?.disposeNpcResources();
     _game?.disposeWorldMapImage();
     super.dispose();
@@ -522,7 +556,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
                   onPressed: () {
                     ref
                         .read(combatControllerProvider.notifier)
-                        .startDebugEncounter();
+                        .startDebugEncounter(
+                          guardianRecruited: ref.read(guardianRecruitedProvider),
+                        );
                     context.push(AppRoutes.battle);
                   },
                   child: const Text('TEST BATTLE'),
@@ -574,8 +610,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         if (dialogueVisible)
           DialogueOverlay(
             state: dialogue,
-            onAdvance: () =>
-                ref.read(dialogueControllerProvider.notifier).advance(),
+            onAdvance: _advanceDialogue,
             onClose: () =>
                 ref.read(dialogueControllerProvider.notifier).close(),
           ),

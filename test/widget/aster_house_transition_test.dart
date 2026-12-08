@@ -9,6 +9,7 @@ import 'package:echoes_of_logic/data/repositories/asset_world_definition_reposit
 import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_facing.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
 import 'package:echoes_of_logic/game/components/player_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:echoes_of_logic/game/scene/scene_fade_overlay.dart';
@@ -16,6 +17,8 @@ import 'package:echoes_of_logic/game/scene/scene_loader.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/character_animation_test_support.dart';
 
 class _FakeSceneLoader implements SceneLoader {
   _FakeSceneLoader(this.scenes);
@@ -91,10 +94,16 @@ void main() {
         await commandBus.dispose();
       });
 
+      final guardianResources = await tester.runAsync(loadGuardianResources);
+      addTearDown(() => guardianResources?.dispose());
+
       final game = EchoesGame(
         eventBus: eventBus,
         commandBus: commandBus,
         worldDefinition: village,
+        npcResources: <String, CharacterAnimationResources>{
+          'guardian': guardianResources!,
+        },
         sceneLoader: loader,
         sceneLinks: pathmereSceneLinks,
       );

@@ -21,30 +21,45 @@ final class CombatController extends Notifier<CombatState?> {
   @override
   CombatState? build() => null;
 
-  void startDebugEncounter() {
-    state = debugWatercoolerEncounter;
+  void startDebugEncounter({bool guardianRecruited = false}) {
+    state = const CombatEngine().startEncounter(
+      encounterId: 'debug_watercooler',
+      enemy: watercooler,
+      playerStats: pathmerePlayerStats,
+      guardianStats: guardianRecruited ? pathmerePlayerStats : null,
+      guardianRecruited: guardianRecruited,
+      skills: pathmereSkills,
+    );
   }
 
   void startEncounter({
     required String encounterId,
     required EnemyDefinition enemy,
     required PlayerCombatStats playerStats,
+    PlayerCombatStats? guardianStats,
+    bool guardianRecruited = false,
     required Iterable<CombatSkillDefinition> skills,
   }) {
     state = _engine.startEncounter(
       encounterId: encounterId,
       enemy: enemy,
       playerStats: playerStats,
+      guardianStats: guardianStats,
+      guardianRecruited: guardianRecruited,
       skills: skills,
     );
   }
 
   /// Starts the encounter registered for an authored overworld [enemyId].
   ///
-  /// Returns `false` without touching the active encounter when the registry
-  /// has no entry, so an unknown or stale enemy can never open a battle.
-  bool startEncounterById(String enemyId) {
-    final encounter = encounterForEnemyId(enemyId);
+  /// [guardianRecruited] controls whether the Guardian participates. Returns
+  /// `false` without touching the active encounter when the registry has no
+  /// entry, so an unknown or stale enemy can never open a battle.
+  bool startEncounterById(String enemyId, {bool guardianRecruited = false}) {
+    final encounter = encounterForEnemyId(
+      enemyId,
+      guardianRecruited: guardianRecruited,
+    );
     if (encounter == null) {
       return false;
     }

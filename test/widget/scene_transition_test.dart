@@ -373,9 +373,13 @@ void main() {
   testWidgets('round-trips the real Pathmere regions with Aster and Nia', (
     tester,
   ) async {
+    final guardian = (await tester.runAsync(loadGuardianResources))!;
     final aster = (await tester.runAsync(loadAsterResources))!;
     final nia = (await tester.runAsync(loadNiaResources))!;
     addTearDown(() {
+      if (!guardian.isDisposed) {
+        guardian.dispose();
+      }
       if (!aster.isDisposed) {
         aster.dispose();
       }
@@ -408,6 +412,7 @@ void main() {
       sceneLoader: loader,
       sceneLinks: pathmereSceneLinks,
       npcResources: <String, CharacterAnimationResources>{
+        'guardian': guardian,
         'aster': aster,
         'nia': nia,
       },
@@ -421,7 +426,7 @@ void main() {
       events.whereType<RegionChanged>().map((event) => event.regionId),
       <String>['pathmere_village_1'],
     );
-    expect(game.world.children.whereType<NpcComponent>(), isEmpty);
+    expect(game.world.children.whereType<NpcComponent>(), hasLength(1));
     expect(
       game.worldDefinition.interactionZones.map((zone) => zone.id),
       contains('pathmere_welcome_sign'),
@@ -470,7 +475,7 @@ void main() {
     await tester.pump();
     expect(game.worldDefinition.id, 'pathmere_village_1');
     expect(player.position.x, closeTo(-720, 1e-6));
-    expect(game.world.children.whereType<NpcComponent>(), isEmpty);
+    expect(game.world.children.whereType<NpcComponent>(), hasLength(1));
     expect(
       events.whereType<InteractionUnavailable>().map(
         (event) => event.triggerId,

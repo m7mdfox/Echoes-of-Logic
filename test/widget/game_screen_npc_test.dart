@@ -31,11 +31,13 @@ class _NpcFailureLoader implements CharacterAnimationResourcesLoader {
   _NpcFailureLoader({
     required this.protagonist,
     required this.turin,
+    required this.guardian,
     required this.aster,
   });
 
   final CharacterAnimationResources protagonist;
   final CharacterAnimationResources turin;
+  final CharacterAnimationResources guardian;
   final CharacterAnimationResources aster;
   int calls = 0;
 
@@ -45,6 +47,7 @@ class _NpcFailureLoader implements CharacterAnimationResourcesLoader {
     return switch (characterId) {
       'protagonist' => protagonist,
       'turin' => turin,
+      'guardian' => guardian,
       'aster' => aster,
       _ => throw const ContentFailure(
         'Nia animations could not be loaded.',
@@ -107,10 +110,12 @@ void main() {
   ) async {
     final protagonist = (await tester.runAsync(loadProtagonistResources))!;
     final turin = (await tester.runAsync(loadTurinResources))!;
+    final guardian = (await tester.runAsync(loadGuardianResources))!;
     final aster = (await tester.runAsync(loadAsterResources))!;
     final nia = (await tester.runAsync(loadNiaResources))!;
     addTearDown(() => _disposeIfNeeded(protagonist));
     addTearDown(() => _disposeIfNeeded(turin));
+    addTearDown(() => _disposeIfNeeded(guardian));
     addTearDown(() => _disposeIfNeeded(aster));
     addTearDown(() => _disposeIfNeeded(nia));
 
@@ -150,14 +155,17 @@ void main() {
     (tester) async {
       final protagonist = (await tester.runAsync(loadProtagonistResources))!;
       final turin = (await tester.runAsync(loadTurinResources))!;
+      final guardian = (await tester.runAsync(loadGuardianResources))!;
       final aster = (await tester.runAsync(loadAsterResources))!;
       addTearDown(() => _disposeIfNeeded(protagonist));
       addTearDown(() => _disposeIfNeeded(turin));
+      addTearDown(() => _disposeIfNeeded(guardian));
       addTearDown(() => _disposeIfNeeded(aster));
 
       final loader = _NpcFailureLoader(
         protagonist: protagonist,
         turin: turin,
+        guardian: guardian,
         aster: aster,
       );
       final definition = _world(

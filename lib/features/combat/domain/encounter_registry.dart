@@ -10,11 +10,16 @@ import 'combat_state.dart';
 /// per call so every contact begins a clean battle.
 ///
 /// Returns `null` for an unknown id, which callers treat as "no encounter".
-CombatState? encounterForEnemyId(String enemyId) => switch (enemyId.trim()) {
-  'watercooler' => const CombatEngine().startEncounter(
+CombatState? encounterForEnemyId(
+  String enemyId, {
+  bool guardianRecruited = false,
+}) => switch (enemyId.trim()) {
+  'watercooler' => CombatEngine().startEncounter(
     encounterId: 'pathmere_watercooler',
     enemy: watercooler,
     playerStats: pathmerePlayerStats,
+    guardianStats: pathmerePlayerStats,
+    guardianRecruited: guardianRecruited,
     skills: pathmereSkills,
   ),
   _ => null,

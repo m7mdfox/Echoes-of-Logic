@@ -23,6 +23,7 @@ import 'collision/player_collision_resolver.dart';
 import 'components/npc_component.dart';
 import 'components/overworld_enemy_component.dart';
 import 'components/player_component.dart';
+import 'components/guardian_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
 import 'interaction/interaction_proximity_tracker.dart';
@@ -55,6 +56,7 @@ class EchoesGame extends FlameGame {
     WorldDefinition? worldDefinition,
     CharacterAnimationResources? protagonistResources,
     CharacterAnimationResources? turinResources,
+    CharacterAnimationResources? guardianResources,
     Map<String, CharacterAnimationResources> npcResources = const {},
     ui.Image? worldMapImage,
     SceneLoader? sceneLoader,
@@ -66,6 +68,7 @@ class EchoesGame extends FlameGame {
        _worldDefinition = worldDefinition ?? createDevelopmentWorldDefinition(),
        _protagonistResources = protagonistResources,
        _turinResources = turinResources,
+       _guardianResources = guardianResources,
        _npcResources = Map<String, CharacterAnimationResources>.of(
          npcResources,
        ),
@@ -144,6 +147,9 @@ class EchoesGame extends FlameGame {
   SpriteComponent? _mapSprite;
   PlayerComponent? _player;
   TurinComponent? _turin;
+  GuardianComponent? _guardian;
+  bool _guardianRecruited = false;
+  CharacterAnimationResources? _guardianResources;
   CameraBoundsBehavior? _cameraBoundsBehavior;
   LoadedScene? _pendingScene;
   SceneTransition? _pendingTransition;
@@ -160,6 +166,34 @@ class EchoesGame extends FlameGame {
   /// Solid obstacle rectangles derived from [worldDefinition], used by
   /// collision and rendering.
   List<Rect> get solidObstacleBounds => _solidObstacleBounds;
+
+  /// Whether the Guardian (Rithm) has been recruited into the party.
+  bool get isGuardianRecruited => _guardianRecruited;
+
+  /// Recruits the Guardian into the party. Returns `true` when this call
+  /// actually recruited him; repeated calls are ignored.
+  bool recruitGuardian() {
+    if (_guardianRecruited) {
+      return false;
+    }
+    _guardianRecruited = true;
+    // Remove the stationary Guardian NPC from the current village without
+    // touching the recruited companion (a different component type).
+    for (final npc in List<NpcComponent>.of(_npcs)) {
+      if (npc.resources.animationSet.characterId == 'guardian') {
+        npc.removeFromParent();
+        _npcs.remove(npc);
+      }
+    }
+    final player = _player;
+    if (player != null && _guardianResources != null && _turin != null) {
+      unawaited(_spawnGuardian(player));
+    }
+    return true;
+  }
+
+  /// The Guardian companion component, once recruited and spawned.
+  GuardianComponent? get guardian => _guardian;
 
   @override
   Color backgroundColor() => const Color(0xFF07090C);
@@ -208,6 +242,10 @@ class EchoesGame extends FlameGame {
         _turin = turin;
       }
 
+      if (_guardianRecruited && _guardianResources != null && _turin != null) {
+        await _spawnGuardian(player);
+      }
+
       _spawnNpcs();
       _spawnEnemies();
 
@@ -227,6 +265,7 @@ class EchoesGame extends FlameGame {
     } catch (error, stackTrace) {
       disposeProtagonistResources();
       disposeTurinResources();
+      disposeGuardianResources();
       disposeNpcResources();
       _eventBus.emit(
         const GameLoadFailed(
@@ -433,6 +472,17 @@ class EchoesGame extends FlameGame {
       turin.updateCollisionResolver(_collisionResolver);
     }
 
+    final guardian = _guardian;
+    if (guardian != null) {
+      final leaderPosition = turin != null ? turin.position : player.position;
+      final leaderFacing = turin != null
+          ? turin.currentFacing
+          : player.currentFacing;
+      final target = CompanionFollow.targetBehind(leaderPosition, leaderFacing);
+      guardian.position.setValues(target.x, target.y);
+      guardian.updateCollisionResolver(_collisionResolver);
+    }
+
     camera.follow(player, snap: true);
     _sceneFade.reveal();
     _emitRegion();
@@ -509,6 +559,11 @@ class EchoesGame extends FlameGame {
   /// empty; it throws instead of silently dropping the NPC.
   void _spawnNpcs() {
     for (final placement in _worldDefinition.npcPlacements) {
+      // A recruited Guardian no longer appears as a stationary NPC.
+      if (_guardianRecruited &&
+          (placement.id == 'guardian' || placement.characterId == 'guardian')) {
+        continue;
+      }
       final resources = _npcResources[placement.characterId];
       if (resources == null) {
         throw StateError(
@@ -724,6 +779,10 @@ class EchoesGame extends FlameGame {
     }
     if (command is ResolveOverworldEnemy) {
       _resolveOverworldEnemy(command);
+      return;
+    }
+    if (command is RecruitGuardian) {
+      recruitGuardian();
     }
   }
 
@@ -780,6 +839,30 @@ class EchoesGame extends FlameGame {
     _eventBus.emit(PlayerPositionChanged(x: position.x, y: position.y));
   }
 
+  /// Spawns the Guardian companion, following Turin, when recruited.
+  Future<void> _spawnGuardian(PlayerComponent player) async {
+    final resources = _guardianResources;
+    final turin = _turin;
+    if (resources == null || turin == null) {
+      return;
+    }
+    final leaderPosition = () => turin.position;
+    final leaderFacing = () => turin.currentFacing;
+    final initial = CompanionFollow.targetBehind(
+      turin.position,
+      turin.currentFacing,
+    );
+    final guardian = GuardianComponent(
+      resources: resources,
+      readProtagonistPosition: leaderPosition,
+      readProtagonistFacing: leaderFacing,
+      collisionResolver: _collisionResolver,
+      initialPosition: initial,
+    );
+    await world.add(guardian);
+    _guardian = guardian;
+  }
+
   /// Releases protagonist resources owned by this game.
   ///
   /// Safe to call multiple times; used by [onRemove] and by the screen when a
@@ -793,6 +876,12 @@ class EchoesGame extends FlameGame {
   void disposeTurinResources() {
     _turinResources?.dispose();
     _turinResources = null;
+  }
+
+  /// Releases Guardian resources owned by this game. Idempotent.
+  void disposeGuardianResources() {
+    _guardianResources?.dispose();
+    _guardianResources = null;
   }
 
   /// Releases every NPC resource owned by this game. Idempotent.
@@ -819,6 +908,7 @@ class EchoesGame extends FlameGame {
     _commandSubscription = null;
     disposeProtagonistResources();
     disposeTurinResources();
+    disposeGuardianResources();
     disposeNpcResources();
     disposeWorldMapImage();
   }

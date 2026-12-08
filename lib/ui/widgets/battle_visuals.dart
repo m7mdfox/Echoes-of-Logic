@@ -603,11 +603,16 @@ class BattleCombatants extends StatefulWidget {
     super.key,
     required this.layout,
     required this.protagonist,
+    this.guardian,
     required this.enemy,
     required this.attacking,
+    this.guardianAttacking = false,
     required this.enemyHp,
     required this.playerHp,
+    this.guardianHp,
     this.onAttackCompleted,
+    this.onGuardianAttackCompleted,
+    this.guardianActive = false,
   });
 
   final BattleLayout layout;
@@ -615,11 +620,20 @@ class BattleCombatants extends StatefulWidget {
   /// Loaded protagonist animations, or `null` while they are still loading.
   final CharacterAnimationResources? protagonist;
 
+  /// Loaded Guardian animations, or `null` while they are still loading.
+  final CharacterAnimationResources? guardian;
+
   /// The encounter enemy's decoded sprite, or `null` while it decodes.
   final EnemyArt? enemy;
 
   /// Whether the protagonist is currently performing an attack.
   final bool attacking;
+
+  /// Whether the Guardian is currently performing an attack.
+  final bool guardianAttacking;
+
+  /// Whether the Guardian is the active party member, driving formation.
+  final bool guardianActive;
 
   /// Called when the authored strike finishes, so the stage can drop back to
   /// the combat idle.
@@ -628,9 +642,13 @@ class BattleCombatants extends StatefulWidget {
   /// exactly the last authored frame instead of on a second, independent timer.
   final VoidCallback? onAttackCompleted;
 
+  /// Called when the Guardian's authored strike finishes.
+  final VoidCallback? onGuardianAttackCompleted;
+
   /// Live HP, used only to trigger the flinch feedback.
   final int enemyHp;
   final int playerHp;
+  final int? guardianHp;
 
   @override
   State<BattleCombatants> createState() => _BattleCombatantsState();
@@ -642,9 +660,22 @@ class _BattleCombatantsState extends State<BattleCombatants>
     vsync: this,
     duration: const Duration(milliseconds: 800),
   );
+  late final AnimationController _guardianAttack = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  );
+
+  late final AnimationController _formation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
 
   /// Drives the authored six-frame battle idle.
   late final AnimationController _idleCycle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  );
+  late final AnimationController _guardianIdleCycle = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 600),
   );
@@ -660,15 +691,24 @@ class _BattleCombatantsState extends State<BattleCombatants>
     vsync: this,
     duration: const Duration(milliseconds: 320),
   );
+  late final AnimationController _guardianReaction = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
 
   SpriteAnimation? _idle;
   SpriteAnimation? _attackAnimation;
+  SpriteAnimation? _guardianIdle;
+  SpriteAnimation? _guardianAttackAnimation;
 
   @override
   void initState() {
     super.initState();
     _attack.addStatusListener(_handleStrikeStatus);
+    _guardianAttack.addStatusListener(_handleGuardianStrikeStatus);
+    _formation.value = widget.guardianActive ? 1.0 : 0.0;
     _resolveAnimations();
+    _resolveGuardianAnimations();
   }
 
   @override
@@ -676,6 +716,16 @@ class _BattleCombatantsState extends State<BattleCombatants>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.protagonist != widget.protagonist) {
       _resolveAnimations();
+    }
+    if (oldWidget.guardian != widget.guardian) {
+      _resolveGuardianAnimations();
+    }
+    if (oldWidget.guardianActive != widget.guardianActive) {
+      if (widget.guardianActive) {
+        _formation.forward();
+      } else {
+        _formation.reverse();
+      }
     }
     if (oldWidget.attacking != widget.attacking) {
       if (widget.attacking) {
@@ -685,11 +735,22 @@ class _BattleCombatantsState extends State<BattleCombatants>
         _attack.value = 0;
       }
     }
+    if (oldWidget.guardianAttacking != widget.guardianAttacking) {
+      if (widget.guardianAttacking) {
+        _startGuardianStrike();
+      } else {
+        _guardianAttack.stop();
+        _guardianAttack.value = 0;
+      }
+    }
     if (oldWidget.enemyHp != widget.enemyHp) {
       _enemyReaction.forward(from: 0);
     }
     if (oldWidget.playerHp != widget.playerHp) {
       _playerReaction.forward(from: 0);
+    }
+    if (oldWidget.guardianHp != widget.guardianHp && widget.guardianHp != null) {
+      _guardianReaction.forward(from: 0);
     }
   }
 
@@ -707,6 +768,62 @@ class _BattleCombatantsState extends State<BattleCombatants>
     if (widget.attacking) {
       _startStrike();
     }
+  }
+
+  void _resolveGuardianAnimations() {
+    final resources = widget.guardian;
+    _guardianIdle = resolveBattleIdleAnimation(resources);
+    _guardianAttackAnimation =
+        resources?.bodyAnimation(kBattleAttackState);
+    final strikeDuration = _authoredDuration(_guardianAttackAnimation);
+    if (strikeDuration != null) {
+      _guardianAttack.duration = strikeDuration;
+    }
+    _syncGuardianIdleCycle();
+    if (widget.guardianAttacking) {
+      _startGuardianStrike();
+    }
+  }
+
+  void _startGuardianStrike() {
+    final strike = _guardianAttackAnimation;
+    if (strike == null || strike.frames.isEmpty) {
+      _reportMissingGuardianStrike();
+      return;
+    }
+    _guardianAttack.forward(from: 0);
+  }
+
+  void _handleGuardianStrikeStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      widget.onGuardianAttackCompleted?.call();
+    }
+  }
+
+  void _reportMissingGuardianStrike() {
+    final onCompleted = widget.onGuardianAttackCompleted;
+    if (onCompleted == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        onCompleted();
+      }
+    });
+  }
+
+  void _syncGuardianIdleCycle() {
+    final idle = _guardianIdle;
+    _guardianIdleCycle.stop();
+    _guardianIdleCycle.value = 0;
+    if (idle == null || idle.frames.length < 2) {
+      return;
+    }
+    final cycle = _authoredDuration(idle);
+    if (cycle != null) {
+      _guardianIdleCycle.duration = cycle;
+    }
+    _guardianIdleCycle.repeat();
   }
 
   /// Starts the strike, or reports it as finished at once when there is no
@@ -780,8 +897,13 @@ class _BattleCombatantsState extends State<BattleCombatants>
   @override
   void dispose() {
     _attack.removeStatusListener(_handleStrikeStatus);
+    _guardianAttack.removeStatusListener(_handleGuardianStrikeStatus);
     _attack.dispose();
+    _guardianAttack.dispose();
     _idleCycle.dispose();
+    _guardianIdleCycle.dispose();
+    _guardianReaction.dispose();
+    _formation.dispose();
     _pulse.dispose();
     _enemyReaction.dispose();
     _playerReaction.dispose();
@@ -801,6 +923,13 @@ class _BattleCombatantsState extends State<BattleCombatants>
             attacking: widget.attacking,
             attackAnimation: _attack,
             idleCycle: _idleCycle,
+            guardianIdle: _guardianIdle,
+            guardianAttack: _guardianAttackAnimation,
+            guardianAttacking: widget.guardianAttacking,
+            guardianAttackAnimation: _guardianAttack,
+            guardianIdleCycle: _guardianIdleCycle,
+            formation: _formation,
+            guardianReaction: _guardianReaction,
             pulseAnimation: _pulse,
             enemyReaction: _enemyReaction,
             playerReaction: _playerReaction,
@@ -820,6 +949,13 @@ class _CombatantsPainter extends CustomPainter {
     required this.attacking,
     required this.attackAnimation,
     required this.idleCycle,
+    required this.guardianIdle,
+    required this.guardianAttack,
+    required this.guardianAttacking,
+    required this.guardianAttackAnimation,
+    required this.guardianIdleCycle,
+    required this.formation,
+    required this.guardianReaction,
     required this.pulseAnimation,
     required this.enemyReaction,
     required this.playerReaction,
@@ -827,6 +963,10 @@ class _CombatantsPainter extends CustomPainter {
          repaint: Listenable.merge(<Listenable>[
            attackAnimation,
            idleCycle,
+           guardianAttackAnimation,
+           guardianIdleCycle,
+           formation,
+           guardianReaction,
            pulseAnimation,
            enemyReaction,
            playerReaction,
@@ -840,6 +980,13 @@ class _CombatantsPainter extends CustomPainter {
   final bool attacking;
   final AnimationController attackAnimation;
   final AnimationController idleCycle;
+  final SpriteAnimation? guardianIdle;
+  final SpriteAnimation? guardianAttack;
+  final bool guardianAttacking;
+  final AnimationController guardianAttackAnimation;
+  final AnimationController guardianIdleCycle;
+  final Animation<double> formation;
+  final AnimationController guardianReaction;
   final AnimationController pulseAnimation;
   final AnimationController enemyReaction;
   final AnimationController playerReaction;
@@ -856,7 +1003,20 @@ class _CombatantsPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final elapsed = pulseAnimation.value * 2.6;
     _paintEnemy(canvas, elapsed);
-    _paintProtagonist(canvas);
+    final scale = layout.protagonistScale;
+    final front = layout.protagonistAnchor;
+    final back = Offset(front.dx - 16 * scale, front.dy + 10 * scale);
+    final formationValue = formation.value;
+    final protagonistAnchor = Offset.lerp(front, back, formationValue)!;
+    final guardianAnchor = Offset.lerp(back, front, formationValue)!;
+    final guardianInFront = formationValue >= 0.5;
+    if (guardianInFront) {
+      _paintProtagonist(canvas, protagonistAnchor);
+      _paintGuardian(canvas, guardianAnchor);
+    } else {
+      _paintGuardian(canvas, guardianAnchor);
+      _paintProtagonist(canvas, protagonistAnchor);
+    }
   }
 
   void _paintEnemy(Canvas canvas, double elapsed) {
@@ -919,15 +1079,68 @@ class _CombatantsPainter extends CustomPainter {
     );
   }
 
-  /// Draws the protagonist in exactly one animation state.
-  ///
-  /// While FIGHT/SKILL plays the strike is the only strip painted; at every
-  /// other moment the authored `idle_battle` idle is the only strip painted.
-  /// The two are never composed together, so the idle cannot show through a
-  /// strike or restart underneath it when the widget rebuilds.
-  void _paintProtagonist(Canvas canvas) {
+  /// Draws the Guardian at [anchor].
+  void _paintGuardian(Canvas canvas, Offset anchor) {
     final scale = layout.protagonistScale;
-    final anchor = layout.protagonistAnchor;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(anchor.dx, anchor.dy - scale),
+        width: 20 * scale,
+        height: 5 * scale,
+      ),
+      _shadow,
+    );
+
+    final striking = guardianAttacking && guardianAttack != null;
+    final visible = resolveVisibleBattleAnimation(
+      idle: guardianIdle,
+      attack: guardianAttack,
+      attacking: guardianAttacking,
+    );
+    if (visible == null || visible.frames.isEmpty) {
+      return;
+    }
+
+    final flash =
+        guardianReaction.value > 0 &&
+        (guardianReaction.value * 6).floor().isEven;
+    // Idle frames are centred on the anchor; attack frames are right-anchored
+    // so the wider strike art extends leftwards instead of over the
+    // protagonist, while the Guardian stays fully on screen.
+    final bodyAnchorX = striking ? 1.0 : 0.5;
+    final frames = visible.frames;
+    if (frames.isEmpty) {
+      return;
+    }
+    final sprite =
+        frames[_frameIndexAt(visible, striking
+                ? guardianAttackAnimation.value
+                : guardianIdleCycle.value)]
+            .sprite;
+    final width = sprite.srcSize.x * scale;
+    final height = sprite.srcSize.y * scale;
+    final destination = Rect.fromLTWH(
+      anchor.dx - width * bodyAnchorX,
+      anchor.dy - height,
+      width,
+      height,
+    );
+    canvas.drawImageRect(
+      sprite.image,
+      Rect.fromLTWH(
+        sprite.srcPosition.x,
+        sprite.srcPosition.y,
+        sprite.srcSize.x,
+        sprite.srcSize.y,
+      ),
+      destination,
+      flash ? _tint : (Paint()..filterQuality = FilterQuality.none),
+    );
+  }
+
+  /// Draws the protagonist at [anchor].
+  void _paintProtagonist(Canvas canvas, Offset anchor) {
+    final scale = layout.protagonistScale;
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(anchor.dx, anchor.dy - scale),
@@ -944,7 +1157,7 @@ class _CombatantsPainter extends CustomPainter {
       attacking: attacking,
     );
     if (visible == null || visible.frames.isEmpty) {
-      _paintPlaceholder(canvas);
+      _paintPlaceholder(canvas, anchor);
       return;
     }
 
@@ -953,6 +1166,7 @@ class _CombatantsPainter extends CustomPainter {
     _paintAnimationFrame(
       canvas,
       visible,
+      anchor,
       striking ? attackAnimation.value : idleCycle.value,
       striking ? _attackBodyAnchorX : _idleBodyAnchorX,
       paint: flash ? _tint : null,
@@ -962,6 +1176,7 @@ class _CombatantsPainter extends CustomPainter {
   void _paintAnimationFrame(
     Canvas canvas,
     SpriteAnimation animation,
+    Offset anchor,
     double progress,
     double bodyAnchorX, {
     Paint? paint,
@@ -972,7 +1187,6 @@ class _CombatantsPainter extends CustomPainter {
     }
     final sprite = frames[_frameIndexAt(animation, progress)].sprite;
     final scale = layout.protagonistScale;
-    final anchor = layout.protagonistAnchor;
     final width = sprite.srcSize.x * scale;
     final height = sprite.srcSize.y * scale;
     final destination = Rect.fromLTWH(
@@ -1019,9 +1233,8 @@ class _CombatantsPainter extends CustomPainter {
 
   /// Fallback while protagonist art loads: a blocky silhouette in the same
   /// space, so the composition never shifts.
-  void _paintPlaceholder(Canvas canvas) {
+  void _paintPlaceholder(Canvas canvas, Offset anchor) {
     final scale = layout.protagonistScale;
-    final anchor = layout.protagonistAnchor;
     final rect = Rect.fromLTWH(
       anchor.dx - 6 * scale,
       anchor.dy - 12 * scale,

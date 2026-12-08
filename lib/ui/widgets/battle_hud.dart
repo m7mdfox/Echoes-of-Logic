@@ -15,6 +15,7 @@ import 'battle_visuals.dart';
 /// The protagonist is deliberately unnamed in the story content (their
 /// appearance is customizable), so the battle HUD uses the project's own term.
 const String kBattleProtagonistName = 'PROTAGONIST';
+const String kBattleGuardianName = 'GUARDIAN';
 
 /// The four battle commands, in the reference's left-to-right order.
 enum _BattleCommand { fight, skill, item, mercy }
@@ -101,6 +102,9 @@ class _BattleHudState extends State<BattleHud> {
     final gap = 6 * unit;
     final terminal = state.isTerminal;
     final menu = _openMenu;
+    final activeActor = state.activePartyMember == CombatPartyMember.guardian
+        ? state.guardianStats
+        : state.playerStats;
     final commandHeight = (layout.hud.height * 0.44)
         .clamp(44 * unit, 96 * unit)
         .toDouble();
@@ -118,8 +122,8 @@ class _BattleHudState extends State<BattleHud> {
         Positioned.fromRect(
           rect: layout.tpMeter,
           child: _TpMeter(
-            value: state.playerStats.stamina,
-            max: state.playerStats.maxStamina,
+            value: activeActor.stamina,
+            max: activeActor.maxStamina,
             unit: unit,
           ),
         ),
@@ -193,7 +197,10 @@ class _BattleHudState extends State<BattleHud> {
                           label: skill.name,
                           detail: '${skill.staminaCost} TP',
                           enabled:
-                              state.playerStats.stamina >= skill.staminaCost,
+                              (state.activePartyMember == CombatPartyMember.guardian
+                                      ? state.guardianStats.stamina
+                                      : state.playerStats.stamina) >=
+                                  skill.staminaCost,
                           onSelected: () {
                             _closeMenu();
                             widget.onSkill(skill.id);
@@ -302,7 +309,9 @@ class _TurnPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = switch (state.phase) {
-      CombatPhase.playerTurn => 'YOUR TURN',
+      CombatPhase.playerTurn => state.activePartyMember == CombatPartyMember.guardian
+          ? 'GUARDIAN TURN'
+          : 'YOUR TURN',
       CombatPhase.enemyDodge => 'ENEMY ATTACK',
       CombatPhase.victory ||
       CombatPhase.spared ||
@@ -339,42 +348,95 @@ class _PlayerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = state.playerStats;
+    final protagonist = state.playerStats;
+    final guardian = state.guardianStats;
+    final protagonistActive =
+        state.activePartyMember == CombatPartyMember.protagonist;
+    final guardianActive =
+        state.activePartyMember == CombatPartyMember.guardian;
     return _Panel(
       unit: unit,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Flexible(
-                child: Text(
-                  kBattleProtagonistName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: PixelText.of(
-                    size: 8 * unit,
-                    color: AppColors.parchment,
-                  ),
-                ),
-              ),
-              Text(
-                '${player.hp}/${player.maxHp}',
-                style: PixelText.of(size: 8 * unit, color: AppColors.parchment),
-              ),
-            ],
+          _PartyMemberRow(
+            name: kBattleProtagonistName,
+            hp: protagonist.hp,
+            maxHp: protagonist.maxHp,
+            active: protagonistActive,
+            barKey: 'player-hp-bar',
+            unit: unit,
           ),
-          _StatBar(
-            keyName: 'player-hp-bar',
-            value: player.hp,
-            max: player.maxHp,
-            color: const Color(0xFF7FBF8A),
-            height: 6 * unit,
-          ),
+          if (state.guardianRecruited)
+            _PartyMemberRow(
+              name: kBattleGuardianName,
+              hp: guardian.hp,
+              maxHp: guardian.maxHp,
+              active: guardianActive,
+              barKey: 'guardian-hp-bar',
+              unit: unit,
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _PartyMemberRow extends StatelessWidget {
+  const _PartyMemberRow({
+    required this.name,
+    required this.hp,
+    required this.maxHp,
+    required this.active,
+    required this.barKey,
+    required this.unit,
+  });
+
+  final String name;
+  final int hp;
+  final int maxHp;
+  final bool active;
+  final String barKey;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active ? AppColors.ember : AppColors.parchment;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: PixelText.of(
+                  size: 7 * unit,
+                  color: color,
+                ),
+              ),
+            ),
+            Text(
+              '$hp/$maxHp',
+              style: PixelText.of(size: 7 * unit, color: color),
+            ),
+          ],
+        ),
+        _StatBar(
+          keyName: barKey,
+          value: hp,
+          max: maxHp,
+          color: active
+              ? const Color(0xFF7FBF8A)
+              : const Color(0xFF5F8F6A),
+          height: 4 * unit,
+        ),
+      ],
     );
   }
 }

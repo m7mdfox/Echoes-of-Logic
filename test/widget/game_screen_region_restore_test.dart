@@ -51,6 +51,7 @@ void main() {
     final turin = (await tester.runAsync(loadTurinResources))!;
     final aster = (await tester.runAsync(loadAsterResources))!;
     final nia = (await tester.runAsync(loadNiaResources))!;
+    final guardian = (await tester.runAsync(loadGuardianResources))!;
     final mapImage = (await tester.runAsync(
       () => loadMapImageAsset(village2.backgroundImageAsset!),
     ))!;
@@ -78,6 +79,7 @@ void main() {
             turin,
             aster,
             nia,
+            guardian,
           ]),
         ),
         gameEventBusProvider.overrideWithValue(eventBus),

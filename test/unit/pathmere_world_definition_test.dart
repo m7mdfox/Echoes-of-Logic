@@ -80,8 +80,9 @@ void main() {
         'cafe_door',
         'sans_shop_door',
         'aster_house_door',
+        'guardian_talk',
       ]);
-      expect(definition.npcPlacements, isEmpty);
+      expect(definition.npcPlacements, hasLength(1));
     });
 
     test(

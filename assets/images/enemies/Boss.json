@@ -1,0 +1,24 @@
+{ "frames": {
+   "Boss.ase": {
+    "frame": { "x": 0, "y": 0, "w": 391, "h": 75 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 391, "h": 75 },
+    "sourceSize": { "w": 391, "h": 75 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://github.com/LibreSprite/LibreSprite/",
+  "version": "1.3",
+  "image": "C:\\Users\\minec\\OneDrive\\Documents\\AAST\\Semester 7\\Architecture\\Echoes Of Logic\\Boss.png",
+  "format": "RGBA8888",
+  "size": { "w": 391, "h": 75 },
+  "scale": "1",
+  "frameTags": [
+  ],
+  "layers": [
+   { "name": "Layer 1", "opacity": 255, "blendMode": "normal" }
+  ]
+ }
+}

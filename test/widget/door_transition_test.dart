@@ -10,12 +10,15 @@ import 'package:echoes_of_logic/data/repositories/asset_world_definition_reposit
 import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_facing.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
 import 'package:echoes_of_logic/game/components/player_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:echoes_of_logic/game/scene/scene_fade_overlay.dart';
 import 'package:echoes_of_logic/game/scene/scene_loader.dart';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
+
+import '../support/character_animation_test_support.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,6 +72,12 @@ void main() {
     tester,
   ) async {
     final bakeryMap = (await tester.runAsync(_decodeBakeryMap))!;
+    final guardianResources = (await tester.runAsync(loadGuardianResources))!;
+    addTearDown(() {
+      if (!guardianResources.isDisposed) {
+        guardianResources.dispose();
+      }
+    });
     final village = _region('pathmere_village_1');
     final bakery = _region('pathmere_bakery');
     final loader = _FakeSceneLoader(<String, LoadedScene>{
@@ -92,6 +101,9 @@ void main() {
       worldDefinition: village,
       sceneLoader: loader,
       sceneLinks: pathmereSceneLinks,
+      npcResources: <String, CharacterAnimationResources>{
+        'guardian': guardianResources,
+      },
     );
 
     await _pumpGame(tester, game);

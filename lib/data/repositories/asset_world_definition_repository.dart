@@ -52,7 +52,11 @@ const Map<String, String> pathmereRegionAssetPaths = <String, String>{
 /// placements, so a scene switch into a region that places them always finds
 /// their animation resources. It is the union of `npcs[].characterId` across
 /// [pathmereRegionAssetPaths].
-const List<String> pathmereNpcCharacterIds = <String>['aster', 'nia'];
+const List<String> pathmereNpcCharacterIds = <String>[
+  'aster',
+  'nia',
+  'guardian',
+];
 
 /// Loads [WorldDefinition]s from bundled JSON assets.
 ///

@@ -1,6 +1,7 @@
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/features/combat/domain/combat_fixtures.dart';
 import 'package:echoes_of_logic/features/combat/domain/combat_phase.dart';
+import 'package:echoes_of_logic/features/combat/domain/combat_state.dart';
 import 'package:echoes_of_logic/features/combat/domain/combat_skill_definition.dart';
 import 'package:echoes_of_logic/features/combat/domain/combatant_stats.dart';
 import 'package:echoes_of_logic/features/inventory/application/inventory_controller.dart';
@@ -14,8 +15,11 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final controller = container.read(combatControllerProvider.notifier);
+    container.read(guardianRecruitedProvider.notifier).setRecruited(true);
 
-    controller.startDebugEncounter();
+    controller.startDebugEncounter(
+      guardianRecruited: container.read(guardianRecruitedProvider),
+    );
     expect(
       container.read(combatControllerProvider)?.encounterId,
       'debug_watercooler',
@@ -26,9 +30,10 @@ void main() {
     );
 
     controller.performBasicFight();
+    controller.performBasicFight();
     final dodging = container.read(combatControllerProvider)!;
     expect(dodging.phase, CombatPhase.enemyDodge);
-    expect(dodging.enemyStats.hp, 20);
+    expect(dodging.enemyStats.hp, 16);
 
     controller.completeDodge(hitsTaken: 0);
     final nextTurn = container.read(combatControllerProvider)!;
@@ -43,19 +48,27 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final controller = container.read(combatControllerProvider.notifier);
-    controller.startDebugEncounter();
+    container.read(guardianRecruitedProvider.notifier).setRecruited(true);
+    controller.startDebugEncounter(
+      guardianRecruited: container.read(guardianRecruitedProvider),
+    );
 
     controller.performSkill('logic_pulse');
     var state = container.read(combatControllerProvider)!;
     expect(state.playerStats.stamina, 12);
     expect(state.enemyStats.hp, 16);
+    expect(state.activePartyMember, CombatPartyMember.guardian);
+
+    controller.performBasicFight();
+    state = container.read(combatControllerProvider)!;
+    expect(state.phase, CombatPhase.enemyDodge);
 
     controller.completeDodge(hitsTaken: 0);
     controller.performMercy();
     state = container.read(combatControllerProvider)!;
     expect(state.enemyStats.spare, 50);
+    expect(state.activePartyMember, CombatPartyMember.guardian);
 
-    controller.completeDodge(hitsTaken: 0);
     controller.performMercy();
     state = container.read(combatControllerProvider)!;
     expect(state.phase, CombatPhase.spared);
@@ -74,6 +87,8 @@ void main() {
     );
     inventory.add(herb);
 
+    container.read(guardianRecruitedProvider.notifier).setRecruited(true);
+
     controller.startEncounter(
       encounterId: 'item_test',
       enemy: watercooler,
@@ -84,9 +99,11 @@ void main() {
         maxStamina: 20,
       ),
       skills: const <CombatSkillDefinition>[],
+      guardianRecruited: container.read(guardianRecruitedProvider),
     );
 
     controller.performItem('herb');
+    controller.performBasicFight();
 
     final state = container.read(combatControllerProvider)!;
     expect(state.playerStats.hp, 15);

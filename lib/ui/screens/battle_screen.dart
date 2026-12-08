@@ -12,7 +12,9 @@ import '../../core/constants/app_routes.dart';
 import '../../core/events/game_event.dart';
 import '../../core/events/game_event_bus.dart';
 import '../../features/combat/domain/attack_pattern_definition.dart';
+import '../../app/providers/game_providers.dart';
 import '../../features/combat/domain/combat_phase.dart';
+import '../../features/combat/domain/combat_state.dart';
 import '../../features/combat/domain/dodge_simulation.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../game/characters/character_animation_resources.dart';
@@ -65,12 +67,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   BattleSequenceFrames? _backgroundFrames;
   BattleSequenceFrames? _boxFrames;
   CharacterAnimationResources? _protagonistResources;
+  CharacterAnimationResources? _guardianResources;
   EnemyArt? _enemyArt;
 
   /// Restarts the box flourish for each new attack pattern.
   int _flourishKey = 0;
 
   bool _attacking = false;
+  bool _attackingGuardian = false;
   bool _closing = false;
 
   @override
@@ -92,6 +96,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _protagonistResources = ref
         .read(characterAnimationResourcesCacheProvider)
         .peek('protagonist');
+    if (ref.read(guardianRecruitedProvider)) {
+      _guardianResources = ref
+          .read(characterAnimationResourcesCacheProvider)
+          .peek('guardian');
+    }
     _eventSubscription = _eventBus.events.listen(_onBattleEvent);
     Future<void>.microtask(_ensureEncounter);
     WidgetsBinding.instance.addPostFrameCallback((_) => _beginEntrance());
@@ -103,7 +112,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       return;
     }
     if (ref.read(combatControllerProvider) == null) {
-      ref.read(combatControllerProvider.notifier).startDebugEncounter();
+      ref
+          .read(combatControllerProvider.notifier)
+          .startDebugEncounter(
+            guardianRecruited: ref.read(guardianRecruitedProvider),
+          );
     }
   }
 
@@ -128,6 +141,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       _loadBackground(),
       _loadBox(),
       _loadProtagonist(),
+      if (ref.read(guardianRecruitedProvider)) _loadGuardian(),
       _loadEnemy(),
     ]);
   }
@@ -183,6 +197,24 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     }
   }
 
+  Future<void> _loadGuardian() async {
+    if (!ref.read(guardianRecruitedProvider) || _guardianResources != null) {
+      return;
+    }
+    try {
+      final guardian = await ref
+          .read(characterAnimationResourcesCacheProvider)
+          .load('guardian');
+      if (!mounted) {
+        guardian.dispose();
+        return;
+      }
+      setState(() => _guardianResources = guardian);
+    } catch (error, stackTrace) {
+      debugPrint('Battle guardian art unavailable: $error\n$stackTrace');
+    }
+  }
+
   Future<void> _loadEnemy() async {
     try {
       final art = await sharedWatercoolerArt(
@@ -217,17 +249,23 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   /// The stage's combatants own the clip, so they are also the ones that report
   /// its completion: the idle is restored on the strike's last authored frame,
   /// and only one of the two animations is ever painted.
-  void _performAttack(VoidCallback action) {
+  void _performAttack(VoidCallback action, {bool guardian = false}) {
     if (!mounted) {
       return;
     }
-    setState(() => _attacking = true);
+    setState(() {
+      _attacking = true;
+      _attackingGuardian = guardian;
+    });
     action();
   }
 
   void _handleAttackFinished() {
     if (mounted && _attacking) {
-      setState(() => _attacking = false);
+      setState(() {
+        _attacking = false;
+        _attackingGuardian = false;
+      });
     }
   }
 
@@ -295,6 +333,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _curtain.dispose();
     _moveInput.dispose();
     _protagonistResources?.dispose();
+    _guardianResources?.dispose();
     _enemyArt?.dispose();
     _backgroundFrames?.dispose();
     _boxFrames?.dispose();
@@ -350,11 +389,19 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 child: BattleCombatants(
                   layout: layout,
                   protagonist: _protagonistResources,
+                  guardian: ref.read(guardianRecruitedProvider)
+                      ? _guardianResources
+                      : null,
                   enemy: _enemyArt,
-                  attacking: _attacking,
+                  attacking: _attacking && !_attackingGuardian,
+                  guardianAttacking: _attacking && _attackingGuardian,
                   onAttackCompleted: _handleAttackFinished,
+                  onGuardianAttackCompleted: _handleAttackFinished,
                   enemyHp: state.enemyStats.hp,
                   playerHp: state.playerStats.hp,
+                  guardianHp: state.guardianStats.hp,
+                  guardianActive:
+                      state.activePartyMember == CombatPartyMember.guardian,
                 ),
               ),
               if (arena != null)
@@ -376,12 +423,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                     ref
                         .read(combatControllerProvider.notifier)
                         .performBasicFight();
-                  }),
+                  }, guardian: ref.read(combatControllerProvider)?.activePartyMember ==
+                      CombatPartyMember.guardian),
                   onSkill: (skillId) => _performAttack(() {
                     ref
                         .read(combatControllerProvider.notifier)
                         .performSkill(skillId);
-                  }),
+                  }, guardian: ref.read(combatControllerProvider)?.activePartyMember ==
+                      CombatPartyMember.guardian),
                   onItem: (itemId) => ref
                       .read(combatControllerProvider.notifier)
                       .performItem(itemId),

@@ -160,6 +160,21 @@ final questControllerProvider = NotifierProvider<QuestController, QuestState>(
 final combatControllerProvider =
     NotifierProvider<CombatController, CombatState?>(CombatController.new);
 
+/// Session-only flag recording whether the Guardian has been recruited.
+///
+/// Mirrors `EchoesGame.isGuardianRecruited` for UI that cannot reach the
+/// engine, such as the battle route. It resets with the application session.
+final guardianRecruitedProvider = NotifierProvider<GuardianRecruited, bool>(
+  GuardianRecruited.new,
+);
+
+class GuardianRecruited extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setRecruited(bool value) => state = value;
+}
+
 /// Loads authored dialogue sequences from bundled JSON assets.
 final dialogueRepositoryProvider = Provider<DialogueRepository>(
   (ref) =>
