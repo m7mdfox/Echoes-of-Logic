@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('encounterForEnemyId', () {
-    test('resolves corrupted_node to a fresh, non-terminal encounter', () {
-      final first = encounterForEnemyId('corrupted_node');
-      final second = encounterForEnemyId('corrupted_node');
+    test('resolves watercooler to a fresh, non-terminal encounter', () {
+      final first = encounterForEnemyId('watercooler');
+      final second = encounterForEnemyId('watercooler');
 
       expect(first, isNotNull);
       expect(second, isNotNull);
@@ -20,9 +20,9 @@ void main() {
       );
 
       final encounter = first!;
-      expect(encounter.encounterId, 'pathmere_corrupted_node');
-      expect(encounter.enemy.name, 'Corrupted Node');
-      expect(encounter.enemy.id, 'corrupted_node');
+      expect(encounter.encounterId, 'pathmere_watercooler');
+      expect(encounter.enemy.name, 'Watercooler');
+      expect(encounter.enemy.id, 'watercooler');
       expect(encounter.phase, isNot(CombatPhase.victory));
       expect(encounter.phase, isNot(CombatPhase.spared));
       expect(encounter.phase, isNot(CombatPhase.defeat));
@@ -54,11 +54,11 @@ void main() {
       () {
         expect(pathmerePlayerStats.hp, 20);
         expect(pathmereSkills, hasLength(2));
-        expect(debugCorruptedNodeEncounter.encounterId, 'debug_corrupted_node');
-        expect(debugCorruptedNodeEncounter.enemy.id, 'corrupted_node');
-        expect(debugCorruptedNodeEncounter.playerStats, pathmerePlayerStats);
+        expect(debugWatercoolerEncounter.encounterId, 'debug_watercooler');
+        expect(debugWatercoolerEncounter.enemy.id, 'watercooler');
+        expect(debugWatercoolerEncounter.playerStats, pathmerePlayerStats);
         expect(
-          debugCorruptedNodeEncounter.skills.map((skill) => skill.id).toList(),
+          debugWatercoolerEncounter.skills.map((skill) => skill.id).toList(),
           pathmereSkills.map((skill) => skill.id).toList(),
         );
       },
@@ -73,13 +73,13 @@ void main() {
       final controller = container.read(combatControllerProvider.notifier);
       expect(container.read(combatControllerProvider), isNull);
 
-      final started = controller.startEncounterById('corrupted_node');
+      final started = controller.startEncounterById('watercooler');
 
       expect(started, isTrue);
       expect(container.read(combatControllerProvider), isNotNull);
       expect(
         container.read(combatControllerProvider)?.encounterId,
-        'pathmere_corrupted_node',
+        'pathmere_watercooler',
       );
     });
 

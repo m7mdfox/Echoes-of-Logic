@@ -50,6 +50,8 @@ void main() {
           'pathmere_bakery': (310, 226),
           'pathmere_cafe': (317, 237),
           'pathmere_sans_shop': (455, 236),
+          'pathmere_aster_house': (316, 235),
+          'pathmere_aster_room': (315, 237),
         };
         expect(pathmereRegionAssetPaths.keys, expectedSize.keys);
 
@@ -62,7 +64,7 @@ void main() {
       },
     );
 
-    test('loads the three interiors by id with their display names', () async {
+    test('loads every interior by id with its display name', () async {
       final repository = AssetWorldDefinitionRepository(
         textSource: const _FileTextSource(),
       );
@@ -71,13 +73,18 @@ void main() {
         'pathmere_bakery': 'Pathmere Bakery',
         'pathmere_cafe': 'Pathmere Café',
         'pathmere_sans_shop': "Sans's Shop",
+        'pathmere_aster_house': "Aster's House",
+        'pathmere_aster_room': "Aster's Bedroom",
       };
 
       for (final entry in expectedNames.entries) {
         final definition = await repository.loadWorldDefinition(entry.key);
         expect(definition.displayName, entry.value);
-        expect(definition.interactionZones, hasLength(1));
-        expect(definition.interactionZones.single.isSceneTransition, isTrue);
+        expect(definition.interactionZones, isNotEmpty);
+        expect(
+          definition.interactionZones.every((zone) => zone.isSceneTransition),
+          isTrue,
+        );
         expect(
           definition.backgroundImageAsset,
           startsWith('assets/maps/interiors/'),

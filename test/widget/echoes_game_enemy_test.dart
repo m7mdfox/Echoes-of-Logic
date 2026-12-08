@@ -42,10 +42,10 @@ void main() {
     enemyPlacements: <WorldEnemyPlacement>[
       WorldEnemyPlacement(
         id: 'node',
-        enemyId: 'corrupted_node',
+        enemyId: 'watercooler',
         position: const WorldPoint(x: 0, y: 0),
         hitboxSize: WorldSize(width: 36, height: 36),
-        displayName: 'Corrupted Node',
+        displayName: 'Watercooler',
       ),
     ],
   );

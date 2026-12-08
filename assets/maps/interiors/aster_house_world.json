@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "id": "pathmere_aster_house",
+  "displayName": "Aster's House",
+  "bounds": {
+    "width": 316,
+    "height": 235
+  },
+  "spawn": {
+    "x": 82,
+    "y": 84
+  },
+  "solidAreas": [
+    {
+      "left": -158,
+      "top": -117.5,
+      "width": 316,
+      "height": 53
+    },
+    {
+      "left": -158,
+      "top": -64.5,
+      "width": 18,
+      "height": 165
+    },
+    {
+      "left": 148,
+      "top": -64.5,
+      "width": 10,
+      "height": 165
+    },
+    {
+      "left": -158,
+      "top": 100.5,
+      "width": 212,
+      "height": 17
+    },
+    {
+      "left": 110,
+      "top": 100.5,
+      "width": 48,
+      "height": 17
+    },
+    {
+      "left": -78,
+      "top": -27.5,
+      "width": 226,
+      "height": 47
+    },
+    {
+      "left": -40,
+      "top": 19.5,
+      "width": 60,
+      "height": 9
+    },
+    {
+      "left": -60,
+      "top": 59.5,
+      "width": 88,
+      "height": 38
+    }
+  ],
+  "interactionZones": [
+    {
+      "id": "aster_house_exit",
+      "bounds": {
+        "left": 56,
+        "top": 78,
+        "width": 52,
+        "height": 22
+      },
+      "promptLabel": "Exit",
+      "targetRegionId": "pathmere_village_1",
+      "targetEntryPoint": {
+        "x": 618,
+        "y": -280
+      },
+      "targetFacing": "down"
+    },
+    {
+      "id": "aster_bedroom_door",
+      "bounds": {
+        "left": -30,
+        "top": -61,
+        "width": 40,
+        "height": 30
+      },
+      "promptLabel": "Enter",
+      "targetRegionId": "pathmere_aster_room",
+      "targetEntryPoint": {
+        "x": -1,
+        "y": 61
+      },
+      "targetFacing": "up"
+    }
+  ],
+  "backgroundImageAsset": "assets/maps/interiors/aster_house.png"
+}

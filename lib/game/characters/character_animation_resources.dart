@@ -105,6 +105,20 @@ final class CharacterAnimationResources {
     return _adapter.buildPortrait(matches.single, animationSet, _imageSet);
   }
 
+  /// A resource view over the same decoded images that never disposes them.
+  ///
+  /// Lets a cache own one decoded set while each consumer (the overworld
+  /// engine, the battle stage) holds something it can dispose without freeing
+  /// images another consumer is still drawing.
+  CharacterAnimationResources borrow() {
+    _ensureNotDisposed();
+    return CharacterAnimationResources(
+      animationSet: animationSet,
+      imageSet: _imageSet.borrow(),
+      adapter: _adapter,
+    );
+  }
+
   /// Delegates disposal to the owned image set. Idempotent.
   void dispose() {
     if (_disposed) {

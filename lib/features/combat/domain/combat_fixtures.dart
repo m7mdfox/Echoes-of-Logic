@@ -91,9 +91,12 @@ final AttackPatternDefinition _crossCheck = AttackPatternDefinition(
   ],
 );
 
-final EnemyDefinition corruptedNode = EnemyDefinition(
-  id: 'corrupted_node',
-  name: 'Corrupted Node',
+/// The Watercooler: the enemy the Pathmere village plaza's hazard placement
+/// resolves to. Combat numbers and attack patterns are unchanged from the
+/// encounter this replaced; only the enemy's identity and presentation moved.
+final EnemyDefinition watercooler = EnemyDefinition(
+  id: 'watercooler',
+  name: 'Watercooler',
   maxHp: 24,
   spareThreshold: 100,
   mercyGain: 50,
@@ -119,11 +122,11 @@ final List<CombatSkillDefinition> pathmereSkills =
       _logicPulse,
     ]);
 
-/// The deterministic encounter used by the Phase 7A.1 debug battle.
-final CombatState debugCorruptedNodeEncounter = const CombatEngine()
+/// The deterministic encounter used by the debug battle route.
+final CombatState debugWatercoolerEncounter = const CombatEngine()
     .startEncounter(
-      encounterId: 'debug_corrupted_node',
-      enemy: corruptedNode,
+      encounterId: 'debug_watercooler',
+      enemy: watercooler,
       playerStats: pathmerePlayerStats,
       skills: pathmereSkills,
     );

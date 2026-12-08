@@ -73,12 +73,13 @@ void main() {
       expect(overlapsSolid, isFalse);
     });
 
-    test('authors the sign zone plus one door zone per shop', () {
+    test('authors the sign zone plus one door zone per building', () {
       expect(definition.interactionZones.map((zone) => zone.id), <String>[
         'pathmere_welcome_sign',
         'bakery_door',
         'cafe_door',
         'sans_shop_door',
+        'aster_house_door',
       ]);
       expect(definition.npcPlacements, isEmpty);
     });
@@ -102,6 +103,7 @@ void main() {
           'bakery_door',
           'cafe_door',
           'sans_shop_door',
+          'aster_house_door',
         ]);
 
         const expected = <String, (String, double, double, double, double)>{
@@ -109,6 +111,7 @@ void main() {
           'bakery_door': ('pathmere_bakery', -395, -166, 52, 36),
           'cafe_door': ('pathmere_cafe', 59, -140, 64, 34),
           'sans_shop_door': ('pathmere_sans_shop', -572, -143, 64, 36),
+          'aster_house_door': ('pathmere_aster_house', 592, -296, 52, 34),
         };
 
         for (final door in doors) {
@@ -148,6 +151,14 @@ void main() {
               .firstWhere((zone) => zone.id == 'sans_shop_door')
               .targetEntryPoint,
           const WorldPoint(x: 75, y: 45),
+        );
+        // The large top-right house is Aster's; its door enters the interior
+        // directly below the authored front door.
+        expect(
+          definition.interactionZones
+              .firstWhere((zone) => zone.id == 'aster_house_door')
+              .targetEntryPoint,
+          const WorldPoint(x: 82, y: 84),
         );
       },
     );
@@ -327,6 +338,7 @@ void main() {
         const WorldPoint(x: -369, y: -148), // bakery door
         const WorldPoint(x: 91, y: -123), // cafe door
         const WorldPoint(x: -540, y: -125), // Sans shop door
+        const WorldPoint(x: 618, y: -280), // Aster's house door
       ]) {
         expect(
           reachable(target),

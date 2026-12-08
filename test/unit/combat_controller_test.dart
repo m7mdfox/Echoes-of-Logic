@@ -18,7 +18,7 @@ void main() {
     controller.startDebugEncounter();
     expect(
       container.read(combatControllerProvider)?.encounterId,
-      'debug_corrupted_node',
+      'debug_watercooler',
     );
     expect(
       container.read(combatControllerProvider)?.phase,
@@ -76,7 +76,7 @@ void main() {
 
     controller.startEncounter(
       encounterId: 'item_test',
-      enemy: corruptedNode,
+      enemy: watercooler,
       playerStats: PlayerCombatStats(
         hp: 10,
         maxHp: 20,

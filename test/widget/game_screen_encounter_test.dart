@@ -1,3 +1,4 @@
+import 'package:echoes_of_logic/app/providers/app_providers.dart';
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/core/commands/game_command.dart';
 import 'package:echoes_of_logic/core/commands/game_command_bus.dart';
@@ -10,6 +11,7 @@ import 'package:echoes_of_logic/features/exploration/domain/world_enemy_placemen
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_size.dart';
 import 'package:echoes_of_logic/features/quests/domain/quest_definition.dart';
+import 'package:echoes_of_logic/services/audio/battle_soundtrack.dart';
 import 'package:echoes_of_logic/ui/screens/battle_screen.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../support/battle_test_support.dart';
 import '../support/character_animation_test_support.dart';
 import '../support/fake_save_repository.dart';
 
@@ -39,10 +42,10 @@ WorldDefinition _world() => WorldDefinition(
   enemyPlacements: <WorldEnemyPlacement>[
     WorldEnemyPlacement(
       id: 'node',
-      enemyId: 'corrupted_node',
+      enemyId: 'watercooler',
       position: const WorldPoint(x: 0, y: 0),
       hitboxSize: WorldSize(width: 36, height: 36),
-      displayName: 'Corrupted Node',
+      displayName: 'Watercooler',
     ),
   ],
 );
@@ -89,6 +92,12 @@ Future<(ProviderContainer, GoRouter, List<GameCommand>)> _pumpScreen(
       gameCommandBusProvider.overrideWithValue(commandBus),
       saveRepositoryProvider.overrideWithValue(FakeSaveRepository()),
       questDefinitionsProvider.overrideWith((ref) async => <QuestDefinition>[]),
+      battleSoundtrackProvider.overrideWithValue(
+        BattleSoundtrack(player: RecordingLoopingTrackPlayer()),
+      ),
+      battleSequenceLoaderProvider.overrideWithValue(
+        PendingBattleSequenceLoader(),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -109,6 +118,15 @@ Future<(ProviderContainer, GoRouter, List<GameCommand>)> _pumpScreen(
   return (container, router, commands);
 }
 
+/// Waits out the battle's closing curtain before the route pops.
+Future<void> _settleBattleExit(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(BattleScreen.exitDuration);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump();
+}
+
 void main() {
   testWidgets('winning removes the overworld enemy for the session', (
     tester,
@@ -116,7 +134,7 @@ void main() {
     final (container, router, commands) = await _pumpScreen(tester);
 
     expect(find.byType(BattleScreen), findsOneWidget);
-    expect(find.text('CORRUPTED NODE'), findsOneWidget);
+    expect(find.text('WATERCOOLER'), findsOneWidget);
 
     final controller = container.read(combatControllerProvider.notifier);
     controller.performMercy();
@@ -127,12 +145,7 @@ void main() {
     expect(find.text('SPARED'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('battle-return-button')));
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump();
+    await _settleBattleExit(tester);
 
     expect(
       commands.whereType<ResolveOverworldEnemy>().toList(),
@@ -161,12 +174,7 @@ void main() {
     expect(find.text('DEFEATED'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('battle-return-button')));
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump();
+    await _settleBattleExit(tester);
 
     expect(
       commands.whereType<ResolveOverworldEnemy>().toList(),

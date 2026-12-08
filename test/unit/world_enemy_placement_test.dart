@@ -15,7 +15,7 @@ void main() {
 
   WorldEnemyPlacement placement({
     String id = 'node',
-    String enemyId = 'corrupted_node',
+    String enemyId = 'watercooler',
     double x = 0,
     double y = 0,
     double width = 36,
@@ -44,11 +44,11 @@ void main() {
   }
 
   Map<String, Object?> enemyJson() => <String, Object?>{
-    'id': 'plaza_corrupted_node',
-    'enemyId': 'corrupted_node',
+    'id': 'plaza_watercooler',
+    'enemyId': 'watercooler',
     'position': <String, Object?>{'x': 0, 'y': -100},
     'hitboxSize': <String, Object?>{'width': 36, 'height': 36},
-    'displayName': 'Corrupted Node',
+    'displayName': 'Watercooler',
   };
 
   void expectFailure({
@@ -89,7 +89,7 @@ void main() {
       expect(
         () => WorldEnemyPlacement(
           id: 'node',
-          enemyId: 'corrupted_node',
+          enemyId: 'watercooler',
           position: const WorldPoint(x: double.nan, y: 0),
           hitboxSize: WorldSize(width: 36, height: 36),
         ),
@@ -201,11 +201,11 @@ void main() {
       );
 
       final parsed = definition.enemyPlacements.single;
-      expect(parsed.id, 'plaza_corrupted_node');
-      expect(parsed.enemyId, 'corrupted_node');
+      expect(parsed.id, 'plaza_watercooler');
+      expect(parsed.enemyId, 'watercooler');
       expect(parsed.position, const WorldPoint(x: 0, y: -100));
       expect(parsed.hitboxSize, WorldSize(width: 36, height: 36));
-      expect(parsed.displayName, 'Corrupted Node');
+      expect(parsed.displayName, 'Watercooler');
       expect(parsed.hitboxRect.center, const Offset(0, -100));
     });
 

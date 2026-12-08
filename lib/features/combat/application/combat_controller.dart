@@ -22,7 +22,7 @@ final class CombatController extends Notifier<CombatState?> {
   CombatState? build() => null;
 
   void startDebugEncounter() {
-    state = debugCorruptedNodeEncounter;
+    state = debugWatercoolerEncounter;
   }
 
   void startEncounter({

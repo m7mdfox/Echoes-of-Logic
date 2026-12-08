@@ -13,7 +13,7 @@ void main() {
       final set = await repository.loadCharacterAnimationSet('protagonist');
 
       expect(set.characterId, 'protagonist');
-      expect(set.bodyAnimations, hasLength(10));
+      expect(set.bodyAnimations, hasLength(11));
       expect(set.reactions, isEmpty);
       expect(set.portraits, isEmpty);
 
@@ -61,6 +61,25 @@ void main() {
         ),
         isTrue,
       );
+
+      // The battle idle is its own state: six authored frames, no facing, and
+      // it must never be the same entry the overworld's one-frame idle uses.
+      final battleIdle = set.bodyAnimations.singleWhere(
+        (a) => a.state.value == 'idle_battle',
+      );
+      expect(battleIdle.facing, isNull);
+      expect(battleIdle.frameKeys, hasLength(6));
+      expect(battleIdle.loop, isTrue);
+      final battleAtlas = set.atlasFor(battleIdle.atlasPath);
+      expect(battleAtlas.imageWidth, 216);
+      expect(battleAtlas.imageHeight, 38);
+      expect(battleAtlas.frameKeys, hasLength(6));
+      for (final key in battleIdle.frameKeys) {
+        final frame = battleAtlas.frame(key);
+        expect(frame, isNotNull);
+        expect(frame!.width, 36);
+        expect(frame.height, 38);
+      }
 
       // Verify atlas count matches unique references.
       expect(set.atlases, hasLength(10));

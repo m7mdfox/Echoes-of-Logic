@@ -45,16 +45,16 @@ void main() {
     return true;
   }
 
-  test('Village_2 declares exactly one Corrupted Node placement', () {
+  test('Village_2 declares exactly one Watercooler placement', () {
     expect(definition.enemyPlacements, hasLength(1));
 
     final placement = definition.enemyPlacements.single;
-    expect(placement.id, 'plaza_corrupted_node');
-    expect(placement.enemyId, 'corrupted_node');
+    expect(placement.id, 'plaza_watercooler');
+    expect(placement.enemyId, 'watercooler');
     expect(placement.position, const WorldPoint(x: 0, y: -100));
     expect(placement.hitboxSize.width, 36);
     expect(placement.hitboxSize.height, 36);
-    expect(placement.displayName, 'Corrupted Node');
+    expect(placement.displayName, 'Watercooler');
   });
 
   test('the enemy hitbox overlaps no solid, NPC footprint or talk zone', () {

@@ -87,6 +87,9 @@ flutter:
     - assets/images/characters/turin/animations/portraits/
     - assets/audio/music/
     - assets/images/ui/
+    - assets/images/enemies/
+    - assets/images/environments/Battle Background/
+    - assets/images/environments/Battle Box/BATTLE BOX SEQUENCE/
     - assets/menus/
 
   fonts:

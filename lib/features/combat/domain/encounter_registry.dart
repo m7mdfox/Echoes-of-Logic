@@ -11,9 +11,9 @@ import 'combat_state.dart';
 ///
 /// Returns `null` for an unknown id, which callers treat as "no encounter".
 CombatState? encounterForEnemyId(String enemyId) => switch (enemyId.trim()) {
-  'corrupted_node' => const CombatEngine().startEncounter(
-    encounterId: 'pathmere_corrupted_node',
-    enemy: corruptedNode,
+  'watercooler' => const CombatEngine().startEncounter(
+    encounterId: 'pathmere_watercooler',
+    enemy: watercooler,
     playerStats: pathmerePlayerStats,
     skills: pathmereSkills,
   ),

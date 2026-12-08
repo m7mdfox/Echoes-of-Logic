@@ -25,6 +25,12 @@ const String pathmereCafeWorldAssetPath =
 const String pathmereSansShopWorldAssetPath =
     'assets/maps/interiors/sans_world.json';
 
+/// Asset paths of Aster's house and its sticker-door bedroom.
+const String pathmereAsterHouseWorldAssetPath =
+    'assets/maps/interiors/aster_house_world.json';
+const String pathmereAsterRoomWorldAssetPath =
+    'assets/maps/interiors/aster_room_world.json';
+
 /// Every playable region and the world definition asset that authors it.
 ///
 /// This is the single region catalog: the repository resolves `Continue` and
@@ -36,6 +42,8 @@ const Map<String, String> pathmereRegionAssetPaths = <String, String>{
   'pathmere_bakery': pathmereBakeryWorldAssetPath,
   'pathmere_cafe': pathmereCafeWorldAssetPath,
   'pathmere_sans_shop': pathmereSansShopWorldAssetPath,
+  'pathmere_aster_house': pathmereAsterHouseWorldAssetPath,
+  'pathmere_aster_room': pathmereAsterRoomWorldAssetPath,
 };
 
 /// NPC characters that can appear in a Pathmere region.

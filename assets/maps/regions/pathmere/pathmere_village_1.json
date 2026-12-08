@@ -216,6 +216,22 @@
         "y": 45
       },
       "targetFacing": "up"
+    },
+    {
+      "id": "aster_house_door",
+      "bounds": {
+        "left": 592,
+        "top": -296,
+        "width": 52,
+        "height": 34
+      },
+      "promptLabel": "Enter",
+      "targetRegionId": "pathmere_aster_house",
+      "targetEntryPoint": {
+        "x": 82,
+        "y": 84
+      },
+      "targetFacing": "up"
     }
   ],
   "backgroundImageAsset": "assets/maps/regions/pathmere/Village_1.png"

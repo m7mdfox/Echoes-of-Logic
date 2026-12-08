@@ -14,14 +14,28 @@
     {
       "id": "idle",
       "state": "idle",
-      "atlas": "assets/images/characters/protagonist/animations/body/idle/idle.json",
+      "atlas": "assets/images/characters/protagonist/animations/body/idle/idle_battle.json",
       "frames": [
-        "idle 0.ase",
-        "idle 1.ase",
-        "idle 2.ase",
-        "idle 3.ase",
-        "idle 4.ase",
-        "idle 5.ase"
+        "idle_battle 0.ase",
+        "idle_battle 1.ase",
+        "idle_battle 2.ase",
+        "idle_battle 3.ase",
+        "idle_battle 4.ase",
+        "idle_battle 5.ase"
+      ],
+      "loop": true
+    },
+    {
+      "id": "idle_battle",
+      "state": "idle_battle",
+      "atlas": "assets/images/characters/protagonist/animations/body/idle/idle_battle.json",
+      "frames": [
+        "idle_battle 0.ase",
+        "idle_battle 1.ase",
+        "idle_battle 2.ase",
+        "idle_battle 3.ase",
+        "idle_battle 4.ase",
+        "idle_battle 5.ase"
       ],
       "loop": true
     },

@@ -1,24 +1,25 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
 
 import '../../features/exploration/domain/world_enemy_placement.dart';
+import '../../services/assets/enemy_art.dart';
 
 /// Overworld representation of one authored enemy placement.
 ///
-/// No enemy art exists yet, so the component draws a corrupted node as a
-/// pulsing violet diamond with a glowing ring: a placeholder hazard mark that
-/// reads as "something is wrong here" without adding binary assets. It sits
-/// below NPCs and the player in draw order so the protagonist always walks in
-/// front of it.
+/// The component draws the encounter's real sprite (the Watercooler) once its
+/// art is available, bottom-anchored inside the placement's hitbox so the mark
+/// the player walks into is the enemy they fight. Until the shared sprite
+/// finishes decoding it draws only the ground shadow, so nothing is invented
+/// and no stale placeholder art is shown.
 ///
-/// The component owns no behaviour beyond its pulse: contact is detected by the
-/// engine from [hitboxRect], and the battle itself lives in the application
-/// layer.
+/// The component owns no behaviour beyond its presentation: contact is detected
+/// by the engine from [hitboxRect], and the battle itself lives in the
+/// application layer.
 class OverworldEnemyComponent extends PositionComponent {
-  OverworldEnemyComponent({required this.placement})
-    : super(
+  OverworldEnemyComponent({required this.placement, EnemyArt? art})
+    : _art = art,
+      super(
         position: Vector2(placement.position.x, placement.position.y),
         size: Vector2(placement.hitboxSize.width, placement.hitboxSize.height),
         anchor: Anchor.center,
@@ -29,56 +30,57 @@ class OverworldEnemyComponent extends PositionComponent {
   /// Turin and the player.
   static const int drawPriority = 6;
 
-  static const double _pulseSpeed = 2.4;
-  static const Color _glowColor = Color(0xFF7C4DFF);
-  static const Color _ringColor = Color(0xFFB388FF);
-  static const Color _coreColor = Color(0xFFE1BEE7);
+  static final Paint _shadow = Paint()..color = const Color(0x55000000);
+  static final Paint _spritePaint = Paint()..filterQuality = FilterQuality.none;
 
   /// The authored placement this component stands for.
   final WorldEnemyPlacement placement;
 
-  double _elapsed = 0;
+  EnemyArt? _art;
+
+  /// The art currently drawn, once decoded.
+  EnemyArt? get art => _art;
+
+  @override
+  void onLoad() {
+    super.onLoad();
+    if (_art != null) {
+      return;
+    }
+    // Fire and forget: the overworld never waits for a 27x43 sprite, and a
+    // failure simply leaves the shadow mark in place.
+    sharedWatercoolerArt().then<void>((art) {
+      if (!isMounted) {
+        art.dispose();
+        return;
+      }
+      _art = art;
+    }, onError: (Object _) {});
+  }
 
   /// Contact area in world coordinates, derived from [placement].
   Rect get hitboxRect => placement.hitboxRect;
 
   @override
-  void update(double dt) {
-    super.update(dt);
-    _elapsed += dt;
-  }
-
-  @override
   void render(Canvas canvas) {
-    final pulse = 0.5 + 0.5 * math.sin(_elapsed * _pulseSpeed);
-    final halfWidth = size.x / 2;
-    final halfHeight = size.y / 2;
-    final center = Offset(halfWidth, halfHeight);
-
-    canvas.drawCircle(
-      center,
-      halfWidth * (1 + 0.08 * pulse),
-      Paint()..color = _glowColor.withValues(alpha: 0.16 + 0.12 * pulse),
+    canvas.drawOval(
+      Rect.fromLTWH(size.x * 0.12, size.y - 3, size.x * 0.76, 4),
+      _shadow,
     );
 
-    final diamond = Path()
-      ..moveTo(halfWidth, 0)
-      ..lineTo(size.x, halfHeight)
-      ..lineTo(halfWidth, size.y)
-      ..lineTo(0, halfHeight)
-      ..close();
-    canvas.drawPath(
-      diamond,
-      Paint()
-        ..color = _ringColor.withValues(alpha: 0.85)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-
-    final core = halfWidth * (0.22 + 0.1 * pulse);
-    canvas.drawRect(
-      Rect.fromCenter(center: center, width: core, height: core),
-      Paint()..color = _coreColor,
+    final art = _art;
+    if (art == null) {
+      return;
+    }
+    // Overworld art is authored at world resolution, so it is drawn 1:1 and
+    // only centred horizontally: scaling it would blur the pixel grid.
+    final source = art.sourceRect;
+    final left = (size.x - source.width) / 2;
+    canvas.drawImageRect(
+      art.image,
+      source,
+      Rect.fromLTWH(left, size.y - source.height, source.width, source.height),
+      _spritePaint,
     );
   }
 }

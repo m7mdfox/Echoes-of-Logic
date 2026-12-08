@@ -115,7 +115,7 @@ void main() {
         imageSet: imageSet,
       );
 
-      expect(animationSet.bodyAnimations.length, 10);
+      expect(animationSet.bodyAnimations.length, 11);
       for (final body in animationSet.bodyAnimations) {
         final anim = resources.bodyAnimation(body.state, facing: body.facing);
         expect(anim, isNotNull);

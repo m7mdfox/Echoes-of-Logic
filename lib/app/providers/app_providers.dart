@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../services/audio/battle_soundtrack.dart';
 import '../../services/audio/opening_soundtrack.dart';
 import '../router/app_router.dart';
 
@@ -20,6 +21,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 /// the opening overlay disappears.
 final openingSoundtrackProvider = Provider<OpeningSoundtrack>((ref) {
   final soundtrack = OpeningSoundtrack();
+  ref.onDispose(() => soundtrack.dispose());
+  return soundtrack;
+});
+
+/// Battle music for the battle route.
+///
+/// Application-scoped so the track survives widget rebuilds and phase changes
+/// inside a battle, and so a later battle reuses the same backend player instead
+/// of stacking a second one.
+final battleSoundtrackProvider = Provider<BattleSoundtrack>((ref) {
+  final soundtrack = BattleSoundtrack();
   ref.onDispose(() => soundtrack.dispose());
   return soundtrack;
 });

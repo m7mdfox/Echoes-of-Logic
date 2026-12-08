@@ -11,4 +11,18 @@ abstract final class AppAssets {
 
   /// OneShot artwork shown between the tribute screen's two text lines.
   static const String oneshotLogo = 'assets/images/ui/oneshot.png';
+
+  /// Battle music, looped for the whole encounter.
+  static const String battleMusic = 'assets/audio/music/Ruder Buster.mp3';
+
+  /// Looping battle background sequence (`BBS_1.png` .. `BBS_100.png`).
+  static const String battleBackgroundDirectory =
+      'assets/images/environments/Battle Background';
+
+  /// Battle-box entrance flourish (`BBS_0001.png` .. `BBS_0046.png`).
+  static const String battleBoxDirectory =
+      'assets/images/environments/Battle Box/BATTLE BOX SEQUENCE';
+
+  /// Enemy sprites and atlases.
+  static const String enemiesDirectory = 'assets/images/enemies';
 }

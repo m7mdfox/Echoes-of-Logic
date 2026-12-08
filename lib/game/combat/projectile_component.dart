@@ -9,8 +9,11 @@ class ProjectileComponent extends CircleComponent {
         radius: radius,
         anchor: Anchor.center,
         priority: 5,
-        paint: Paint()..color = const Color(0xFFC9A227),
+        paint: Paint()..color = projectileColor,
       );
+
+  /// Pale projectile, readable against both the green frame and the red heart.
+  static const Color projectileColor = Color(0xFFE6E2D3);
 
   final int projectileId;
 

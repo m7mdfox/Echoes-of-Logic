@@ -8,6 +8,7 @@ import 'package:echoes_of_logic/game/characters/character_animation_resources.da
 import 'package:echoes_of_logic/game/characters/character_animation_resources_loader.dart';
 import 'package:echoes_of_logic/game/world/map_image_loader.dart';
 import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
+import 'package:echoes_of_logic/services/assets/enemy_art.dart';
 
 /// Builds real character resources with the same repositories the bundled
 /// loader uses. Asset reads and image decoding need the real event loop, so
@@ -84,6 +85,10 @@ class StubMapImageLoader implements MapImageLoader {
     return image;
   }
 }
+
+/// Loads the real Watercooler sprite through the bundled asset pipeline.
+Future<EnemyArt> loadWatercoolerArt() =>
+    const AssetEnemyArtLoader().loadWatercooler();
 
 /// Loads a real map image through the bundled asset pipeline.
 Future<ui.Image> loadMapImageAsset(String assetPath) async {

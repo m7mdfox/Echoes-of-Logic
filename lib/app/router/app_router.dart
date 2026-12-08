@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_routes.dart';
@@ -29,7 +30,16 @@ GoRouter createAppRouter() {
       GoRoute(
         path: AppRoutes.battle,
         name: AppRoutes.battleName,
-        builder: (context, state) => const BattleScreen(),
+        // The battle brings its own black entrance curtain; a fade page keeps the
+        // route change from sliding the overworld sideways underneath it.
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: const Duration(milliseconds: 260),
+          reverseTransitionDuration: const Duration(milliseconds: 260),
+          child: const BattleScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
       ),
       GoRoute(
         path: AppRoutes.online,

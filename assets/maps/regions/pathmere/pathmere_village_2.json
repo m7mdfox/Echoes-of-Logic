@@ -326,8 +326,8 @@
   ],
   "enemies": [
     {
-      "id": "plaza_corrupted_node",
-      "enemyId": "corrupted_node",
+      "id": "plaza_watercooler",
+      "enemyId": "watercooler",
       "position": {
         "x": 0,
         "y": -100
@@ -336,7 +336,7 @@
         "width": 36,
         "height": 36
       },
-      "displayName": "Corrupted Node"
+      "displayName": "Watercooler"
     }
   ]
 }

@@ -26,10 +26,13 @@ import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_repository.dart';
 import '../../features/save/domain/save_repository.dart';
+import '../../game/characters/character_animation_resources_cache.dart';
 import '../../game/characters/character_animation_resources_loader.dart';
 import '../../game/scene/scene_loader.dart';
 import '../../game/world/map_image_loader.dart';
 import '../../services/assets/asset_text_source.dart';
+import '../../services/assets/battle_sequence_loader.dart';
+import '../../services/assets/enemy_art.dart';
 import '../loaders/asset_character_animation_resources_loader.dart';
 import '../loaders/asset_map_image_loader.dart';
 import '../loaders/asset_scene_loader.dart';
@@ -210,6 +213,14 @@ final sceneLoaderProvider = Provider<SceneLoader>(
   ),
 );
 
+/// Loads the battle stage's authored PNG sequences.
+///
+/// A plain [Provider]: the loader caches nothing and the battle route owns and
+/// disposes each returned strip.
+final battleSequenceLoaderProvider = Provider<BattleSequenceLoader>(
+  (ref) => const AssetBattleSequenceLoader(),
+);
+
 /// Loads the protagonist's runtime animation resources for the game.
 ///
 /// A plain [Provider] on purpose: the loader itself caches nothing, each load
@@ -219,3 +230,25 @@ final characterAnimationResourcesLoaderProvider =
     Provider<CharacterAnimationResourcesLoader>(
       (ref) => AssetCharacterAnimationResourcesLoader(),
     );
+
+/// Decodes each character's art once for the whole application session.
+///
+/// The battle route reads the protagonist from here instead of decoding a
+/// second copy, and starts the decode while the player is still in the
+/// overworld so the sprite is ready the moment the battle opens. The cache owns
+/// the decoded images and disposes them with the provider scope; consumers get
+/// borrowed views they may dispose safely.
+final characterAnimationResourcesCacheProvider =
+    Provider<CharacterAnimationResourcesCache>((ref) {
+      final cache = CharacterAnimationResourcesCache(
+        loader: ref.watch(characterAnimationResourcesLoaderProvider),
+      );
+      ref.onDispose(cache.dispose);
+      return cache;
+    });
+
+/// Loads encounter enemy art. Tests override this with a pending or stub
+/// loader so no real PNG decoding happens in the fake-async zone.
+final enemyArtLoaderProvider = Provider<EnemyArtLoader>(
+  (ref) => const AssetEnemyArtLoader(),
+);

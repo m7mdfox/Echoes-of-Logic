@@ -8,7 +8,9 @@ final class CharacterImageSet {
   CharacterImageSet({
     required Map<String, ui.Image> images,
     required Set<String> expectedPaths,
-  }) : _images = Map<String, ui.Image>.unmodifiable(images) {
+    bool ownsImages = true,
+  }) : _images = Map<String, ui.Image>.unmodifiable(images),
+       _ownsImages = ownsImages {
     if (!_images.keys.toSet().containsAll(expectedPaths) ||
         !expectedPaths.containsAll(_images.keys.toSet())) {
       throw ArgumentError(
@@ -19,7 +21,24 @@ final class CharacterImageSet {
   }
 
   final Map<String, ui.Image> _images;
+  final bool _ownsImages;
   bool _disposed = false;
+
+  /// A view over the same decoded images that never disposes them.
+  ///
+  /// Used to hand one decoded set to more than one owner (the overworld engine
+  /// and the battle stage) without risking a double free: the creating set
+  /// stays the sole owner and every borrowed view disposes only itself.
+  CharacterImageSet borrow() {
+    if (_disposed) {
+      throw StateError('CharacterImageSet has been disposed.');
+    }
+    return CharacterImageSet(
+      images: _images,
+      expectedPaths: _images.keys.toSet(),
+      ownsImages: false,
+    );
+  }
 
   /// The number of decoded images in this set.
   int get length => _images.length;
@@ -46,6 +65,9 @@ final class CharacterImageSet {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    if (!_ownsImages) {
+      return;
+    }
     for (final image in _images.values) {
       image.dispose();
     }
