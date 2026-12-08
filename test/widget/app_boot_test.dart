@@ -34,6 +34,6 @@ void main() {
 
     expect(find.byType(OpeningSequence), findsNothing);
     expect(find.text('ECHOES OF LOGIC'), findsOneWidget);
-    expect(find.text('START GAME'), findsOneWidget);
+    expect(find.text('NEW GAME'), findsOneWidget);
   });
 }

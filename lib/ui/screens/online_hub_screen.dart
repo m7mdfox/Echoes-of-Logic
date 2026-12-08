@@ -157,11 +157,17 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
     final communityState = ref.watch(communityHubControllerProvider);
 
     return Scaffold(
+      backgroundColor: const Color(0xFF0D1321),
       appBar: AppBar(
+        backgroundColor: const Color(0xFF151E32),
+        foregroundColor: const Color(0xFFD4A843),
         leading: BackButton(onPressed: () => context.pop()),
         title: const Text('ONLINE HUB'),
         bottom: TabBar(
           controller: _tabs,
+          indicatorColor: const Color(0xFF38BDF8),
+          labelColor: const Color(0xFFD4A843),
+          unselectedLabelColor: const Color(0xFF8FA3AD),
           tabs: const <Tab>[
             Tab(text: 'ACCOUNT'),
             Tab(text: 'CLOUD SYNC'),
@@ -169,7 +175,15 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
           ],
         ),
       ),
-      body: TabBarView(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Color(0xFF0D1321), Color(0xFF151E32)],
+          ),
+        ),
+        child: TabBarView(
         controller: _tabs,
         children: <Widget>[
           _AccountSection(
@@ -222,6 +236,7 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
             onSubmit: _submitPost,
           ),
         ],
+      ),
       ),
     );
   }
@@ -333,7 +348,19 @@ class _AccountSection extends StatelessWidget {
         ],
         if (authError != null) ...<Widget>[
           const SizedBox(height: 12),
-          Text(authError!, style: const TextStyle(color: Colors.redAccent)),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0x33EF4444),
+              border: Border.all(color: Colors.redAccent),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              authError!,
+              style: const TextStyle(color: Colors.redAccent),
+            ),
+          ),
         ],
         const SizedBox(height: 16),
         FilledButton(
