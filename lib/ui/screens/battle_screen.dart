@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers/app_providers.dart';
+import '../../app/providers/debug_providers.dart';
 import '../../app/providers/game_providers.dart';
 import '../../core/commands/movement_gate.dart';
 import '../../core/constants/app_routes.dart';
@@ -22,8 +23,10 @@ import '../../services/assets/battle_sequence_frames.dart';
 import '../../services/assets/enemy_art.dart';
 import '../../services/audio/battle_soundtrack.dart';
 import '../theme/app_theme.dart';
+import '../widgets/attack_telegraph.dart';
 import '../widgets/battle_hud.dart';
 import '../widgets/battle_visuals.dart';
+import '../widgets/mercy_tutorial_card.dart';
 
 /// Full-screen battle route.
 ///
@@ -75,6 +78,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   bool _attacking = false;
   bool _attackingGuardian = false;
   bool _closing = false;
+  bool _telegraphVisible = false;
+  String? _telegraphPatternId;
+  Timer? _telegraphTimer;
+  ProviderSubscription<CombatState?>? _combatSubscription;
 
   @override
   void initState() {
@@ -101,9 +108,34 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           .peek('guardian');
     }
     _eventSubscription = _eventBus.events.listen(_onBattleEvent);
+    _combatSubscription = ref.listenManual<CombatState?>(
+      combatControllerProvider,
+      (previous, next) {
+        if (next?.phase == CombatPhase.enemyDodge &&
+            previous?.phase != CombatPhase.enemyDodge) {
+          _startTelegraph(next?.activeAttackPattern?.id);
+        }
+      },
+    );
     Future<void>.microtask(_ensureEncounter);
     WidgetsBinding.instance.addPostFrameCallback((_) => _beginEntrance());
     unawaited(_loadBattleArt());
+  }
+
+  void _startTelegraph(String? patternId) {
+    _telegraphTimer?.cancel();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _telegraphVisible = true;
+      _telegraphPatternId = patternId;
+    });
+    _telegraphTimer = Timer(AttackTelegraph.warningDuration, () {
+      if (mounted) {
+        setState(() => _telegraphVisible = false);
+      }
+    });
   }
 
   void _ensureEncounter() {
@@ -304,6 +336,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       return;
     }
     _closing = true;
+    ref.read(firstBattleMercyTutorialSeenProvider.notifier).markSeen();
     final outcome = ref.read(combatControllerProvider)?.phase;
     // Capture the tower-scoped objects before any await: the widget may be
     // disposed while the curtain is falling.
@@ -327,6 +360,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   @override
   void dispose() {
     _eventSubscription?.cancel();
+    _combatSubscription?.close();
+    _telegraphTimer?.cancel();
     _eventBus.dispose();
     // The route can also be popped by the system back gesture, so the music is
     // stopped here as well as in the explicit return path.
@@ -357,6 +392,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     final pattern = state.phase == CombatPhase.enemyDodge
         ? state.activeAttackPattern
         : null;
+    final awaitingTelegraph =
+        pattern != null &&
+        _telegraphVisible &&
+        _telegraphPatternId == pattern.id;
     final boxSize = Size(pattern?.boxWidth ?? 240, pattern?.boxHeight ?? 120);
     final safeArea = MediaQuery.paddingOf(context);
 
@@ -369,7 +408,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             safeArea: safeArea,
             boxSize: boxSize,
           );
-          final arena = _syncArena(pattern, layout);
+          final arena = _syncArena(awaitingTelegraph ? null : pattern, layout);
+          final showTutorial = !ref.watch(firstBattleMercyTutorialSeenProvider);
 
           return Stack(
             fit: StackFit.expand,
@@ -453,6 +493,19 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   onReturn: _returnToPathmere,
                 ),
               ),
+              if (awaitingTelegraph)
+                const Positioned.fill(child: AttackTelegraph()),
+              if (showTutorial)
+                Positioned(
+                  top: 12,
+                  left: 24,
+                  right: 24,
+                  child: MercyTutorialCard(
+                    onDismiss: () => ref
+                        .read(firstBattleMercyTutorialSeenProvider.notifier)
+                        .markSeen(),
+                  ),
+                ),
               // Entrance/exit curtain. It never blocks input: the battle is
               // already interactive while it falls, which keeps the reveal from
               // swallowing the player's first tap.

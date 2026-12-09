@@ -20,8 +20,29 @@ final class DriftSaveRepository implements SaveRepository {
 
   final SaveDatabase _database;
 
+  static String previousSlotId(String slotId) => '${slotId}_previous';
+
   @override
   Future<GameSaveSnapshot?> load(String slotId) async {
+    final row = await _select(slotId);
+    if (row == null) {
+      return null;
+    }
+    try {
+      return _decode(slotId, row);
+    } on StorageFailure catch (failure) {
+      if (failure.code != 'save_corrupt') {
+        rethrow;
+      }
+      final backup = await _select(previousSlotId(slotId));
+      if (backup == null) {
+        rethrow;
+      }
+      return _decode(previousSlotId(slotId), backup);
+    }
+  }
+
+  Future<QueryRow?> _select(String slotId) async {
     final rows = await _read(
       () => _database
           .customSelect(
@@ -33,14 +54,24 @@ final class DriftSaveRepository implements SaveRepository {
           )
           .get(),
     );
-    if (rows.isEmpty) {
-      return null;
-    }
-    return _decode(slotId, rows.single);
+    return rows.isEmpty ? null : rows.single;
   }
 
   @override
   Future<void> save(GameSaveSnapshot snapshot) async {
+    GameSaveSnapshot? previous;
+    try {
+      previous = await load(snapshot.slotId);
+    } on AppFailure catch (_) {
+      // A corrupt primary has no valid snapshot to preserve.
+    }
+    if (previous != null) {
+      await _writeSnapshot(previousSlotId(snapshot.slotId), previous);
+    }
+    await _writeSnapshot(snapshot.slotId, snapshot);
+  }
+
+  Future<void> _writeSnapshot(String slotId, GameSaveSnapshot snapshot) async {
     await _write(
       () => _database.customStatement(
         'INSERT OR REPLACE INTO ${SaveDatabase.saveSlotsTable} '
@@ -49,7 +80,7 @@ final class DriftSaveRepository implements SaveRepository {
         'schema_version, updated_at_utc) '
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         <Object?>[
-          snapshot.slotId,
+          slotId,
           snapshot.regionId,
           snapshot.playerX,
           snapshot.playerY,
@@ -69,8 +100,8 @@ final class DriftSaveRepository implements SaveRepository {
   Future<void> delete(String slotId) async {
     await _write(
       () => _database.customStatement(
-        'DELETE FROM ${SaveDatabase.saveSlotsTable} WHERE slot_id = ?',
-        <Object?>[slotId],
+        'DELETE FROM ${SaveDatabase.saveSlotsTable} WHERE slot_id IN (?, ?)',
+        <Object?>[slotId, previousSlotId(slotId)],
       ),
     );
   }

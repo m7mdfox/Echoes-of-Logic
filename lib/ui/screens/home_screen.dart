@@ -11,6 +11,7 @@ import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_routes.dart';
 import '../../features/save/application/save_controller.dart';
+import '../overlays/settings_overlay.dart';
 import '../theme/pixel_text.dart';
 import '../widgets/opening_sequence.dart';
 
@@ -32,6 +33,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   bool _videoReady = false;
   bool _showIntro = false;
   bool _starting = false;
+  bool _settingsOpen = false;
 
   @override
   void initState() {
@@ -205,6 +207,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
           if (_showIntro)
             Positioned.fill(child: OpeningSequence(timeline: _intro)),
+          if (!_showIntro)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: IconButton(
+                    key: const Key('home-settings-button'),
+                    tooltip: 'Settings',
+                    onPressed: () => setState(() => _settingsOpen = true),
+                    icon: const Icon(Icons.settings_outlined),
+                    color: const Color(0xFFE6E2D3),
+                  ),
+                ),
+              ),
+            ),
+          if (_settingsOpen)
+            Positioned.fill(
+              child: SettingsOverlay(
+                onClose: () => setState(() => _settingsOpen = false),
+              ),
+            ),
           Positioned.fill(
             child: IgnorePointer(
               child: AnimatedOpacity(

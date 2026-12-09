@@ -14,6 +14,7 @@ class OverworldHudOverlay extends StatelessWidget {
     required this.displayName,
     required this.objectiveLabel,
     required this.onOpenInventory,
+    this.onOpenSettings,
     this.activeObjectiveLabel,
   });
 
@@ -30,6 +31,8 @@ class OverworldHudOverlay extends StatelessWidget {
   final String? activeObjectiveLabel;
 
   final VoidCallback onOpenInventory;
+
+  final VoidCallback? onOpenSettings;
 
   /// `Region — Objective`, or whichever parts are authored.
   String? get _objectiveText {
@@ -71,6 +74,14 @@ class OverworldHudOverlay extends StatelessWidget {
           ),
           icon: const Icon(Icons.inventory_2_outlined, size: 18),
           label: const Text('INVENTORY'),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          key: const Key('hud-settings-button'),
+          onPressed: onOpenSettings,
+          tooltip: 'Settings',
+          icon: const Icon(Icons.settings_outlined, size: 20),
+          color: AppColors.parchment,
         ),
       ],
     );

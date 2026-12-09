@@ -124,6 +124,14 @@ final class InitialRegionId extends Notifier<String> {
 
   /// Re-reads the queued snapshot, used when `Continue` or a new game starts.
   void reset() => ref.invalidateSelf();
+
+  /// Debug-only region jump. It replaces the mounted world on the next build.
+  void warp(String regionId) {
+    if (regionId.trim().isEmpty) {
+      throw ArgumentError.value(regionId, 'regionId', 'must not be empty');
+    }
+    state = regionId;
+  }
 }
 
 /// Whether the primary slot holds a save, used by `HomeScreen`.

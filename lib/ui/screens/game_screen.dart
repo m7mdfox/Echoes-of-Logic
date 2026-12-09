@@ -4,10 +4,12 @@ import 'dart:ui' as ui;
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/loaders/asset_scene_loader.dart';
+import '../../app/providers/debug_providers.dart';
 import '../../app/providers/game_providers.dart';
 import '../../core/commands/game_command.dart';
 import '../../core/constants/app_routes.dart';
@@ -29,11 +31,14 @@ import '../../features/quests/domain/quest_progress.dart';
 import '../../features/quests/domain/quest_status.dart';
 import '../../features/save/application/save_controller.dart';
 import '../../features/save/domain/game_save_snapshot.dart';
+import '../../features/settings/application/settings_controller.dart';
 import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
+import '../overlays/debug_qa_overlay.dart';
 import '../overlays/dialogue_overlay.dart';
 import '../overlays/inventory_overlay.dart';
 import '../overlays/overworld_hud_overlay.dart';
+import '../overlays/settings_overlay.dart';
 import '../overlays/trader_shop_overlay.dart';
 import '../theme/app_theme.dart';
 
@@ -124,6 +129,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   late final InventoryController _inventoryController;
   bool _inventoryOpen = false;
   bool _shopOpen = false;
+  bool _settingsOpen = false;
+  bool _debugQaOpen = false;
+  String? _debugQaMessage;
+  final FocusNode _shortcutFocus = FocusNode(debugLabel: 'overworld-shortcuts');
   late final PlayerPositionTracker _positionTracker;
   late final QuestController _questController;
 
@@ -441,6 +450,100 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     }
   }
 
+  void _openSettings() {
+    if (_settingsOpen) {
+      return;
+    }
+    ref.read(movementGateProvider).pause(this);
+    setState(() => _settingsOpen = true);
+  }
+
+  void _closeSettings() {
+    if (!_settingsOpen) {
+      return;
+    }
+    ref.read(movementGateProvider).resume(this);
+    setState(() => _settingsOpen = false);
+  }
+
+  KeyEventResult _onShortcut(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        _debugQaOpen ||
+        _settingsOpen ||
+        _shopOpen ||
+        _inventoryOpen ||
+        _dialogueOpen) {
+      return KeyEventResult.ignored;
+    }
+    final settings = ref.read(settingsControllerProvider);
+    final key = event.logicalKey;
+    if (key == settings.interactKey && _activeInteraction != null) {
+      _activateInteraction(_activeInteraction!);
+      return KeyEventResult.handled;
+    }
+    if (key == settings.inventoryKey) {
+      if (ref.read(inventoryControllerProvider).isOpen) {
+        _inventoryController.close();
+      } else {
+        _inventoryController.open();
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == settings.pauseKey) {
+      _openSettings();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _runDebugCommand(String raw) {
+    final parts = raw.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) {
+      return;
+    }
+    final command = parts.first;
+    final argument = parts.length > 1 ? parts[1] : '';
+    if (command == '/give') {
+      final item = ref.read(itemCatalogProvider).itemFor(argument);
+      if (item == null) {
+        setState(() => _debugQaMessage = 'Unknown item: $argument');
+        return;
+      }
+      _inventoryController.add(item);
+      setState(() => _debugQaMessage = 'Gave ${item.name}.');
+      return;
+    }
+    if (command == '/encounter') {
+      final content = _combatContent;
+      final started = ref
+          .read(combatControllerProvider.notifier)
+          .startEncounterById(
+            argument,
+            guardianRecruited: ref.read(guardianRecruitedProvider),
+            enemy: content?.enemyById(argument),
+            skills: content?.skillsWithBasicStrike(pathmereBasicStrike),
+          );
+      if (!started) {
+        setState(() => _debugQaMessage = 'Unknown enemy: $argument');
+        return;
+      }
+      setState(() => _debugQaOpen = false);
+      unawaited(context.push(AppRoutes.battle));
+      return;
+    }
+    setState(
+      () => _debugQaMessage = 'Commands: /give <itemId>, /encounter <enemyId>',
+    );
+  }
+
+  void _debugWarp(String regionId) {
+    final target = regionId == 'asters_house'
+        ? 'pathmere_aster_house'
+        : regionId;
+    ref.read(initialRegionIdProvider.notifier).warp(target);
+    setState(() => _debugQaOpen = false);
+  }
+
   void _openShop() {
     if (_shopOpen) {
       return;
@@ -594,6 +697,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       final gate = ref.read(movementGateProvider);
       Future<void>.microtask(() => gate.resume(this));
     }
+    if (_settingsOpen) {
+      final gate = ref.read(movementGateProvider);
+      Future<void>.microtask(() => gate.resume(this));
+    }
+    _shortcutFocus.dispose();
     Future<void>.microtask(_positionTracker.clear);
     _eventSubscription?.cancel();
     // Reaches only a game that never got a `GameWidget`. In the normal path the
@@ -639,109 +747,147 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         .where((item) => item.price > 0)
         .toList(growable: false);
     final activeInteraction = _activeInteraction;
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(
-          child: GameWidget<EchoesGame>(
-            game: game,
-            loadingBuilder: (context) => const ColoredBox(
-              color: AppColors.voidBlack,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            errorBuilder: (context, error) => const _EngineErrorView(),
-          ),
-        ),
-        SafeArea(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _EngineStatusIndicator(lifecycle: _lifecycle),
+    final invincible = ref.watch(debugInvincibilityProvider);
+    return Focus(
+      focusNode: _shortcutFocus,
+      autofocus: true,
+      onKeyEvent: _onShortcut,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: GameWidget<EchoesGame>(
+              game: game,
+              loadingBuilder: (context) => const ColoredBox(
+                color: AppColors.voidBlack,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              errorBuilder: (context, error) => const _EngineErrorView(),
             ),
           ),
-        ),
-        if (kDebugMode)
           SafeArea(
             child: Align(
-              alignment: Alignment.topLeft,
+              alignment: Alignment.bottomCenter,
               child: Padding(
-                padding: const EdgeInsets.only(top: 64, left: 12),
-                child: OutlinedButton(
-                  key: const Key('debug-battle-button'),
-                  onPressed: () {
-                    ref
-                        .read(combatControllerProvider.notifier)
-                        .startDebugEncounter(
-                          guardianRecruited: ref.read(
-                            guardianRecruitedProvider,
-                          ),
-                        );
-                    context.push(AppRoutes.battle);
-                  },
-                  child: const Text('TEST BATTLE'),
-                ),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _EngineStatusIndicator(lifecycle: _lifecycle),
               ),
             ),
           ),
-        if (!dialogueVisible && !inventoryOpen && !_shopOpen)
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12, right: 24),
-                child: OverworldHudOverlay(
-                  displayName:
-                      _liveDisplayName ?? widget.definition.displayName,
-                  objectiveLabel:
-                      _liveObjectiveLabel ?? widget.definition.objectiveLabel,
-                  activeObjectiveLabel: questState.activeObjectiveLabel,
-                  onOpenInventory: _inventoryController.open,
+          if (kDebugMode)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 64, left: 12),
+                  child: Row(
+                    children: <Widget>[
+                      OutlinedButton(
+                        key: const Key('debug-battle-button'),
+                        onPressed: () {
+                          ref
+                              .read(combatControllerProvider.notifier)
+                              .startDebugEncounter(
+                                guardianRecruited: ref.read(
+                                  guardianRecruitedProvider,
+                                ),
+                              );
+                          context.push(AppRoutes.battle);
+                        },
+                        child: const Text('TEST BATTLE'),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        key: const Key('debug-qa-button'),
+                        onPressed: () =>
+                            setState(() => _debugQaOpen = !_debugQaOpen),
+                        child: const Text('QA DEBUG'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        if (activeInteraction != null &&
-            !dialogueVisible &&
-            !inventoryOpen &&
-            !_shopOpen)
-          SafeArea(
-            child: Align(
-              alignment: Alignment.bottomRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 24, bottom: 20),
-                child: FilledButton.icon(
-                  key: const Key('interact-button'),
-                  onPressed: () => _activateInteraction(activeInteraction),
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  label: Text(activeInteraction.promptLabel),
+          if (!dialogueVisible &&
+              !inventoryOpen &&
+              !_shopOpen &&
+              !_settingsOpen &&
+              !_debugQaOpen)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12, right: 24),
+                  child: OverworldHudOverlay(
+                    displayName:
+                        _liveDisplayName ?? widget.definition.displayName,
+                    objectiveLabel:
+                        _liveObjectiveLabel ?? widget.definition.objectiveLabel,
+                    activeObjectiveLabel: questState.activeObjectiveLabel,
+                    onOpenInventory: _inventoryController.open,
+                    onOpenSettings: _openSettings,
+                  ),
                 ),
               ),
             ),
-          ),
-        if (inventoryOpen && !dialogueVisible && !_shopOpen)
-          InventoryOverlay(
-            state: inventory,
-            onSelect: _inventoryController.select,
-            onUse: _inventoryController.consumeSelected,
-            onClose: _inventoryController.close,
-            onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
-            saveStatus: saveStatus,
-          ),
-        if (_shopOpen && !dialogueVisible && !inventoryOpen)
-          TraderShopOverlay(
-            coins: inventory.coins,
-            stock: stock,
-            onBuy: (ItemDefinition item) => _inventoryController.purchase(item),
-            onClose: _closeShop,
-          ),
-        if (dialogueVisible)
-          DialogueOverlay(
-            state: dialogue,
-            onAdvance: _advanceDialogue,
-            onClose: () =>
-                ref.read(dialogueControllerProvider.notifier).close(),
-          ),
-      ],
+          if (activeInteraction != null &&
+              !dialogueVisible &&
+              !inventoryOpen &&
+              !_shopOpen &&
+              !_settingsOpen &&
+              !_debugQaOpen)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.bottomRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 24, bottom: 20),
+                  child: FilledButton.icon(
+                    key: const Key('interact-button'),
+                    onPressed: () => _activateInteraction(activeInteraction),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: Text(activeInteraction.promptLabel),
+                  ),
+                ),
+              ),
+            ),
+          if (inventoryOpen && !dialogueVisible && !_shopOpen && !_settingsOpen)
+            InventoryOverlay(
+              state: inventory,
+              onSelect: _inventoryController.select,
+              onUse: _inventoryController.consumeSelected,
+              onClose: _inventoryController.close,
+              onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
+              saveStatus: saveStatus,
+            ),
+          if (_shopOpen && !dialogueVisible && !inventoryOpen && !_settingsOpen)
+            TraderShopOverlay(
+              coins: inventory.coins,
+              stock: stock,
+              onBuy: (ItemDefinition item) =>
+                  _inventoryController.purchase(item),
+              onClose: _closeShop,
+            ),
+          if (_settingsOpen && !dialogueVisible && !inventoryOpen)
+            SettingsOverlay(onClose: _closeSettings),
+          if (kDebugMode && _debugQaOpen)
+            DebugQaOverlay(
+              invincible: invincible,
+              message: _debugQaMessage,
+              onToggleInvincible: (enabled) => ref
+                  .read(debugInvincibilityProvider.notifier)
+                  .setEnabled(enabled),
+              onRun: _runDebugCommand,
+              onWarp: _debugWarp,
+              onClose: () => setState(() => _debugQaOpen = false),
+            ),
+          if (dialogueVisible)
+            DialogueOverlay(
+              state: dialogue,
+              onAdvance: _advanceDialogue,
+              onClose: () =>
+                  ref.read(dialogueControllerProvider.notifier).close(),
+            ),
+        ],
+      ),
     );
   }
 }

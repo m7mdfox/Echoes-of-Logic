@@ -129,6 +129,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('battle-fight-button')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
 
     expect(tester.takeException(), isNull);

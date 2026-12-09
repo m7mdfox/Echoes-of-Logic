@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/dialogue/application/dialogue_controller.dart';
+import '../../features/settings/application/settings_controller.dart';
 import '../theme/app_theme.dart';
 
 /// Landscape-friendly dialogue panel layered above the Flame game.
@@ -9,7 +10,7 @@ import '../theme/app_theme.dart';
 /// This widget is presentation only: it renders dialogue state and reports
 /// Next/Close intent. It has no Flame imports and never touches game
 /// components.
-class DialogueOverlay extends StatelessWidget {
+class DialogueOverlay extends ConsumerWidget {
   const DialogueOverlay({
     super.key,
     required this.state,
@@ -22,7 +23,7 @@ class DialogueOverlay extends StatelessWidget {
   final VoidCallback onClose;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (state.value == null && !state.isLoading && !state.hasError) {
       return const SizedBox.shrink();
     }
@@ -45,7 +46,10 @@ class DialogueOverlay extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-                child: _body(context),
+                child: _body(
+                  context,
+                  ref.watch(settingsControllerProvider).dialogueFontScale,
+                ),
               ),
             ),
           ),
@@ -54,7 +58,7 @@ class DialogueOverlay extends StatelessWidget {
     );
   }
 
-  Widget _body(BuildContext context) {
+  Widget _body(BuildContext context, double fontScale) {
     if (state.isLoading) {
       return const Row(
         mainAxisSize: MainAxisSize.min,
@@ -104,6 +108,7 @@ class DialogueOverlay extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: AppColors.ember,
                   fontWeight: FontWeight.w600,
+                  fontSize: 16 * fontScale,
                 ),
               ),
             ),
@@ -122,6 +127,7 @@ class DialogueOverlay extends StatelessWidget {
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
             color: AppColors.parchment,
             height: 1.35,
+            fontSize: 16 * fontScale,
           ),
         ),
         const SizedBox(height: 12),

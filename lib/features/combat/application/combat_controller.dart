@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/providers/debug_providers.dart';
 import '../../inventory/application/inventory_controller.dart';
 import '../../inventory/domain/item_effect.dart';
 import '../domain/combat_action.dart';
 import '../domain/combat_engine.dart';
 import '../domain/combat_fixtures.dart';
+import '../domain/combat_phase.dart';
 import '../domain/combat_skill_definition.dart';
 import '../domain/combat_state.dart';
 import '../domain/combatant_stats.dart';
@@ -122,16 +124,20 @@ final class CombatController extends Notifier<CombatState?> {
     inventory.select(itemId);
     final effect = inventory.consumeSelected();
     if (effect is RestoreHealthEffect) {
-      state = _engine.applyPlayerAction(
-        current,
-        UseItemAction(itemId, healAmount: effect.amount),
+      _apply(
+        _engine.applyPlayerAction(
+          current,
+          UseItemAction(itemId, healAmount: effect.amount),
+        ),
       );
       return;
     }
     if (effect is RestoreStaminaEffect) {
-      state = _engine.applyPlayerAction(
-        current,
-        UseItemAction(itemId, restoreStamina: effect.amount),
+      _apply(
+        _engine.applyPlayerAction(
+          current,
+          UseItemAction(itemId, restoreStamina: effect.amount),
+        ),
       );
     }
   }
@@ -142,7 +148,7 @@ final class CombatController extends Notifier<CombatState?> {
     if (current == null) {
       return;
     }
-    state = _engine.applyDodgeOutcome(current, hitsTaken: hitsTaken);
+    _apply(_engine.applyDodgeOutcome(current, hitsTaken: hitsTaken));
   }
 
   void endEncounter() {
@@ -154,6 +160,33 @@ final class CombatController extends Notifier<CombatState?> {
     if (current == null || current.isTerminal) {
       return;
     }
-    state = _engine.applyPlayerAction(current, action);
+    _apply(_engine.applyPlayerAction(current, action));
+  }
+
+  /// Applies a resolved combat state, enforcing the debug invincibility rule.
+  void _apply(CombatState? next) {
+    if (next == null) {
+      state = null;
+      return;
+    }
+    if (!ref.read(debugInvincibilityProvider)) {
+      state = next;
+      return;
+    }
+    final player = next.playerStats.hp < 1
+        ? next.playerStats.withHp(1)
+        : next.playerStats;
+    final guardian = next.guardianStats.hp < 1
+        ? next.guardianStats.withHp(1)
+        : next.guardianStats;
+    state = next.phase == CombatPhase.defeat
+        ? next.copyWith(
+            playerStats: player,
+            guardianStats: guardian,
+            phase: CombatPhase.playerTurn,
+            clearActiveAttackPattern: true,
+            statusMessage: 'QA invincibility held the party at 1 HP.',
+          )
+        : next.copyWith(playerStats: player, guardianStats: guardian);
   }
 }
