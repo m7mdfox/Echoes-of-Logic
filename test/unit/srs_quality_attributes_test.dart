@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:echoes_of_logic/app/providers/debug_providers.dart';
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
+import 'package:echoes_of_logic/core/constants/app_constants.dart';
 import 'package:echoes_of_logic/data/database/save_database.dart';
 import 'package:echoes_of_logic/data/repositories/drift_save_repository.dart';
 import 'package:echoes_of_logic/features/combat/domain/combat_phase.dart';
@@ -12,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 GameSaveSnapshot _snapshot({required double x, required int coins}) =>
     GameSaveSnapshot(
-      schemaVersion: 5,
+      schemaVersion: AppConstants.saveSchemaVersion,
       slotId: 'slot_1',
       regionId: 'pathmere_village_1',
       playerX: x,

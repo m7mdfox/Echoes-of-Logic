@@ -48,7 +48,7 @@ final class DriftSaveRepository implements SaveRepository {
           .customSelect(
             'SELECT region_id, player_x, player_y, items_json, quests_json, '
             'defeated_enemies_json, coins, collected_pickups_json, '
-            'schema_version, updated_at_utc FROM '
+            'party_json, schema_version, updated_at_utc FROM '
             '${SaveDatabase.saveSlotsTable} WHERE slot_id = ? LIMIT 1',
             variables: <Variable<Object>>[Variable.withString(slotId)],
           )
@@ -76,9 +76,9 @@ final class DriftSaveRepository implements SaveRepository {
       () => _database.customStatement(
         'INSERT OR REPLACE INTO ${SaveDatabase.saveSlotsTable} '
         '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
-        'defeated_enemies_json, coins, collected_pickups_json, '
+        'defeated_enemies_json, coins, collected_pickups_json, party_json, '
         'schema_version, updated_at_utc) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         <Object?>[
           slotId,
           snapshot.regionId,
@@ -89,6 +89,7 @@ final class DriftSaveRepository implements SaveRepository {
           _encodeDefeatedEnemies(snapshot.defeatedEnemyIds),
           snapshot.coins,
           jsonEncode(snapshot.collectedPickupIds),
+          jsonEncode(snapshot.partyMemberIds),
           snapshot.schemaVersion,
           snapshot.updatedAtUtc.millisecondsSinceEpoch,
         ],
@@ -138,6 +139,10 @@ final class DriftSaveRepository implements SaveRepository {
       row.data['collected_pickups_json'],
       'collected pickups',
     );
+    final partyMembers = _decodeStringList(
+      row.data['party_json'],
+      'party members',
+    );
     try {
       return GameSaveSnapshot(
         schemaVersion: version,
@@ -150,6 +155,7 @@ final class DriftSaveRepository implements SaveRepository {
         defeatedEnemyIds: defeatedEnemies,
         coins: row.read<int>('coins'),
         collectedPickupIds: collectedPickups,
+        partyMemberIds: partyMembers,
         updatedAtUtc: DateTime.fromMillisecondsSinceEpoch(
           row.read<int>('updated_at_utc'),
           isUtc: true,

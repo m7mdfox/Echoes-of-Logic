@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/pixel_text.dart';
 
 /// Top-right overworld HUD: the current region objective and the inventory
 /// entry point.
 ///
 /// Presentation only. The objective text is authored world content or the
 /// active quest step supplied by the screen, and the widget reports taps; it
-/// owns no state and has no Flame imports.
+/// owns no state and has no Flame imports. The pill and the button use the same
+/// chrome and type as the battle HUD and the menus.
 class OverworldHudOverlay extends StatelessWidget {
   const OverworldHudOverlay({
     super.key,
@@ -64,18 +66,15 @@ class OverworldHudOverlay extends StatelessWidget {
       children: <Widget>[
         if (objective != null) ...<Widget>[
           Flexible(child: _ObjectivePill(label: objective)),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
         ],
         FilledButton.icon(
           key: const Key('hud-inventory-button'),
           onPressed: onOpenInventory,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
-          icon: const Icon(Icons.inventory_2_outlined, size: 18),
+          icon: const Icon(Icons.inventory_2_outlined, size: 16),
           label: const Text('INVENTORY'),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         IconButton(
           key: const Key('hud-settings-button'),
           onPressed: onOpenSettings,
@@ -97,12 +96,12 @@ class _ObjectivePill extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       key: const Key('hud-objective'),
-      decoration: BoxDecoration(
-        color: AppColors.deepSlate.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(6),
+      decoration: gamePanelDecoration(
+        borderColor: AppColors.border,
+        color: AppColors.panel.withValues(alpha: 0.85),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -120,9 +119,7 @@ class _ObjectivePill extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.parchment),
+                style: PixelText.of(size: 8, color: AppColors.parchment),
               ),
             ),
           ],

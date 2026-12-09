@@ -132,7 +132,6 @@ void main() {
             stacks: <InventoryStack>[InventoryStack(item: item, quantity: 2)],
           ),
           onFight: () {},
-          onAct: (_) {},
           onSkill: (_) {},
           onItem: (id) => used = id,
           onMercy: () {},

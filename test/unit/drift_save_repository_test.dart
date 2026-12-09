@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:echoes_of_logic/core/constants/app_constants.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/data/database/save_database.dart';
 import 'package:echoes_of_logic/data/repositories/drift_save_repository.dart';
@@ -27,16 +28,18 @@ void main() {
     double playerY = -40,
     List<SaveItemEntry> items = const <SaveItemEntry>[],
     List<String> defeatedEnemyIds = const <String>[],
+    List<String> partyMemberIds = const <String>[],
     DateTime? updatedAtUtc,
   }) {
     return GameSaveSnapshot(
-      schemaVersion: 5,
+      schemaVersion: AppConstants.saveSchemaVersion,
       slotId: slotId,
       regionId: regionId,
       playerX: playerX,
       playerY: playerY,
       inventoryItems: items,
       defeatedEnemyIds: defeatedEnemyIds,
+      partyMemberIds: partyMemberIds,
       updatedAtUtc: updatedAtUtc ?? DateTime.utc(2026, 12, 5, 15, 30),
     );
   }
@@ -110,6 +113,17 @@ void main() {
     expect((await repository.load('secondary'))!.playerX, closeTo(2, 1e-9));
   });
 
+  test('round-trips the recruited party', () async {
+    final saved = snapshot(
+      partyMemberIds: <String>[GameSaveSnapshot.guardianMemberId],
+    );
+
+    await repository.save(saved);
+    final loaded = await repository.load('primary');
+
+    expect(loaded!.partyMemberIds, <String>['guardian']);
+  });
+
   test('rejects an unsupported stored schema revision', () async {
     await database.customStatement(
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
@@ -129,7 +143,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 5, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 6, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -140,7 +154,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 5, 0],
+      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 6, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -151,7 +165,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 5, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 6, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -189,9 +203,10 @@ void main() {
           variables: <Variable<Object>>[Variable.withString('primary')],
         )
         .get();
-    expect(rows.single.read<int>('schema_version'), 5);
+    expect(rows.single.read<int>('schema_version'), 6);
     expect(rows.single.read<String>('quests_json'), '[]');
     expect(rows.single.read<String>('defeated_enemies_json'), '[]');
+    expect(loaded.partyMemberIds, isEmpty);
   });
 }
 

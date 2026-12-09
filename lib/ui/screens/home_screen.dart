@@ -9,9 +9,11 @@ import 'package:video_player/video_player.dart';
 import '../../app/providers/app_providers.dart';
 import '../../app/providers/game_providers.dart';
 import '../../core/constants/app_assets.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_routes.dart';
 import '../../features/save/application/save_controller.dart';
 import '../overlays/settings_overlay.dart';
+import '../theme/app_theme.dart';
 import '../theme/pixel_text.dart';
 import '../widgets/opening_sequence.dart';
 
@@ -314,8 +316,10 @@ class _MenuContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badge = pendingSyncCount > 0 ? '$pendingSyncCount' : signedInUsername;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+    // The menu scrolls instead of clipping when a short landscape phone cannot
+    // show the title, the panel and the version line at once.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -345,11 +349,6 @@ class _MenuContent extends StatelessWidget {
                         blurRadius: 12,
                         offset: Offset(0, 4),
                       ),
-                      Shadow(
-                        color: Color(0xFF38BDF8),
-                        blurRadius: 18,
-                        offset: Offset(0, 0),
-                      ),
                     ],
                   ),
             ),
@@ -358,37 +357,20 @@ class _MenuContent extends StatelessWidget {
           Text(
             'THE SHATTERED AXIOMS',
             textAlign: TextAlign.center,
-            style:
-                PixelText.of(
-                  size: 11,
-                  color: const Color(0xFF38BDF8),
-                  letterSpacing: 3,
-                  height: 1.4,
-                ).copyWith(
-                  shadows: const <Shadow>[
-                    Shadow(color: Color(0xFF0EA5E9), blurRadius: 14),
-                  ],
-                ),
+            style: PixelText.of(
+              size: 11,
+              color: AppColors.ember,
+              letterSpacing: 3,
+              height: 1.4,
+            ),
           ),
-          const SizedBox(height: 34),
+          const SizedBox(height: 26),
           Container(
-            width: 360,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[Color(0xCC151E32), Color(0xDD0D1321)],
-              ),
-              border: Border.all(color: const Color(0xFFD4A843), width: 2),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const <BoxShadow>[
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 24,
-                  offset: Offset(0, 10),
-                ),
-              ],
+            constraints: const BoxConstraints(maxWidth: 380),
+            padding: const EdgeInsets.all(16),
+            decoration: gamePanelDecoration(
+              borderColor: AppColors.ember,
+              color: AppColors.panel.withValues(alpha: 0.94),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -397,24 +379,22 @@ class _MenuContent extends StatelessWidget {
                   key: const Key('start-game-button'),
                   label: 'NEW GAME',
                   icon: Icons.play_arrow_rounded,
-                  colors: const <Color>[Color(0xFFD4A843), Color(0xFF8A6A12)],
                   onPressed: onNewGame,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 _RpgButton(
                   label: 'CONTINUE',
                   icon: Icons.history_edu_rounded,
-                  colors: const <Color>[Color(0xFF34D399), Color(0xFF0F766E)],
                   onPressed: hasSave ? onContinue : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 _OnlineHubButton(onPressed: onOnlineHub, badge: badge),
               ],
             ),
           ),
           const SizedBox(height: 24),
           Text(
-            'v0.1.0 · Phase 10',
+            'v0.1.0 · ${AppConstants.phaseLabel.split(' — ').first.toUpperCase()}',
             style: PixelText.of(
               size: 8,
               color: const Color(0xFF8FA3AD),
@@ -428,71 +408,46 @@ class _MenuContent extends StatelessWidget {
   }
 }
 
+/// Primary menu entry.
+///
+/// It is a themed [FilledButton], so NEW GAME and CONTINUE share the border,
+/// fill, disabled state and pixel lettering of every other button in the game.
 class _RpgButton extends StatelessWidget {
   const _RpgButton({
     super.key,
     required this.label,
     required this.icon,
-    required this.colors,
     required this.onPressed,
   });
 
   final String label;
   final IconData icon;
-  final List<Color> colors;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: enabled
-                ? colors
-                : const <Color>[Color(0xFF374151), Color(0xFF1F2937)],
-          ),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFD4A843), width: 1.5),
-          boxShadow: enabled
-              ? const <BoxShadow>[
-                  BoxShadow(
-                    color: Color(0x55D4A843),
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ]
-              : const <BoxShadow>[],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Icon(icon, color: const Color(0xFFF8FAFC), size: 18),
-                  const SizedBox(width: 10),
-                  Text(
-                    label,
-                    style: PixelText.of(
-                      size: 12,
-                      color: const Color(0xFFF8FAFC),
-                      letterSpacing: 2,
-                      height: 1,
-                    ),
-                  ),
-                ],
+    final color = onPressed == null
+        ? AppColors.mist.withValues(alpha: 0.6)
+        : AppColors.parchment;
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: onPressed,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(icon, color: color, size: 16),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: PixelText.of(
+                size: 12,
+                color: color,
+                letterSpacing: 2,
+                height: 1.2,
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -510,45 +465,23 @@ class _OnlineHubButton extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: <Color>[Color(0xCC1E293B), Color(0xDD0F172A)],
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const Key('home-online-hub-button'),
+            onPressed: onPressed,
+            icon: const Icon(
+              Icons.cloud_rounded,
+              color: AppColors.mist,
+              size: 16,
             ),
-            border: Border.all(color: const Color(0xFF38BDF8), width: 1.5),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const Key('home-online-hub-button'),
-              onTap: onPressed,
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    const Icon(
-                      Icons.cloud_rounded,
-                      color: Color(0xFF38BDF8),
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'ONLINE HUB',
-                      style: PixelText.of(
-                        size: 12,
-                        color: const Color(0xFFE2E8F0),
-                        letterSpacing: 2,
-                        height: 1,
-                      ),
-                    ),
-                  ],
-                ),
+            label: Text(
+              'ONLINE HUB',
+              style: PixelText.of(
+                size: 12,
+                color: AppColors.parchment,
+                letterSpacing: 2,
+                height: 1.2,
               ),
             ),
           ),
@@ -559,17 +492,18 @@ class _OnlineHubButton extends StatelessWidget {
             right: -8,
             child: DecoratedBox(
               decoration: const BoxDecoration(
-                color: Color(0xFFC9A227),
+                color: AppColors.ember,
                 shape: BoxShape.circle,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(6),
                 child: Text(
                   badge!,
-                  style: const TextStyle(
-                    color: Color(0xFF07090C),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                  style: PixelText.of(
+                    size: 8,
+                    color: AppColors.voidBlack,
+                    letterSpacing: 0,
+                    height: 1.2,
                   ),
                 ),
               ),

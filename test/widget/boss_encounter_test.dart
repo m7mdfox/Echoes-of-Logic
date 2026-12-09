@@ -250,31 +250,22 @@ void main() {
 
     expect(find.byType(BattleScreen), findsOneWidget);
     expect(find.text('AXIOM WARDEN'), findsOneWidget);
-    expect(find.byKey(const Key('battle-act-button')), findsOneWidget);
+    // The command row holds only FIGHT, SKILL, ITEMS and MERCY.
+    expect(find.byKey(const Key('battle-act-button')), findsNothing);
+    expect(find.byKey(const Key('battle-fight-button')), findsOneWidget);
     expect(find.byKey(const Key('battle-skill-button')), findsOneWidget);
+    expect(find.byKey(const Key('battle-items-button')), findsOneWidget);
+    expect(find.byKey(const Key('battle-mercy-button')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('battle-act-button')));
-    await tester.pump();
-    expect(
-      find.byKey(const Key('battle-choice-analyze_axiom')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const Key('battle-choice-analyze_axiom')));
-    await tester.pump();
-    expect(container.read(combatControllerProvider)?.enemyStats.spare, 35);
-
+    // The boss is spared by filling the Spare Bar with MERCY.
     final controller = container.read(combatControllerProvider.notifier);
-    container
-        .read(combatControllerProvider.notifier)
-        .completeDodge(hitsTaken: 0);
-    await tester.pump();
-    for (final actId in <String>['stabilize_core', 'reason']) {
-      controller.performAct(actId);
+    for (var mercy = 0; mercy < 2; mercy++) {
+      await tester.tap(find.byKey(const Key('battle-mercy-button')));
       await tester.pump();
       controller.completeDodge(hitsTaken: 0);
       await tester.pump();
     }
-    controller.performMercy();
+    await tester.tap(find.byKey(const Key('battle-mercy-button')));
     await tester.pump();
     expect(find.text('SPARED'), findsOneWidget);
 

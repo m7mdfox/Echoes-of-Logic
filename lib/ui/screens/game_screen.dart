@@ -97,7 +97,8 @@ class _WorldGameView extends ConsumerStatefulWidget {
   ConsumerState<_WorldGameView> createState() => _WorldGameViewState();
 }
 
-class _WorldGameViewState extends ConsumerState<_WorldGameView> {
+class _WorldGameViewState extends ConsumerState<_WorldGameView>
+    with WidgetsBindingObserver {
   StreamSubscription<GameEvent>? _eventSubscription;
   _EngineLifecycle _lifecycle = _EngineLifecycle.starting;
   InteractionAvailable? _activeInteraction;
@@ -140,15 +141,26 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   /// change the starting state of an already running world.
   GameSaveSnapshot? _pendingRestore;
 
+  /// Set when the restored save had the Guardian in the party.
+  ///
+  /// The engine is told to recruit her once it reports `GameReady`, so a
+  /// continued session keeps the same party instead of asking the player to
+  /// talk to her again.
+  bool _guardianRestorePending = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _dialogueController = ref.read(dialogueControllerProvider.notifier);
     _inventoryController = ref.read(inventoryControllerProvider.notifier);
     _positionTracker = ref.read(playerPositionProvider.notifier);
     _questController = ref.read(questControllerProvider.notifier);
     final restore = ref.read(pendingRestoreProvider);
     _pendingRestore = restore;
+    _guardianRestorePending =
+        restore?.partyMemberIds.contains(GameSaveSnapshot.guardianMemberId) ??
+        false;
     if (restore != null) {
       // Provider writes during initState are illegal, so seed the mirror and
       // clear the one-shot snapshot after this build completes.
@@ -159,11 +171,46 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         ref
             .read(collectedPickupIdsProvider.notifier)
             .replaceAll(restore.collectedPickupIds);
+        ref
+            .read(guardianRecruitedProvider.notifier)
+            .setRecruited(
+              restore.partyMemberIds.contains(
+                GameSaveSnapshot.guardianMemberId,
+              ),
+            );
         ref.read(pendingRestoreProvider.notifier).clear();
       });
     }
     unawaited(_loadCombatContent());
     _loadResources();
+  }
+
+  /// Writes the current progress once the app leaves the foreground.
+  ///
+  /// The process can be killed while it is paused, so an interruption must not
+  /// lose the last interactions. The save runs on the shared write queue, so it
+  /// can never overlap the write that is already running.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(ref.read(saveControllerProvider.notifier).flushAutosave());
+    }
+  }
+
+  /// Schedules an automatic save after [delay].
+  ///
+  /// The controller coalesces bursts and skips writes whose content did not
+  /// change, so every meaningful interaction can report itself directly.
+  void _autosave([Duration delay = SaveController.autosaveDebounce]) {
+    if (!mounted) {
+      return;
+    }
+    unawaited(
+      ref.read(saveControllerProvider.notifier).requestAutosave(delay: delay),
+    );
   }
 
   Future<void> _loadCombatContent() async {
@@ -387,6 +434,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       ref.read(gameCommandBusProvider).send(const RecruitGuardian());
       ref.read(guardianRecruitedProvider.notifier).setRecruited(true);
     }
+    // A finished conversation is story progress: the reward, recruitment or
+    // quest step it unlocked must survive an exit right after it closes.
+    if (completesGuardian || (session != null && session.isLastLine)) {
+      _autosave();
+    }
   }
 
   /// Runs the Interact action for [interaction].
@@ -407,6 +459,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       ref
           .read(gameCommandBusProvider)
           .send(CollectItemPickup(pickupId: interaction.triggerId));
+      _autosave();
       if (item != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -570,6 +623,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         if (_lifecycle != _EngineLifecycle.ready) {
           setState(() => _lifecycle = _EngineLifecycle.ready);
         }
+        if (_guardianRestorePending) {
+          _guardianRestorePending = false;
+          ref.read(gameCommandBusProvider).send(const RecruitGuardian());
+        }
       case GameLoadFailed():
         if (_lifecycle != _EngineLifecycle.failed) {
           setState(() => _lifecycle = _EngineLifecycle.failed);
@@ -582,12 +639,18 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         }
       case PlayerPositionChanged():
         _positionTracker.record(event.x, event.y);
+        // The player's resting spot is part of the save. The long debounce means
+        // walking writes nothing until the player actually stops, and a pause or
+        // exit still flushes the latest position.
+        _autosave(const Duration(seconds: 3));
       case RegionChanged():
         ref.read(currentRegionIdProvider.notifier).setRegion(event.regionId);
         setState(() {
           _liveDisplayName = event.displayName;
           _liveObjectiveLabel = event.objectiveLabel;
         });
+        // Entering or leaving a building is a location change worth keeping.
+        _autosave(const Duration(milliseconds: 800));
       case EnemyEncounterTriggered():
         unawaited(_startOverworldEncounter(event));
       case ItemCollected():
@@ -664,6 +727,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
             .read(questControllerProvider.notifier)
             .recordObjective('pathmere_chapter_1', 'defeat_axiom_warden');
       }
+      // A finished battle removed (or spared) the enemy for good.
+      _autosave();
     }
     _resolveEncounter(event.placementId, defeated: resolved);
   }
@@ -680,6 +745,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     // Provider state cannot be modified during unmount. Schedule cleanup after
     // the frame; the controller ignores late loads after `close`. When no
     // dialogue is open this does nothing, so ordinary navigation is unchanged.
@@ -742,6 +808,14 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     _inventoryOpen = inventoryOpen;
     final saveStatus = ref.watch(saveControllerProvider);
     final questState = ref.watch(questControllerProvider);
+    // Quest steps and the bag are the progress a CONTINUE must not lose, so a
+    // change in either schedules a save. The controller skips unchanged writes.
+    ref.listen<QuestState>(questControllerProvider, (previous, next) {
+      _autosave();
+    });
+    ref.listen<InventoryState>(inventoryControllerProvider, (previous, next) {
+      _autosave();
+    });
     final stock = ref
         .watch(itemDefinitionsProvider)
         .where((item) => item.price > 0)

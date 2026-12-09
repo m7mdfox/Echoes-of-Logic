@@ -7,6 +7,12 @@ import 'save_quest_entry.dart';
 /// snapshot is the contract between persistence and presentation, so the
 /// database row and the in-memory restore path cannot drift apart.
 final class GameSaveSnapshot {
+  /// Party member id of the Guardian companion.
+  ///
+  /// The id is the character id used by the world content, so a restored save
+  /// can hand the same character to the engine.
+  static const String guardianMemberId = 'guardian';
+
   GameSaveSnapshot({
     required this.schemaVersion,
     required this.slotId,
@@ -19,6 +25,7 @@ final class GameSaveSnapshot {
     Iterable<String> defeatedEnemyIds = const <String>[],
     this.coins = 30,
     Iterable<String> collectedPickupIds = const <String>[],
+    Iterable<String> partyMemberIds = const <String>[],
   }) : inventoryItems = List<SaveItemEntry>.unmodifiable(inventoryItems),
        quests = List<SaveQuestEntry>.unmodifiable(quests),
        defeatedEnemyIds = List<String>.unmodifiable(
@@ -26,6 +33,9 @@ final class GameSaveSnapshot {
        ),
        collectedPickupIds = List<String>.unmodifiable(
          collectedPickupIds.map((id) => id.trim()),
+       ),
+       partyMemberIds = List<String>.unmodifiable(
+         partyMemberIds.map((id) => id.trim()),
        ) {
     if (coins < 0) {
       throw ArgumentError.value(coins, 'coins', 'must not be negative');
@@ -89,6 +99,23 @@ final class GameSaveSnapshot {
         );
       }
     }
+    final seenPartyIds = <String>{};
+    for (final memberId in this.partyMemberIds) {
+      if (memberId.isEmpty) {
+        throw ArgumentError.value(
+          memberId,
+          'partyMemberIds',
+          'must not contain empty ids',
+        );
+      }
+      if (!seenPartyIds.add(memberId)) {
+        throw ArgumentError.value(
+          memberId,
+          'partyMemberIds',
+          'must not contain duplicate ids',
+        );
+      }
+    }
     final seenEnemyIds = <String>{};
     for (final enemyId in this.defeatedEnemyIds) {
       if (enemyId.isEmpty) {
@@ -140,6 +167,13 @@ final class GameSaveSnapshot {
   /// Overworld pickup ids already collected; unmodifiable and unique.
   final List<String> collectedPickupIds;
 
+  /// Recruited party member ids; unmodifiable and unique.
+  ///
+  /// The protagonist is always present and is not listed. The Guardian appears
+  /// here once recruited, which is what makes a resumed session keep her in the
+  /// party and in the battle.
+  final List<String> partyMemberIds;
+
   /// Returns a copy with the given fields replaced.
   GameSaveSnapshot copyWith({
     int? schemaVersion,
@@ -153,6 +187,7 @@ final class GameSaveSnapshot {
     Iterable<String>? defeatedEnemyIds,
     int? coins,
     Iterable<String>? collectedPickupIds,
+    Iterable<String>? partyMemberIds,
   }) {
     return GameSaveSnapshot(
       schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -166,6 +201,7 @@ final class GameSaveSnapshot {
       defeatedEnemyIds: defeatedEnemyIds ?? this.defeatedEnemyIds,
       coins: coins ?? this.coins,
       collectedPickupIds: collectedPickupIds ?? this.collectedPickupIds,
+      partyMemberIds: partyMemberIds ?? this.partyMemberIds,
     );
   }
 
@@ -182,7 +218,8 @@ final class GameSaveSnapshot {
         other.quests.length != quests.length ||
         other.defeatedEnemyIds.length != defeatedEnemyIds.length ||
         other.coins != coins ||
-        other.collectedPickupIds.length != collectedPickupIds.length) {
+        other.collectedPickupIds.length != collectedPickupIds.length ||
+        other.partyMemberIds.length != partyMemberIds.length) {
       return false;
     }
     for (var index = 0; index < inventoryItems.length; index++) {
@@ -205,6 +242,11 @@ final class GameSaveSnapshot {
         return false;
       }
     }
+    for (var index = 0; index < partyMemberIds.length; index++) {
+      if (other.partyMemberIds[index] != partyMemberIds[index]) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -221,6 +263,7 @@ final class GameSaveSnapshot {
     Object.hashAll(defeatedEnemyIds),
     coins,
     Object.hashAll(collectedPickupIds),
+    Object.hashAll(partyMemberIds),
   );
 
   @override
@@ -228,5 +271,6 @@ final class GameSaveSnapshot {
       'GameSaveSnapshot($slotId, $regionId, $playerX, $playerY, '
       '${inventoryItems.length} items, ${quests.length} quests, '
       '${defeatedEnemyIds.length} defeated enemies, $coins coins, '
-      '${collectedPickupIds.length} pickups)';
+      '${collectedPickupIds.length} pickups, '
+      '${partyMemberIds.length} party members)';
 }

@@ -118,7 +118,11 @@ void main() {
     expect(layout.arena.width, greaterThan(size.width * 0.3));
     expect(layout.field.width, greaterThan(size.width * 0.9));
     expect(layout.protagonistAnchor.dx, lessThan(layout.arena.left));
+    expect(layout.guardianAnchor.dx, greaterThan(layout.protagonistAnchor.dx));
+    expect(layout.guardianAnchor.dx, lessThan(layout.arena.left));
+    expect(layout.protagonistAnchor.dy, closeTo(layout.guardianAnchor.dy, 0.5));
     expect(layout.enemyCenter.dx, greaterThan(layout.arena.right));
+    expect(layout.enemyMaxWidth, greaterThan(0));
     expect(layout.arena.bottom, lessThanOrEqualTo(layout.field.bottom + 0.5));
   });
 

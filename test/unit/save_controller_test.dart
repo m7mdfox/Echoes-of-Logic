@@ -73,7 +73,7 @@ void main() {
     await container.read(saveControllerProvider.notifier).saveNow();
 
     final saved = repository.slots['primary']!;
-    expect(saved.schemaVersion, 5);
+    expect(saved.schemaVersion, 6);
     expect(saved.regionId, 'pathmere_village_1');
     expect(saved.playerX, 120.5);
     expect(saved.playerY, -40);

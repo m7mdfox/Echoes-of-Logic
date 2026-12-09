@@ -61,6 +61,13 @@ const double _authoredBoxSize = 342;
 /// Authored vertical centre of that box inside its 1280x960 canvas.
 const double _authoredBoxCentreYFraction = 341 / 960;
 
+/// Authored widths of the two battle idle frames.
+///
+/// The layout uses these to fit both party members side by side before the
+/// painter applies the chosen whole-number scale.
+const double _protagonistIdleWidth = 36;
+const double _guardianIdleWidth = 53;
+
 /// Responsive geometry for the full-landscape battle presentation.
 ///
 /// The battle fills the whole viewport: there is no letterboxed stage. Every
@@ -86,9 +93,12 @@ final class BattleLayout {
     required this.choice,
     required this.padSide,
     required this.protagonistAnchor,
+    required this.guardianAnchor,
     required this.protagonistScale,
+    required this.tutorial,
     required this.enemyCenter,
     required this.enemySize,
+    required this.enemyMaxWidth,
   });
 
   /// Computes the battle geometry for a [size] viewport.
@@ -166,8 +176,10 @@ final class BattleLayout {
       math.max(boxSize.width, 1).toDouble(),
       math.max(boxSize.height, 1).toDouble(),
     );
-    final arenaMaxWidth = field.width * (landscape ? 0.50 : 0.62);
-    final arenaMaxHeight = field.height * 0.84;
+    // Leave room on both sides for the party formation and the boss. The box
+    // keeps its authored aspect ratio; only its overall size changes.
+    final arenaMaxWidth = field.width * (landscape ? 0.38 : 0.62);
+    final arenaMaxHeight = field.height * (landscape ? 0.70 : 0.84);
     final arenaZoom = math
         .max(
           0.3,
@@ -183,35 +195,66 @@ final class BattleLayout {
       height: safeBox.height * arenaZoom,
     );
 
-    // Integer sprite scale keeps the pixel art crisp on any device.
-    final protagonistScale = (field.height / 62)
-        .clamp(2.0, 6.0)
-        .roundToDouble();
-    // The authored combat frames reach 12 px left of the feet centre, so this
-    // keeps the sprite's left edge inside the inner viewport.
-    final protagonistAnchor = Offset(
-      math
-          .max(
-            (inner.left + arena.left) / 2,
-            inner.left + 12 * protagonistScale,
-          )
-          .toDouble(),
-      math.min(arena.bottom, field.bottom - 2 * unit).toDouble(),
+    // The TP meter is part of the battle chrome, so the party formation starts
+    // to its right instead of standing behind it.
+    final tpMeter = Rect.fromLTWH(
+      inner.left,
+      field.top + 4 * unit,
+      24 * unit,
+      math.min(field.height * 0.52, 168 * unit).toDouble(),
     );
 
-    final enemySize = math
-        .min(
-          (field.height * (landscape ? 0.44 : 0.32)).clamp(72.0, 340.0),
-          inner.width * (landscape ? 0.26 : 0.30),
-        )
+    // Both party members stand on one ground line above the HUD. The available
+    // width is measured from the authored idle frames so side-by-side sprites
+    // never overlap at the selected whole-number scale.
+    final groundY = (field.bottom - 10 * unit).toDouble();
+    final playerLeft = (tpMeter.right + gap).toDouble();
+    final playerRight = (arena.left - gap).toDouble();
+    final availablePlayerWidth = math.max(0.0, playerRight - playerLeft);
+    final heightScale = (field.height / 62).clamp(2.0, 6.0).roundToDouble();
+    final widthScale = availablePlayerWidth <= gap
+        ? 2.0
+        : ((availablePlayerWidth - gap) /
+                  (_protagonistIdleWidth + _guardianIdleWidth))
+              .floorToDouble();
+    final protagonistScale = math
+        .min(heightScale, math.max(2.0, widthScale))
+        .clamp(2.0, 6.0)
         .toDouble();
+
+    // The protagonist's idle frame puts the feet 12 px from its left edge; the
+    // Guardian's idle frame is centred on its feet. Anchoring on those points
+    // keeps both sprites inside the player side of the battlefield.
+    final protagonistAnchor = Offset(
+      (playerLeft + 12 * protagonistScale).toDouble(),
+      groundY,
+    );
+    final guardianAnchor = Offset(
+      (playerRight - 26.5 * protagonistScale).toDouble(),
+      groundY,
+    );
+
+    // The boss fills most of the enemy-side height. [enemyMaxWidth] is the
+    // hard limit the painter uses so the sprite cannot cross into the arena or
+    // leave the viewport.
+    final enemyRegionLeft = (arena.right + gap).toDouble();
+    final enemyMaxWidth = math
+        .max(0.0, inner.right - enemyRegionLeft)
+        .toDouble();
+    final enemySize = (field.height * 0.82).clamp(72.0, 900.0).toDouble();
     final enemyCenter = Offset(
-      math
-          .min((arena.right + inner.right) / 2, inner.right - enemySize / 2)
-          .toDouble(),
-      math
-          .max(arena.center.dy - enemySize * 0.08, field.top + enemySize / 2)
-          .toDouble(),
+      ((enemyRegionLeft + inner.right) / 2).toDouble(),
+      (groundY - 6 * unit).toDouble(),
+    );
+
+    // The first-battle hint sits in the free upper part of the player's column:
+    // above the party, left of the dodge box and below the enemy plate, so it
+    // never hides a health bar, a command or the arena itself.
+    final tutorial = Rect.fromLTWH(
+      playerLeft,
+      field.top + gap,
+      math.max(120.0, playerRight - playerLeft),
+      math.min(field.height * 0.62, 96 * unit),
     );
 
     return BattleLayout._(
@@ -223,12 +266,7 @@ final class BattleLayout {
       hud: hud,
       arena: arena,
       arenaZoom: arenaZoom,
-      tpMeter: Rect.fromLTWH(
-        inner.left,
-        field.top + 4 * unit,
-        24 * unit,
-        math.min(field.height * 0.52, 168 * unit).toDouble(),
-      ),
+      tpMeter: tpMeter,
       enemyPlate: Rect.fromLTRB(
         math
             .max(
@@ -269,9 +307,12 @@ final class BattleLayout {
       ),
       padSide: math.min(hud.height, 132 * unit).toDouble(),
       protagonistAnchor: protagonistAnchor,
+      guardianAnchor: guardianAnchor,
       protagonistScale: protagonistScale,
+      tutorial: tutorial,
       enemyCenter: enemyCenter,
       enemySize: enemySize,
+      enemyMaxWidth: enemyMaxWidth,
     );
   }
 
@@ -310,14 +351,26 @@ final class BattleLayout {
   /// Side of the reserved movement-pad region in the HUD.
   final double padSide;
 
-  /// The protagonist's feet position.
+  /// The protagonist's feet position on the lower-left player side.
   final Offset protagonistAnchor;
 
-  /// Integer pixel scale of the protagonist sprite.
+  /// The Guardian's feet position on the lower-right player side.
+  final Offset guardianAnchor;
+
+  /// Integer pixel scale shared by both party sprites.
   final double protagonistScale;
 
+  /// Free block in the player's column used by the first-battle hint.
+  final Rect tutorial;
+
+  /// The boss's ground point on the right side of the battlefield.
   final Offset enemyCenter;
+
+  /// Target height budget for the boss sprite.
   final double enemySize;
+
+  /// Hard width limit for the boss sprite so it stays out of the arena.
+  final double enemyMaxWidth;
 }
 
 /// Paints the looping purple grid behind the battle.
@@ -594,10 +647,10 @@ class _FlourishPainter extends CustomPainter {
       oldDelegate.arena != arena;
 }
 
-/// Draws the protagonist on the left and the enemy on the right.
+/// Draws the recruited party on the left and the enemy on the right.
 ///
-/// Only the protagonist is ever drawn on the player's side: Turin is a
-/// companion in the overworld and is deliberately absent from battle.
+/// The protagonist and Guardian keep separate left/right slots on the player's
+/// side; the Guardian is hidden until recruitment.
 class BattleCombatants extends StatefulWidget {
   const BattleCombatants({
     super.key,
@@ -1029,12 +1082,20 @@ class _CombatantsPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final elapsed = pulseAnimation.value * 2.6;
     _paintEnemy(canvas, elapsed);
-    final scale = layout.protagonistScale;
-    final front = layout.protagonistAnchor;
-    final back = Offset(front.dx - 16 * scale, front.dy + 10 * scale);
+    // Both party members keep their left/right side of the formation. The
+    // inactive member steps slightly back (up the plane) while the active one
+    // holds the front ground line, so a turn change reads without swapping
+    // the two characters across the battlefield.
     final formationValue = formation.value;
-    final protagonistAnchor = Offset.lerp(front, back, formationValue)!;
-    final guardianAnchor = Offset.lerp(back, front, formationValue)!;
+    final behindLift = 4 * layout.unit;
+    final protagonistAnchor = Offset(
+      layout.protagonistAnchor.dx,
+      layout.protagonistAnchor.dy - behindLift * formationValue,
+    );
+    final guardianAnchor = Offset(
+      layout.guardianAnchor.dx,
+      layout.guardianAnchor.dy - behindLift * (1 - formationValue),
+    );
     final guardianInFront = formationValue >= 0.5;
     if (guardianInFront) {
       _paintProtagonist(canvas, protagonistAnchor);
@@ -1048,12 +1109,10 @@ class _CombatantsPainter extends CustomPainter {
   void _paintEnemy(Canvas canvas, double elapsed) {
     final side = layout.enemySize;
     final centre = layout.enemyCenter;
+    // The boss is much taller than the party, so its shadow sits at the ground
+    // point and the sprite grows upward from there.
     canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(centre.dx, centre.dy + side * 0.44),
-        width: side * 0.56,
-        height: side * 0.12,
-      ),
+      Rect.fromCenter(center: centre, width: side * 0.56, height: side * 0.12),
       _shadow,
     );
 
@@ -1087,17 +1146,18 @@ class _CombatantsPainter extends CustomPainter {
         elapsed: elapsed,
       ),
     );
-    // Whole-number scaling keeps the authored pixel grid intact on every
-    // display size.
-    final factor = math
-        .max(1, (side * 0.96 / source.height).round())
-        .toDouble();
+    // Whole-number scaling keeps the authored pixel grid intact. The height
+    // budget makes the boss dominant; the width cap keeps it clear of the
+    // arena and the viewport edge.
+    final heightFactor = (side / source.height).floor();
+    final widthFactor = (layout.enemyMaxWidth / source.width).floor();
+    final factor = math.max(1, math.min(heightFactor, widthFactor)).toDouble();
     final width = source.width * factor;
     final height = source.height * factor;
     final bob = (math.sin(elapsed * 1.6)).roundToDouble() * factor;
     final destination = Rect.fromLTWH(
       centre.dx - width / 2 + shake,
-      centre.dy + side * 0.44 - height + bob,
+      centre.dy - height + bob,
       width,
       height,
     );
@@ -1300,13 +1360,13 @@ class _CombatantsPainter extends CustomPainter {
 }
 
 /// Shared translucent panel styling for the in-stage battle chrome.
-BoxDecoration battlePanelDecoration({Color? borderColor, double radius = 6}) {
-  return BoxDecoration(
-    color: AppColors.voidBlack.withValues(alpha: 0.82),
-    borderRadius: BorderRadius.circular(radius),
-    border: Border.all(
-      color: borderColor ?? AppColors.mist.withValues(alpha: 0.35),
-      width: 1,
-    ),
+///
+/// It delegates to [gamePanelDecoration] so the battle panels use the same
+/// two-pixel outline and square corners as every menu and dialogue box.
+BoxDecoration battlePanelDecoration({Color? borderColor, double radius = 2}) {
+  return gamePanelDecoration(
+    borderColor: borderColor ?? AppColors.mist.withValues(alpha: 0.5),
+    radius: radius,
+    color: AppColors.voidBlack.withValues(alpha: 0.86),
   );
 }

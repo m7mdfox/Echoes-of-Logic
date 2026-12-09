@@ -21,9 +21,10 @@ const String kBattleGuardianName = 'GUARDIAN';
 
 /// The battle commands, in the reference's left-to-right order.
 ///
-/// ACT is only offered by enemies that declare authored act choices, so normal
-/// encounters keep the familiar four-button row.
-enum _BattleCommand { fight, act, skill, item, mercy }
+/// The row holds exactly the four player-facing commands. Talk-down options are
+/// not part of the menu: an encounter is spared through the Spare Bar that
+/// MERCY fills.
+enum _BattleCommand { fight, skill, item, mercy }
 
 /// Presentation-only battle HUD.
 ///
@@ -38,7 +39,6 @@ class BattleHud extends StatefulWidget {
     required this.state,
     required this.inventory,
     required this.onFight,
-    required this.onAct,
     required this.onSkill,
     required this.onItem,
     required this.onMercy,
@@ -50,7 +50,6 @@ class BattleHud extends StatefulWidget {
   final CombatState state;
   final InventoryState inventory;
   final VoidCallback onFight;
-  final ValueChanged<String> onAct;
   final ValueChanged<String> onSkill;
   final ValueChanged<String> onItem;
   final VoidCallback onMercy;
@@ -79,8 +78,6 @@ class _BattleHudState extends State<BattleHud> {
     setState(() {
       _selected = command;
       _openMenu = switch (command) {
-        _BattleCommand.act =>
-          widget.state.enemy.acts.isEmpty ? null : _BattleCommand.act,
         _BattleCommand.skill =>
           widget.state.skills.isEmpty ? null : _BattleCommand.skill,
         _BattleCommand.item =>
@@ -95,7 +92,6 @@ class _BattleHudState extends State<BattleHud> {
         widget.onFight();
       case _BattleCommand.mercy:
         widget.onMercy();
-      case _BattleCommand.act:
       case _BattleCommand.skill:
       case _BattleCommand.item:
         break;
@@ -161,12 +157,12 @@ class _BattleHudState extends State<BattleHud> {
                       child: Row(
                         children: <Widget>[
                           Flexible(
-                            flex: 3,
+                            flex: 4,
                             child: _PlayerPanel(state: state, unit: unit),
                           ),
                           SizedBox(width: gap),
                           Flexible(
-                            flex: 7,
+                            flex: 6,
                             child: _DescriptionPanel(
                               text: _descriptionFor(state),
                               accent: state.phase == CombatPhase.enemyDodge,
@@ -199,26 +195,9 @@ class _BattleHudState extends State<BattleHud> {
           Positioned.fromRect(
             rect: layout.choice,
             child: _ChoicePanel(
-              title: menu == _BattleCommand.act
-                  ? 'ACT'
-                  : menu == _BattleCommand.skill
-                  ? 'SKILL'
-                  : 'ITEMS',
+              title: menu == _BattleCommand.skill ? 'SKILL' : 'ITEMS',
               unit: unit,
               entries: switch (menu) {
-                _BattleCommand.act => <_ChoiceEntry>[
-                  for (final act in state.enemy.acts)
-                    _ChoiceEntry(
-                      id: act.id,
-                      label: act.label,
-                      detail: '+${act.mercyGain} MERCY',
-                      enabled: true,
-                      onSelected: () {
-                        _closeMenu();
-                        widget.onAct(act.id);
-                      },
-                    ),
-                ],
                 _BattleCommand.skill => <_ChoiceEntry>[
                   for (final skill in state.skills)
                     _ChoiceEntry(
@@ -254,9 +233,7 @@ class _BattleHudState extends State<BattleHud> {
                     ),
                 ],
               },
-              emptyLabel: menu == _BattleCommand.act
-                  ? 'NO ACT OPTIONS'
-                  : menu == _BattleCommand.skill
+              emptyLabel: menu == _BattleCommand.skill
                   ? 'NO SKILLS AVAILABLE'
                   : 'NO USABLE ITEMS',
               onClose: _closeMenu,
@@ -630,7 +607,6 @@ class _CommandPanel extends StatelessWidget {
 
   String _label(_BattleCommand command) => switch (command) {
     _BattleCommand.fight => 'FIGHT',
-    _BattleCommand.act => 'ACT',
     _BattleCommand.skill => 'SKILL',
     _BattleCommand.item => 'ITEMS',
     _BattleCommand.mercy => 'MERCY',
@@ -638,16 +614,14 @@ class _CommandPanel extends StatelessWidget {
 
   String _key(_BattleCommand command) => switch (command) {
     _BattleCommand.fight => 'battle-fight-button',
-    _BattleCommand.act => 'battle-act-button',
     _BattleCommand.skill => 'battle-skill-button',
     _BattleCommand.item => 'battle-items-button',
     _BattleCommand.mercy => 'battle-mercy-button',
   };
 
-  List<_BattleCommand> get _visibleCommands => <_BattleCommand>[
-    for (final command in _BattleCommand.values)
-      if (command != _BattleCommand.act || state.enemy.acts.isNotEmpty) command,
-  ];
+  /// The four commands share the row evenly: each button is one flexible cell
+  /// with the same gap, so removing ACT never leaves a hole or a squeeze.
+  List<_BattleCommand> get _visibleCommands => _BattleCommand.values;
 
   @override
   Widget build(BuildContext context) {
@@ -767,10 +741,6 @@ class _PixelIconPainter extends CustomPainter {
         rect(5, 11, 6, 2);
         rect(7, 13, 2, 2);
         canvas.restore();
-      case _BattleCommand.act:
-        rect(2, 5, 12, 6);
-        rect(7, 7, 2, 2);
-        rect(2, 11, 3, 2);
       case _BattleCommand.skill:
         rect(7, 2, 2, 12);
         rect(2, 7, 12, 2);

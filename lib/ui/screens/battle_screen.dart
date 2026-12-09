@@ -484,9 +484,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   onItem: (itemId) => ref
                       .read(combatControllerProvider.notifier)
                       .performItem(itemId),
-                  onAct: (actId) => ref
-                      .read(combatControllerProvider.notifier)
-                      .performAct(actId),
                   onMercy: () => ref
                       .read(combatControllerProvider.notifier)
                       .performMercy(),
@@ -495,11 +492,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               ),
               if (awaitingTelegraph)
                 const Positioned.fill(child: AttackTelegraph()),
+              // The hint hugs its text inside the reserved block, so it stays a
+              // small call-out on a tablet instead of a large empty panel.
               if (showTutorial)
                 Positioned(
-                  top: 12,
-                  left: 24,
-                  right: 24,
+                  left: layout.tutorial.left,
+                  top: layout.tutorial.top,
+                  width: layout.tutorial.width,
                   child: MercyTutorialCard(
                     onDismiss: () => ref
                         .read(firstBattleMercyTutorialSeenProvider.notifier)

@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/settings/application/settings_controller.dart';
 import '../theme/app_theme.dart';
+import '../theme/game_ui.dart';
+import '../theme/pixel_text.dart';
 
 /// Landscape-friendly dialogue panel layered above the Flame game.
 ///
 /// This widget is presentation only: it renders dialogue state and reports
 /// Next/Close intent. It has no Flame imports and never touches game
-/// components.
+/// components. The chrome comes from the shared [GamePanel], so a dialogue box
+/// belongs to the same visual family as the inventory and the battle HUD.
 class DialogueOverlay extends ConsumerWidget {
   const DialogueOverlay({
     super.key,
@@ -33,24 +36,14 @@ class DialogueOverlay extends ConsumerWidget {
         alignment: Alignment.bottomCenter,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: DecoratedBox(
-              key: const Key('dialogue-overlay'),
-              decoration: BoxDecoration(
-                color: AppColors.deepSlate.withValues(alpha: 0.96),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.ember.withValues(alpha: 0.6),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-                child: _body(
-                  context,
-                  ref.watch(settingsControllerProvider).dialogueFontScale,
-                ),
-              ),
+          child: GamePanel(
+            key: const Key('dialogue-overlay'),
+            maxWidth: 760,
+            borderColor: AppColors.ember.withValues(alpha: 0.75),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+            child: _body(
+              context,
+              ref.watch(settingsControllerProvider).dialogueFontScale,
             ),
           ),
         ),
@@ -60,16 +53,19 @@ class DialogueOverlay extends ConsumerWidget {
 
   Widget _body(BuildContext context, double fontScale) {
     if (state.isLoading) {
-      return const Row(
+      return Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          SizedBox(
+          const SizedBox(
             width: 18,
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          SizedBox(width: 12),
-          Text('LOADING DIALOGUE'),
+          const SizedBox(width: 12),
+          Text(
+            'LOADING DIALOGUE',
+            style: PixelText.of(size: 9, color: AppColors.mist),
+          ),
         ],
       );
     }
@@ -81,7 +77,8 @@ class DialogueOverlay extends ConsumerWidget {
         children: <Widget>[
           Text(
             'DIALOGUE FAILED TO LOAD',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            style: PixelText.of(
+              size: 9,
               color: Theme.of(context).colorScheme.error,
             ),
           ),
@@ -105,32 +102,38 @@ class DialogueOverlay extends ConsumerWidget {
             Expanded(
               child: Text(
                 session.sequence.speaker,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: PixelText.of(
+                  size: 12 * fontScale,
                   color: AppColors.ember,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16 * fontScale,
+                  letterSpacing: 2,
                 ),
               ),
             ),
+            const SizedBox(width: 12),
             Text(
               '${session.lineIndex + 1} / $lineCount',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.mist),
+              style: PixelText.of(size: 9, color: AppColors.mist),
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Container(height: 2, color: AppColors.border),
         const SizedBox(height: 10),
         Text(
           session.currentLine,
           key: const Key('dialogue-current-line'),
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          // The base size follows the dialogue accessibility contract: the
+          // player's text-size setting multiplies this exact value.
+          style: PixelText.of(
+            size: 16 * fontScale,
             color: AppColors.parchment,
-            height: 1.35,
-            fontSize: 16 * fontScale,
+            letterSpacing: 0.4,
+            height: 1.6,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton(

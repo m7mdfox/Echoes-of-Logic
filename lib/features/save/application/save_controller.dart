@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers/game_providers.dart';
@@ -147,11 +149,40 @@ final hasSaveProvider = FutureProvider<bool>(
 /// position, the carried item ids with quantities and quest progress. Nothing is
 /// sent off the device, so the game stays playable offline.
 final class SaveController extends Notifier<SaveStatus> {
+  /// Wait applied to an automatic save before it is written.
+  ///
+  /// Several state changes often happen together (a dialogue line, the item it
+  /// awards, the quest step it completes), so the timer coalesces them into one
+  /// write instead of three.
+  static const Duration autosaveDebounce = Duration(milliseconds: 400);
+
   bool _disposed = false;
+
+  /// Pending debounce timer, replaced by each new automatic request.
+  Timer? _autosaveTimer;
+
+  /// Callers waiting for the next automatic write to finish.
+  final List<Completer<void>> _autosaveWaiters = <Completer<void>>[];
+
+  /// Serialises every write so two saves never interleave.
+  Future<void> _writes = Future<void>.value();
+
+  /// Content of the last successful write, used to skip no-op autosaves.
+  GameSaveSnapshot? _lastWritten;
 
   @override
   SaveStatus build() {
-    ref.onDispose(() => _disposed = true);
+    ref.onDispose(() {
+      _disposed = true;
+      _autosaveTimer?.cancel();
+      _autosaveTimer = null;
+      for (final waiter in _autosaveWaiters) {
+        if (!waiter.isCompleted) {
+          waiter.complete();
+        }
+      }
+      _autosaveWaiters.clear();
+    });
     return const SaveStatus();
   }
 
@@ -159,8 +190,78 @@ final class SaveController extends Notifier<SaveStatus> {
   ///
   /// Reports [SavePhase.failed] with the failure message when the world is not
   /// loaded yet or the write fails; it never throws into the widget tree.
-  Future<void> saveNow() async {
-    if (state.isSaving) {
+  Future<void> saveNow() => _enqueue(manual: true);
+
+  /// Requests an automatic save after [delay].
+  ///
+  /// A newer request replaces the pending timer, so a burst of changes writes
+  /// once when the game settles. The returned future completes when that write
+  /// (or its no-op decision) is done, which lets tests await it directly.
+  Future<void> requestAutosave({Duration delay = autosaveDebounce}) {
+    if (_disposed) {
+      return Future<void>.value();
+    }
+    final waiter = Completer<void>();
+    _autosaveWaiters.add(waiter);
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(delay, _drainAutosave);
+    return waiter.future;
+  }
+
+  /// Writes the current state at once, for a lifecycle pause or app exit.
+  ///
+  /// Pending debounced requests are completed by this write instead of waiting
+  /// for a timer that may never fire.
+  Future<void> flushAutosave() {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = null;
+    final waiters = List<Completer<void>>.of(_autosaveWaiters);
+    _autosaveWaiters.clear();
+    return _enqueue(manual: false).whenComplete(() {
+      for (final waiter in waiters) {
+        if (!waiter.isCompleted) {
+          waiter.complete();
+        }
+      }
+    });
+  }
+
+  void _drainAutosave() {
+    _autosaveTimer = null;
+    final waiters = List<Completer<void>>.of(_autosaveWaiters);
+    _autosaveWaiters.clear();
+    unawaited(
+      _enqueue(manual: false).whenComplete(() {
+        for (final waiter in waiters) {
+          if (!waiter.isCompleted) {
+            waiter.complete();
+          }
+        }
+      }),
+    );
+  }
+
+  /// Queues one write behind every earlier write and returns when it is done.
+  Future<void> _enqueue({required bool manual}) {
+    final done = Completer<void>();
+    // One unexpected error must not stop every later save: the chain is
+    // always kept alive, while the failing call still reports through [state].
+    _writes = _writes
+        .then((_) async {
+          try {
+            await _performSave(manual: manual);
+          } finally {
+            if (!done.isCompleted) {
+              done.complete();
+            }
+          }
+        })
+        .then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return done.future;
+  }
+
+  Future<void> _performSave({required bool manual}) async {
+    if (_disposed) {
       return;
     }
     final position = ref.read(playerPositionProvider);
@@ -169,10 +270,14 @@ final class SaveController extends Notifier<SaveStatus> {
     final regionId =
         ref.read(currentRegionIdProvider) ?? AppConstants.initialRegionId;
     if (position == null) {
-      state = const SaveStatus(
-        phase: SavePhase.failed,
-        message: 'The world is not ready to save yet.',
-      );
+      // A world that has not reported its player yet has nothing consistent to
+      // persist. Automatic saves stay silent about it; a manual save explains.
+      if (manual) {
+        state = const SaveStatus(
+          phase: SavePhase.failed,
+          message: 'The world is not ready to save yet.',
+        );
+      }
       return;
     }
 
@@ -202,12 +307,24 @@ final class SaveController extends Notifier<SaveStatus> {
       defeatedEnemyIds: defeatedEnemyIds,
       coins: inventory.coins,
       collectedPickupIds: collectedPickupIds,
+      partyMemberIds: <String>[
+        if (ref.read(guardianRecruitedProvider))
+          GameSaveSnapshot.guardianMemberId,
+      ],
       updatedAtUtc: DateTime.now().toUtc(),
     );
+
+    // Writing the same content again costs disk time and buys nothing, so an
+    // automatic save stops here. A manual save always writes.
+    final last = _lastWritten;
+    if (!manual && last != null && _sameContent(last, snapshot)) {
+      return;
+    }
 
     state = const SaveStatus(phase: SavePhase.saving);
     try {
       await ref.read(saveRepositoryProvider).save(snapshot);
+      _lastWritten = snapshot;
       try {
         final envelope = SaveEnvelopeCodec.encode(
           snapshot,
@@ -267,12 +384,16 @@ final class SaveController extends Notifier<SaveStatus> {
   /// objectives. A failed delete is reported in [state] but does not stop the
   /// new game, because the next save overwrites the slot anyway.
   Future<void> startNewGame() async {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = null;
+    _lastWritten = null;
     ref.read(pendingRestoreProvider.notifier).clear();
     ref.read(initialRegionIdProvider.notifier).reset();
     ref.read(currentRegionIdProvider.notifier).clear();
     ref.read(questControllerProvider.notifier).reset();
     ref.read(defeatedEnemyPlacementIdsProvider.notifier).clear();
     ref.read(collectedPickupIdsProvider.notifier).clear();
+    ref.read(guardianRecruitedProvider.notifier).setRecruited(false);
     ref.read(inventoryControllerProvider.notifier).reset();
     try {
       await ref
@@ -285,6 +406,35 @@ final class SaveController extends Notifier<SaveStatus> {
       }
       state = SaveStatus(phase: SavePhase.failed, message: failure.message);
     }
+  }
+
+  /// Whether two snapshots hold the same game state.
+  ///
+  /// The write timestamp is deliberately ignored: it changes on every write and
+  /// says nothing about whether progress moved.
+  static bool _sameContent(GameSaveSnapshot a, GameSaveSnapshot b) {
+    return a.schemaVersion == b.schemaVersion &&
+        a.regionId == b.regionId &&
+        a.playerX == b.playerX &&
+        a.playerY == b.playerY &&
+        a.coins == b.coins &&
+        _sameList(a.inventoryItems, b.inventoryItems) &&
+        _sameList(a.quests, b.quests) &&
+        _sameList(a.defeatedEnemyIds, b.defeatedEnemyIds) &&
+        _sameList(a.collectedPickupIds, b.collectedPickupIds) &&
+        _sameList(a.partyMemberIds, b.partyMemberIds);
+  }
+
+  static bool _sameList<T>(List<T> a, List<T> b) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (var index = 0; index < a.length; index++) {
+      if (a[index] != b[index]) {
+        return false;
+      }
+    }
+    return true;
   }
 }
 

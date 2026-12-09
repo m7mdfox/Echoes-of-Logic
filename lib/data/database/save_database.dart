@@ -62,6 +62,7 @@ CREATE TABLE $saveSlotsTable (
   defeated_enemies_json TEXT NOT NULL DEFAULT '[]',
   coins INTEGER NOT NULL DEFAULT 30,
   collected_pickups_json TEXT NOT NULL DEFAULT '[]',
+  party_json TEXT NOT NULL DEFAULT '[]',
   schema_version INTEGER NOT NULL,
   updated_at_utc INTEGER NOT NULL
 )
@@ -135,6 +136,17 @@ CREATE TABLE IF NOT EXISTS $offlineSyncQueueTable (
         await migrator.database.customStatement(
           'UPDATE $saveSlotsTable SET schema_version = 5, coins = 30, '
           'collected_pickups_json = \'[]\'',
+        );
+      }
+      if (from < 6) {
+        // Revision 6 adds the recruited party. Legacy rows keep their progress
+        // and start with an empty party beyond the protagonist.
+        await migrator.database.customStatement(
+          'ALTER TABLE $saveSlotsTable ADD COLUMN party_json TEXT '
+          'NOT NULL DEFAULT \'[]\'',
+        );
+        await migrator.database.customStatement(
+          'UPDATE $saveSlotsTable SET schema_version = 6, party_json = \'[]\'',
         );
       }
     },

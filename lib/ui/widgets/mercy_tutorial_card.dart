@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/pixel_text.dart';
 
-/// Non-blocking first-battle hint about ACT, MERCY and the Spare Bar.
+/// Non-blocking first-battle hint about MERCY and the Spare Bar.
+///
+/// The battle screen places it inside [BattleLayout.tutorial], a free block of
+/// the battlefield, so it never covers a health bar, a command button or the
+/// dodge box. It is compact on purpose: the reserved block is a narrow column.
 class MercyTutorialCard extends StatelessWidget {
   const MercyTutorialCard({super.key, required this.onDismiss});
 
@@ -10,42 +15,59 @@ class MercyTutorialCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: DecoratedBox(
-          key: const Key('battle-mercy-tutorial'),
-          decoration: BoxDecoration(
-            color: AppColors.deepSlate.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.ember.withValues(alpha: 0.7)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-            child: Row(
+    return DecoratedBox(
+      key: const Key('battle-mercy-tutorial'),
+      decoration: gamePanelDecoration(
+        borderColor: AppColors.ember,
+        radius: 2,
+        color: AppColors.panel.withValues(alpha: 0.97),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 4, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
               children: <Widget>[
-                const Icon(Icons.lightbulb_outline, color: AppColors.ember),
-                const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'ACT and MERCY fill the Spare Bar. Fill it to end the '
-                    'battle peacefully. You can still win with FIGHT.',
-                    style: TextStyle(
-                      color: AppColors.parchment,
-                      fontSize: 12,
-                      height: 1.35,
+                    'TIP',
+                    style: PixelText.of(
+                      size: 8,
+                      color: AppColors.ember,
+                      letterSpacing: 2,
                     ),
                   ),
                 ),
-                IconButton(
+                GestureDetector(
                   key: const Key('battle-mercy-tutorial-close'),
-                  onPressed: onDismiss,
-                  icon: const Icon(Icons.close, size: 18),
-                  color: AppColors.mist,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onDismiss,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'X',
+                      style: PixelText.of(size: 8, color: AppColors.mist),
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              'MERCY fills the Spare Bar. Fill it to end the battle '
+              'peacefully.',
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: PixelText.of(
+                size: 7,
+                color: AppColors.parchment,
+                letterSpacing: 0.5,
+                height: 1.7,
+              ),
+            ),
+          ],
         ),
       ),
     );
