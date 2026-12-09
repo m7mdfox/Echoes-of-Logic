@@ -28,14 +28,19 @@ echoes_of_logic/
 │   ├── maps/development/
 │   ├── maps/interiors/
 │   ├── maps/regions/pathmere/
-│   ├── audio/{music,sfx}/
+│   └── audio/{music,sfx}/
 │   └── game_data/
 │       ├── characters/
 │       ├── dialogues/
-│       │   └── axiom_warden_intro.json
-│       ├── enemies/                       (reserved)
-│       ├── items/                         (reserved)
-│       ├── abilities/                     (reserved)
+│       │   ├── axiom_warden_intro.json
+│       │   └── pathmere_trader_intro.json
+│       ├── enemies/
+│       ├── abilities/
+│       ├── items/
+│       │   ├── logic_tonic.json
+│       │   ├── stamina_cell.json
+│       │   ├── holographic_map_device.json
+│       │   └── nias_handmade_map.json
 │       ├── quests/
 │       └── puzzles/                       (reserved)
 ├── lib/
@@ -43,9 +48,10 @@ echoes_of_logic/
 │   ├── app/{app.dart,loaders,providers,router}/
 │   ├── core/{commands,constants,crypto,errors,events,extensions,filters,utils}/
 │   ├── game/{camera,characters,collision,combat,components,effects,input,interaction,movement,scene,world}/
-│   ├── features/{characters,combat,dialogue,exploration,inventory,online,quests,save}/
-│   │   └── combat/domain/combat_act_definition.dart
-│   ├── features/{abilities,navigation_map,progression,puzzles,status_effects}/ (reserved)
+│   ├── features/{characters,combat,dialogue,exploration,inventory,online,quests,save,settings}/
+│   │   ├── combat/domain/combat_act_definition.dart
+│   │   └── combat/domain/status_effect.dart
+│   ├── features/{abilities,navigation_map,progression,puzzles}/ (reserved)
 │   ├── data/{database,repositories,serialization,services}/
 │   ├── services/{assets,audio}/
 │   └── ui/{overlays,screens,theme,widgets}/
@@ -67,9 +73,10 @@ when a real responsibility exists.
 
 ## `assets/`
 
-Authored, non-code content. Nineteen folders are registered under
-`flutter.assets` in `pubspec.yaml`: `maps/development/`, `maps/interiors/`,
+Authored, non-code content. Registered folders under `flutter.assets` in
+`pubspec.yaml` include `maps/development/`, `maps/interiors/`,
 `maps/regions/pathmere/`, `game_data/characters/`, `game_data/dialogues/`,
+`game_data/enemies/`, `game_data/abilities/`, `game_data/items/`,
 `game_data/quests/`, the three protagonist body-animation folders, Aster's and
 Nia's idle folders, Turin's body idle/walk, reaction and portrait folders,
 `audio/music/`, `images/ui/` and `menus/`. Folders marked reserved below hold
@@ -85,7 +92,7 @@ assets/
 ├── maps/development/
 ├── maps/interiors/
 ├── maps/regions/pathmere/
-└── game_data/{characters,dialogues,quests}/
+└── game_data/{characters,dialogues,enemies,abilities,items,quests}/
 ```
 
 | Path | Responsibility |
@@ -104,9 +111,9 @@ assets/
 | `audio/music/` | Background music |
 | `audio/sfx/` | Sound effects |
 | `game_data/characters/` | Data-driven character definitions (`protagonist`, `turin`, `aster`, `nia`) |
-| `game_data/enemies/` | Enemy definitions and stats |
-| `game_data/items/` | Item definitions |
-| `game_data/abilities/` | Ability definitions |
+| `game_data/enemies/` | JSON enemy definitions and stats |
+| `game_data/items/` | JSON item definitions (consumables and key items) |
+| `game_data/abilities/` | JSON combat ability definitions |
 | `game_data/dialogues/` | Dialogue sequences (welcome sign, `aster_intro`, `nia_intro`, `axiom_warden_intro`) |
 | `game_data/quests/` | Quest definitions (`pathmere_chapter_1`) |
 | `game_data/puzzles/` | Puzzle definitions |
@@ -140,8 +147,10 @@ Application shell and wiring.
   `worldDefinitionRepositoryProvider`, `worldDefinitionProvider`,
   `mapImageLoaderProvider`, `dialogueRepositoryProvider`,
   `characterAnimationResourcesLoaderProvider`, `questRepositoryProvider`,
-  `questDefinitionsProvider`, `questControllerProvider`, plus inventory and
-  save providers.
+  `questDefinitionsProvider`, `questControllerProvider`, item catalogs, plus
+  inventory and save providers.
+- `providers/debug_providers.dart` — first-battle Mercy tutorial state and the
+  debug invincibility switch.
 
 ### `core/`
 
@@ -175,7 +184,8 @@ Everything owned by the Flame engine.
 - `characters/` — `CharacterAnimationResources`, the
   `CharacterAnimationResourcesLoader` contract and
   `FlameCharacterAnimationAdapter`.
-- `components/` — `PlayerComponent`, `TurinComponent` and `NpcComponent`.
+- `components/` — `PlayerComponent`, `TurinComponent`, `NpcComponent`,
+  `OverworldEnemyComponent` and `ItemPickupComponent`.
 - `world/` — world bounds/geometry adapters, solid obstacles, the
   `MapImageLoader` contract and the temporary placeholder backdrop and grid.
 - `camera/` — `CameraBoundsBehavior` and its clamp.
@@ -207,13 +217,15 @@ Populated roots:
 | `exploration` | `WorldDefinition`, bounds, points, solids, interaction zones, `WorldNpcFacing`, `WorldNpcPlacement`, `WorldEnemyPlacement`, `WorldSize`, spawn validation, zone lookup |
 | `dialogue` | `DialogueSequence`, `DialogueRepository` and `DialogueController` |
 | `quests` | `QuestDefinition`, `QuestStep`, `QuestProgress`, `QuestStatus`, `QuestRepository` and `QuestController` |
-| `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
-| `combat` | `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `CombatActDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, `CombatEngine`, `DodgeSimulation`, the `debugCorruptedNodeEncounter` fixture, `pathmereBoss` with its three ACT choices, `encounterForEnemyId` (registry) and `CombatController` |
-| `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
+| `inventory` | `ItemDefinition`, `ItemJsonCodec` consumers, `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` with coins and purchases |
+| `combat` | `IStatusEffect`, `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `CombatActDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, JSON content contracts, `CombatState`, `CombatEngine`, `DodgeSimulation`, `pathmereBoss`, `encounterForEnemyId` (registry) and `CombatController` |
+| `settings` | `SettingsController` (dialogue font scale and key bindings) |
+| `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository`, `SaveController` and `slot_1_previous` fallback |
 | `online` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
 
-Still reserved (`.gitkeep` only): `abilities`, `navigation_map`, `progression`,
-`puzzles`, `status_effects`.
+Still reserved (`.gitkeep` only): `navigation_map`, `progression`, `puzzles`.
+Combat status effects live in `combat/domain/status_effect.dart`; enemy and
+ability JSON loaders live in `data/repositories/`.
 
 Features expose a small public surface (typically providers and domain
 entities). Cross-feature imports go through `domain/` or presentation
@@ -230,12 +242,14 @@ Shared persistence and content infrastructure.
 - `datasources/` — local/remote data access (reserved).
 - `repositories/` — `AssetWorldDefinitionRepository`,
   `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`,
-  `AssetDialogueRepository`, `AssetQuestRepository`,
-  `DriftSaveRepository` and `DriftOfflineSyncRepository`.
+  `AssetDialogueRepository`, `AssetQuestRepository`, `AssetEnemyRepository`,
+  `AssetAbilityRepository`, `AssetItemRepository`, `DriftSaveRepository` and
+  `DriftOfflineSyncRepository`.
 - `serialization/` — `WorldDefinitionJsonCodec`,
   `CharacterAnimationManifestJsonCodec`, `AsepriteAtlasJsonCodec`,
-  `DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec` and the shared
-  `json_reader` helpers.
+  `DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec`,
+  `EnemyDefinitionJsonCodec`, `CombatAbilityJsonCodec`, `ItemJsonCodec` and the
+  shared `json_reader` helpers.
 - `services/` — `AssetByteSource` and `ImageDecoder`.
 
 ### `services/`
@@ -257,9 +271,11 @@ Flutter presentation shared by features.
 - `screens/` — top-level routes (`home`, `game`, `battle`, `online_hub`, `not_found`).
 - `theme/` — colors and `ThemeData`.
 - `overlays/` — `overworld_hud_overlay.dart`, `dialogue_overlay.dart`,
-  `inventory_overlay.dart`.
+  `inventory_overlay.dart`, `trader_shop_overlay.dart`, `settings_overlay.dart`
+  and `debug_qa_overlay.dart`.
 - `widgets/` — `battle_hud.dart` (HP/Stamina/Spare bars, action buttons,
-  terminal banners) and `opening_sequence.dart`.
+  terminal banners), `attack_telegraph.dart`, `mercy_tutorial_card.dart` and
+  `opening_sequence.dart`.
 
 ## `test/`
 
@@ -278,10 +294,13 @@ Flutter presentation shared by features.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 701 Flutter tests across 271 formatted Dart files, plus 17
+The suite runs 734 Flutter tests across 295 formatted Dart files, plus 17
 backend tests including `backend/test/s3_sigv4_test.dart`, all passing
-(Phase 12). Drift tests open `SaveDatabase` on
-`NativeDatabase.memory()`, so no file or platform channel is needed.
+(Phase 15). Drift tests open `SaveDatabase` on
+`NativeDatabase.memory()`, so no file or platform channel is needed. SRS
+coverage includes the attack telegraph, first-battle Mercy tutorial, settings
+font scale and keybind remapping, `slot_1_previous` fallback recovery, and the
+debug QA commands.
 
 ## `docs/`
 

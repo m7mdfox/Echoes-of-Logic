@@ -10,7 +10,7 @@ abstract final class AppConstants {
   /// Documentation copy: no gameplay logic branches on this value. Update it
   /// with the handoff entry when a phase changes what the repository ships.
   static const String phaseLabel =
-      'Phase 12 — Axiom Warden Boss, Save Persistence & Live AWS S3';
+      'Phase 15 — Full Chapter 1 Loop, Status Effects, Shop & SRS ASRs';
 
   /// Region the game starts in when no save is being continued.
   ///

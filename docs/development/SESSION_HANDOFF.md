@@ -1,19 +1,71 @@
 # Session Handoff
 
-Last updated: 2026-12-09 (Phase 12 — Axiom Warden boss, defeated-enemy save
-persistence, live AWS S3 archive)
+Last updated: 2026-12-09 (Phase 15 — Full Chapter 1 Loop, Status Effects, Shop
+& SRS ASRs)
 
 - Branch: `main`.
-- Latest commit: `d657cca89b2a666adf5832e97bd86b25a1aec7fa` — Phase 12
-  implementation (`feat(quest,save): persist defeated enemies and add Axiom
-  Warden intro and Chapter 1 finale`).
-- Working tree: clean after the Phase 12 implementation commit. Documentation
-  and `phaseLabel` sync is the next commit.
+- Phase 13 commit: `d56143b4f4252b7b499c406fbcdd41125eece2d3` — extensible
+  `IStatusEffect` system and JSON enemy/ability catalogs.
+- Phase 14 commit: `ce7f7d7d94c83408d76e2c01d99dc2614f91ea6e` — JSON item
+  catalog, overworld pickups, inventory and battle consumables, and Pathmere
+  Trader shop.
+- Phase 15 commit: `409dc43d968e8d383e489ef36064a1ede4157a55` — attack
+  telegraph, Mercy tutorial, Settings overlay, local save backup, and debug QA
+  overlay.
+- Working tree: clean after the Phase 15 implementation commit. This
+  documentation sync is the next commit.
 - Origin: local `main` is ahead of `origin/main`; nothing was pushed.
-- Validation baseline: 701 Flutter tests and 17 backend tests pass; format and
+- Validation baseline: 734 Flutter tests and 17 backend tests pass; format and
   analyze are clean; `flutter build apk --debug` succeeds.
 - Live cloud save archive: `echoes-of-logic-bucket` in `eu-north-1`, verified
   through the local backend. Android emulator host routing is `10.0.2.2:8080`.
+
+## Phase 13–15 handoff
+
+### Phase 13 — status effects and JSON combat catalogs
+
+- `lib/features/combat/domain/status_effect.dart` defines `IStatusEffect` with
+  timed poison, sleep and defense changes. The engine ticks effects each turn
+  and reports expiration in the battle message.
+- `EnemyDefinitionJsonCodec` and `CombatAbilityJsonCodec` load authored content
+  from `assets/game_data/enemies/` and `assets/game_data/abilities/` with the
+  in-code fixtures as a synchronous offline fallback.
+
+### Phase 14 — items, pickups, inventory and shop
+
+- `ItemDefinition`, `ItemJsonCodec` and `AssetItemRepository` load four items:
+  Logic Tonic, Stamina Cell, the Holographic Map Device and Nia's Handmade Map.
+- `WorldDefinitionJsonCodec` accepts pickup zones. `EchoesGame` draws a glowing
+  rune and `CollectItemPickup` removes it. `GameSaveSnapshot.collectedPickupIds`
+  makes collections durable.
+- `pathmere_village_1` holds a Logic Tonic pickup and the Pathmere Trader;
+  `pathmere_village_2` holds a Stamina Cell pickup. Key items are awarded once
+  after the Aster and Nia dialogues.
+- `InventoryController` owns stacks and coins. `purchase`/`spendCoins` reject
+  insufficient funds, so the balance can never go below zero. The Trader sells
+  both consumables.
+- The inventory overlay shows coins, quantities, descriptions and key items.
+  The battle ITEM menu lists usable items with HP/TP restore previews, consumes
+  one unit and advances the turn.
+- Schema `saveSchemaVersion = 5` adds `coins` and `collected_pickups_json`.
+
+### Phase 15 — SRS usability, reliability and testability
+
+- `AttackTelegraph` displays `INCOMING ATTACK!` for a deterministic 500 ms
+  before the dodge arena and projectiles appear.
+- `MercyTutorialCard` explains ACT/MERCY on the first battle of the session.
+- `SettingsController` stores four dialogue font scales and remappable Interact,
+  Inventory and Pause keys. `SettingsOverlay` is reachable from `HomeScreen` and
+  the overworld HUD. `DialogueOverlay` applies the scale, and `GameScreen` applies
+  the key bindings.
+- `DriftSaveRepository` preserves the prior valid row as `slot_1_previous` before
+  each save and restores it when the primary save fails integrity decoding.
+  Delete removes both rows.
+- The `kDebugMode` `DebugQaOverlay` supports `/give <itemId>`,
+  `/encounter <enemyId>`, an invincibility toggle and region warps. Invincibility
+  holds party HP at 1 and converts a defeat result back to a player turn.
+- SRS coverage is complete for `US-NFR-USAB-001`, `003`, `004`, `005`,
+  `US-NFR-TEST-001`–`005`, `US-NFR-REL-004` and `US-NFR-SCAL-001`.
 
 ## Phase 12 handoff
 
@@ -65,8 +117,7 @@ persistence, live AWS S3 archive)
 From `docs/design/chapter_1_story_brief.md`
 (`Echoes_of_Logic_Chapter_1_Story_Brief.docx`):
 
-1. Add the Holographic Map Device and Nia's Handmade Map key items.
-2. Implement the Central Navigation Station logic puzzle in `Village_2`.
+1. Implement the Central Navigation Station logic puzzle in `Village_2`.
 
 ## How to use this document
 

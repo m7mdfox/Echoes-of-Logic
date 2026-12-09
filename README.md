@@ -4,24 +4,25 @@ A 2D top-down pixel-art RPG for phones and tablets, built with Flutter and
 Flame. Echoes of Logic is designed for offline play first, with optional cloud
 synchronisation available as a non-essential capability.
 
-> **Status: Phase 12 — Axiom Warden Boss, Save Persistence & Live AWS S3.**
+> **Status: Phase 15 — Full Chapter 1 Loop, Status Effects, Shop & SRS ASRs.**
 > The repository ships a playable Pathmere overworld spread across two connected
-> regions (`pathmere_village_1` ↔ `pathmere_village_2`) with three enterable
-> building interiors (`pathmere_bakery`, `pathmere_cafe`, `pathmere_sans_shop`),
-> an animated protagonist and companions, declarative Aster and Nia NPCs,
-> walk-up interaction triggers with JSON-backed dialogue, and a four-step
-> Chapter 1 quest. The Chapter 1 finale is in place: walking to the far-left
-> western transit node in `pathmere_village_2` plays the `axiom_warden_intro`
-> dialogue, then opens the multi-pose **Axiom Warden** boss battle
-> (`Boss.png` / `Boss.json`, five poses). Victory or a spare completes the
-> `defeat_axiom_warden` objective. A redesigned twilight-slate `HomeScreen` and
-> `OnlineHubScreen` frame the game, the Online Hub provides account, cloud sync
-> and PEGI-7 community tabs, and the live AWS S3 save archive is verified in
-> `eu-north-1`. Local saves use schema `saveSchemaVersion = 4` and persist
-> defeated overworld placements through `GameSaveSnapshot.defeatedEnemyIds`,
-> Drift and S3 `SaveEnvelopeCodec` envelopes, so a reloaded or cloud-restored
-> save cannot respawn a defeated enemy. The Android emulator reaches the local
-> backend through `10.0.2.2:8080`.
+> regions (`pathmere_village_1` ↔ `pathmere_village_2`) with enterable building
+> interiors, an animated protagonist and companions, declarative Aster and Nia
+> NPCs, walk-up interaction triggers with JSON-backed dialogue, and a four-step
+> Chapter 1 quest. The Chapter 1 finale plays the `axiom_warden_intro` dialogue
+> before the multi-pose **Axiom Warden** battle; victory or a spare completes the
+> `defeat_axiom_warden` objective. Chapter 1 key items (the **Holographic Map
+> Device** and **Nia's Handmade Map**) are awarded idempotently, and collectible
+> overworld pickups persist their ids.
+>
+> Phases 13–15 add extensible status effects, JSON enemy/ability/item catalogs,
+> overworld pickups, an inventory and battle consumables, the **Pathmere Trader**
+> shop, a 0.5-second attack telegraph, a first-battle Mercy tutorial, a Settings
+> overlay, a `slot_1_previous` local backup fallback, and a `kDebugMode` QA
+> overlay. Local saves use schema `saveSchemaVersion = 5` and persist coins,
+> defeated placements and collected pickups through Drift and S3 envelopes. The
+> live AWS S3 archive is verified in `eu-north-1`; the Android emulator reaches
+> the local backend through `10.0.2.2:8080`.
 
 ## Technology stack
 
@@ -32,11 +33,11 @@ synchronisation available as a non-essential capability.
 | 2D game engine | Flame |
 | Application state | Riverpod |
 | Navigation | GoRouter |
-| Local persistence | Drift + SQLite — single `primary` save slot, schema v4 with `quests_json`, `defeated_enemies_json` and `offline_sync_queue` |
+| Local persistence | Drift + SQLite — single `primary` save slot, schema v5 with `quests_json`, `defeated_enemies_json`, `coins`, `collected_pickups_json` and `offline_sync_queue`, plus a `slot_1_previous` fallback |
 | Cloud synchronisation | Offline-first optional sync: `SaveEnvelopeCodec` (XOR/base64 + SHA-256), queued flush/restore with previous-backup fallback, live AWS S3 archive in `echoes-of-logic-bucket` (`eu-north-1`), PEGI-7 moderated community tips |
-| Data-driven content | JSON world, character, dialogue, quest and interior content (schema v1 codecs) |
+| Data-driven content | JSON world, character, dialogue, quest, enemy, ability and item content (schema v1 codecs) |
 | Combat | Pure-Dart turn engine with multi-pose boss art plus a Flame dodge-box arena |
-| Tests | `flutter_test` — 701 tests; `backend` — 17 tests; 271 formatted Dart files |
+| Tests | `flutter_test` — 734 tests; `backend` — 17 tests; 295 formatted Dart files |
 
 Pure-Dart domain contracts cover exploration, dialogue, quest progression and
 combat; Riverpod controllers own application state, and Flame components consume
@@ -124,50 +125,36 @@ flutter build ios --debug   # macOS only
 
 ## Current development phase
 
-**Phase 12 — Axiom Warden Boss, Save Persistence & Live AWS S3.** Implemented:
+**Phase 15 — Full Chapter 1 Loop, Status Effects, Shop & SRS ASRs.** Implemented:
 
-- a redesigned twilight-slate **HomeScreen** and **OnlineHubScreen**, with
-  **NEW GAME** and **CONTINUE** still instant and offline;
-- the **Axiom Warden** boss at `village_2_far_left_boss` in
-  `pathmere_village_2` at `(-735, 0)`, using the five-pose `Boss.png` /
-  `Boss.json` art, 64 HP, two attack patterns and three `ACT` choices
-  (`Analyze Axiom`, `Stabilize Core`, `Reason`);
-- the `axiom_warden_intro.json` pre-boss dialogue, played before
-  `BattleScreen`, and the Chapter 1 `defeat_axiom_warden` quest objective;
-- defeated-enemy persistence: `GameSaveSnapshot.defeatedEnemyIds` stores
-  resolved overworld placement ids, Drift schema v4 writes
-  `defeated_enemies_json`, and `SaveEnvelopeCodec` includes the same ids for
-  S3 cloud saves;
-- an optional, offline-safe **Online Hub** reachable from `HomeScreen` via
-  `AppRoutes.online`, with **NEW GAME** and **CONTINUE** left instant and
-  offline;
-- `AuthController` registration/login with Freebuff JWT sessions and PEGI-7
-  parental-consent controls for child accounts;
-- `CloudSyncController` flushing a Drift v4 `offline_sync_queue`, uploading
-  SHA-256 checksummed `SaveEnvelopeCodec` envelopes, and restoring cloud backups
-  with automatic fallback to the previous verified backup on checksum failure;
-- `CommunityHubController` with region filtering, approved-tip loading, and
-  `Pegi7ContentFilter` blocking profanity/PII before submission;
-- a pure-Dart `shelf` backend (`backend/`) with HMAC-SHA256 JWT auth,
-  parental-consent gating, PostgreSQL and S3 storage adapters, cloud save
-  versioning and a PEGI-7 moderation worker, plus Docker Compose and an AWS
-  `10.0.0.0/16` VPC Terraform blueprint (`infra/aws/`);
-- verified live S3 save archive in `echoes-of-logic-bucket` (`eu-north-1`),
-  reached by the Android emulator through `10.0.2.2:8080`.
+- the **Axiom Warden** boss at `village_2_far_left_boss`, its
+  `axiom_warden_intro` dialogue, and the `defeat_axiom_warden` objective;
+- extensible `IStatusEffect` combat effects and JSON enemy/ability catalogs;
+- JSON item definitions (`logic_tonic`, `stamina_cell`, the Holographic Map
+  Device and Nia's Handmade Map) with a synchronous fallback catalog;
+- overworld pickups whose collected ids persist, Chapter 1 key-item awards, the
+  Pathmere Trader NPC, and a shop that never allows negative coins;
+- an inventory overlay with coins, quantities, descriptions and key items, plus
+  HP and Stamina consumables in the battle `ITEM` menu;
+- a 0.5-second `INCOMING ATTACK!` telegraph before dodge projectiles, and a
+  dismissible first-battle ACT/MERCY tutorial;
+- a Settings overlay for four dialogue font scales and remappable Interact,
+  Inventory and Pause keys, reachable from Home and the overworld HUD;
+- local previous-save fallback under `slot_1_previous` when the primary save
+  fails integrity decoding;
+- a `kDebugMode` QA overlay with `/give`, `/encounter`, invincibility and region
+  warp commands;
+- an optional, offline-safe **Online Hub** with Freebuff auth, cloud sync,
+  PEGI-7 community tips and the live S3 archive in `echoes-of-logic-bucket`
+  (`eu-north-1`).
 
 Chapter 1 story work still remaining:
 
-- Holographic Map Device and Nia's Handmade Map key items;
 - the Central Navigation Station logic puzzle in `Village_2`.
 
 Other systems not implemented yet:
 
-- JSON enemy and ability catalogs beyond the in-code `watercooler` and
-  `pathmere_boss` encounters;
-- puzzles;
-- item catalog content (the restored catalog is empty, so no item stacks can be
-  recreated yet) and item-effect resolution outside combat healing;
 - additional save slots and save-slot selection UI;
-- audio beyond the opening soundtrack.
+- audio beyond the opening and battle soundtracks.
 
 See the architecture documents for the boundaries future phases must respect.

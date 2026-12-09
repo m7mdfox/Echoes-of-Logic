@@ -12,11 +12,14 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 12
-(Axiom Warden boss, defeated-enemy save persistence, live AWS S3 archive, and
-the Phase 10 online stack: Online Hub, Drift sync queue, SHA-256 checksummed
-save envelopes, PEGI-7 moderation, pure-Dart shelf backend, and AWS VPC
-blueprint). Sections that are still planned say so explicitly.
+This document describes the architecture as implemented through Phase 15
+(Axiom Warden boss, status effects, JSON enemy/ability/item catalogs, overworld
+pickups, inventory and battle consumables, Pathmere Trader shop, Chapter 1 key
+items, attack telegraph, Mercy tutorial, Settings overlay, local save backup,
+and debug QA overlay, plus the Phase 10 online stack: Online Hub, Drift sync
+queue, SHA-256 checksummed save envelopes, PEGI-7 moderation, pure-Dart shelf
+backend, and AWS VPC blueprint). Sections that are still planned say so
+explicitly.
 
 ## Layers
 
@@ -76,17 +79,21 @@ unit-tested layer.
 persistence: repository implementations under `repositories/`
 (`AssetWorldDefinitionRepository`, `AssetCharacterAnimationRepository`,
 `AssetCharacterImageRepository`, `AssetDialogueRepository`,
-`AssetQuestRepository`, `DriftSaveRepository`); schema-v1 content codecs and
-JSON reading helpers under `serialization/` (`WorldDefinitionJsonCodec`,
+`AssetQuestRepository`, `AssetEnemyRepository`, `AssetAbilityRepository`,
+`AssetItemRepository`, `DriftSaveRepository`); schema-v1 content codecs and JSON
+reading helpers under `serialization/` (`WorldDefinitionJsonCodec`,
 `CharacterAnimationManifestJsonCodec`, `DialogueSequenceJsonCodec`,
-`QuestDefinitionJsonCodec`); `AssetByteSource` and `ImageDecoder` under
-`services/`; and the hand-written Drift `SaveDatabase` with its single
-`save_slots` table under `database/`. Save schema version 4 adds `quests_json`,
-`defeated_enemies_json` and the `offline_sync_queue` table through ordered
-`onUpgrade` migrations from v1. Persistence DTOs (`models/`) and
-`datasources/` stay reserved, because a save row maps directly to the domain
-`GameSaveSnapshot`. It maps infrastructure errors into `AppFailure` types from
-`lib/core/errors/`.
+`QuestDefinitionJsonCodec`, `EnemyDefinitionJsonCodec`,
+`CombatAbilityJsonCodec`, `ItemJsonCodec`); `AssetByteSource` and
+`ImageDecoder` under `services/`; and the hand-written Drift `SaveDatabase` with
+its single `save_slots` table under `database/`. Save schema version 5 adds
+`quests_json`, `defeated_enemies_json`, `coins`, `collected_pickups_json` and
+the `offline_sync_queue` table through ordered `onUpgrade` migrations from v1.
+`DriftSaveRepository` writes the prior valid row to `slot_1_previous` before a
+replacement and falls back to it when the primary row fails integrity decoding.
+Persistence DTOs (`models/`) and `datasources/` stay reserved, because a save row
+maps directly to the domain `GameSaveSnapshot`. It maps infrastructure errors
+into `AppFailure` types from `lib/core/errors/`.
 
 **Platform services (`lib/services`)** wrap device capabilities with narrow
 interfaces: audio playback, save coordination, asset catalogues, connectivity
@@ -177,11 +184,16 @@ cannot resume movement that an open inventory still holds.
 
 `GameWidget` is hosted by `GameScreen`. Flutter widgets are layered above the
 game as overlays in `lib/ui/overlays/`: `OverworldHudOverlay` (region/objective
-pill and inventory button), `DialogueOverlay` and `InventoryOverlay`. The HUD
-receives `OverworldHudOverlay.activeObjectiveLabel` from `QuestController`, which
-takes precedence over the authored world objective while a quest is active.
-Overlays read application state and report intent; they do not own simulation
-state.
+pill, inventory and settings buttons), `DialogueOverlay`, `InventoryOverlay`,
+`TraderShopOverlay`, `SettingsOverlay` and the `kDebugMode`-only
+`DebugQaOverlay`. The HUD receives `OverworldHudOverlay.activeObjectiveLabel`
+from `QuestController`, which takes precedence over the authored world objective
+while a quest is active. `BattleScreen` composes `AttackTelegraph` before the
+dodge arena and `MercyTutorialCard` on the first encounter. Overlays read
+application state and report intent; they do not own simulation state.
+`SettingsController` owns the dialogue font scale and keyboard bindings.
+`GameScreen` maps those bindings to Interact, Inventory and Pause, and
+`DialogueOverlay` applies the selected scale directly to its text styles.
 
 ## Feature modules
 
@@ -191,9 +203,10 @@ state.
 | `characters` | `domain` | Animation manifests, atlases, requirements, facings, portraits |
 | `dialogue` | `domain`, `application` | Dialogue sequences, repository contract, `DialogueController` |
 | `quests` | `domain`, `application` | `QuestDefinition`, steps, progress, repository contract, `QuestController` |
-| `inventory` | `domain`, `application` | Items, stacks, effects, `ItemCatalog`, `InventoryController` |
-| `combat` | `domain`, `application` | `CombatEngine`, `DodgeSimulation`, combat stats/state/actions, `encounterForEnemyId` registry, `CombatController` |
-| `save` | `domain`, `application` | `GameSaveSnapshot`, `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController` |
+| `inventory` | `domain`, `application` | Items, `ItemDefinition`, stacks, HP/Stamina effects, `ItemCatalog`, `InventoryController` with coins and purchases |
+| `combat` | `domain`, `application` | `IStatusEffect`, `CombatEngine`, `DodgeSimulation`, combat stats/state/actions, JSON enemy/ability catalogs, `encounterForEnemyId` registry, `CombatController` |
+| `settings` | `application` | `SettingsController`: dialogue font scale and Interact/Inventory/Pause key bindings |
+| `save` | `domain`, `application` | `GameSaveSnapshot` (coins, pickups, defeated enemies), `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController`, `slot_1_previous` fallback |
 | `online` | `domain`, `data`, `application` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
 
 Each feature exposes only its domain contracts and presentation providers.
@@ -287,7 +300,8 @@ save slot ships today.
 - `SaveDatabase` (`lib/data/database/save_database.dart`) is a hand-written
   Drift database with one save table, `save_slots`: `slot_id` (primary key),
   `region_id`, `player_x`, `player_y`, `items_json`, `quests_json`,
-  `defeated_enemies_json`, `schema_version` and `updated_at_utc`. Production
+  `defeated_enemies_json`, `coins`, `collected_pickups_json`, `schema_version`
+  and `updated_at_utc`. Production
   opens it lazily over
   `getApplicationDocumentsDirectory()`; tests inject
   `NativeDatabase.memory()`. No code generation, DAOs or DTOs exist.
@@ -297,13 +311,16 @@ save slot ships today.
   `save_version_mismatch`, `save_corrupt`).
 - `GameSaveSnapshot`, `SaveItemEntry` and `SaveQuestEntry` are pure domain values
   validated on construction. `AppConstants.primarySaveSlot` names the single
-  slot and `AppConstants.saveSchemaVersion = 4` is written into every row and
+  slot and `AppConstants.saveSchemaVersion = 5` is written into every row and
   compared on load. `GameSaveSnapshot.defeatedEnemyIds` stores sorted resolved
-  overworld placement ids, defaults to an empty list for legacy payloads, and
-  is copied by `copyWith`. `SaveDatabase.onUpgrade` adds `quests_json` to v1
-  databases, creates the `offline_sync_queue` table, and adds
-  `defeated_enemies_json` with a `'[]'` default, preserving region, position and
-  inventory.
+  overworld placement ids, `coins` stores the current balance, and
+  `collectedPickupIds` stores collected pickup ids; all default for legacy
+  payloads and are copied by `copyWith`. `SaveDatabase.onUpgrade` adds
+  `quests_json` to v1 databases, creates the `offline_sync_queue` table, adds
+  `defeated_enemies_json` with a `'[]'` default, and adds `coins` and
+  `collected_pickups_json` at schema 5. `DriftSaveRepository.save` writes the
+  previous valid row to `slot_1_previous` before replacing the primary row, and
+  `load` falls back to that row when the primary fails integrity decoding.
 - `SaveController` builds a snapshot from the loaded world, the mirrored
   position (`playerPositionProvider`, fed by `PlayerPositionChanged`), the
   inventory stacks and the active quest progress, then writes it when the
@@ -380,8 +397,9 @@ renders and times.
   projectile spawns, circle collisions with i-frames and a finite duration.
 - **Application (`lib/features/combat/application/combat_controller.dart`)** —
   `CombatController` (`combatControllerProvider`) starts encounters, routes
-  player actions, consumes `RestoreHealthEffect` items through
-  `InventoryController`, completes dodge runs and clears the battle.
+  player actions, consumes HP and Stamina items through `InventoryController`,
+  completes dodge runs, enforces the debug invincibility rule and clears the
+  battle.
 - **Engine (`lib/game/combat/`)** — `DodgeArenaGame` owns frame timing and
   rendering, steps the shared simulation from `VirtualJoystick`, syncs
   `SoulComponent`/`ProjectileComponent`/`DodgeBoxComponent` and emits one
@@ -389,16 +407,35 @@ renders and times.
 - **Presentation** — `BattleScreen` (`AppRoutes.battle`) pauses the overworld
   through `MovementGate` while mounted, hosts the arena during `enemyDodge` and
   applies results; `BattleHud` renders HP/Stamina/Spare bars, the four action
-  buttons, the ACT and SKILL menus and the terminal banners. `GameScreen` adds a
-  `kDebugMode`-only **TEST BATTLE** button, and overworld contact with a
-  `WorldEnemyPlacement` opens the same `/battle` route;
+  buttons, the ACT/SKILL/ITEM menus and the terminal banners. `AttackTelegraph`
+  holds the dodge arena for a deterministic 500 ms before projectiles spawn, and
+  `MercyTutorialCard` explains ACT/MERCY on the first battle. `GameScreen` adds
+  `kDebugMode`-only **TEST BATTLE** and **QA DEBUG** controls, and overworld
+  contact with a `WorldEnemyPlacement` opens the same `/battle` route;
   `BattleScreen._returnToPathmere` pops the terminal `CombatPhase` so
   `GameScreen` can resolve the enemy (victory or spare removes it, anything else
   re-arms it on exit).
 
-## Phase 12 milestone
+## Phase 15 milestone
 
-The Chapter 1 boss flow is complete and durable.
+The Chapter 1 loop is complete and durable. Phases 13–15 added the following:
+
+- **Status effects and JSON combat content** — `IStatusEffect` applies timed
+  poison, sleep and defense changes. Enemy and ability definitions load from
+  `assets/game_data/enemies/` and `assets/game_data/abilities/` with
+  synchronous fixtures as the offline fallback.
+- **Items and shop** — `ItemDefinition`/`ItemJsonCodec` load four items from
+  `assets/game_data/items/`. Overworld pickups add items and persist their ids.
+  The Pathmere Trader sells Logic Tonic and Stamina Cell, and `spendCoins` can
+  never make the balance negative. Key items are awarded once per save.
+- **Inventory and combat consumables** — the scrollable inventory overlay shows
+  coins, quantities, descriptions and key items. The ITEM menu lists usable
+  items with restore previews, consumes one unit and advances the turn.
+- **Usability and reliability** — the attack telegraph, first-battle Mercy
+  tutorial, dialogue font scale, remappable controls, `slot_1_previous`
+  fallback and `kDebugMode` QA overlay implement the final SRS ASRs.
+
+The Chapter 1 boss flow remains complete and durable.
 
 - **Encounter** — `pathmere_village_2` places `village_2_far_left_boss` at
   `(-735, 0)`, resolving to `pathmere_boss`. `main.dart` loads `Boss.png` and
@@ -428,8 +465,8 @@ The Chapter 1 boss flow is complete and durable.
   `773005956465` remains subject to an organization SCP that denies
   `s3:CreateBucket`; the existing bucket is usable.
 
-Remaining Chapter 1 story work is the Holographic Map Device and Nia's Handmade
-Map key items, and the Central Navigation Station logic puzzle in `Village_2`.
+Remaining Chapter 1 story work is the Central Navigation Station logic puzzle in
+`Village_2`.
 
 ## Online architecture (Phase 10)
 
@@ -441,14 +478,14 @@ connectivity and authentication allow.
 
 - `SaveEnvelopeCodec` (`lib/core/crypto/save_envelope.dart`) encodes a
   `GameSaveSnapshot` as XOR/base64 with a SHA-256 checksum; the payload includes
-  `defeatedEnemyIds`. Cloud restore validates the checksum and falls back to the
-  previous verified backup on failure.
+  `defeatedEnemyIds`, `coins` and `collectedPickupIds`. Cloud restore validates
+  the checksum and falls back to the previous verified backup on failure.
 - `Pegi7ContentFilter` (`lib/core/filters/pegi7_content_filter.dart`) blocks
   profanity and PII (email, phone, URL, street address) before community
   submission.
 - `AuthController` manages Freebuff JWT sessions and PEGI-7 parental consent
   for child accounts.
-- `CloudSyncController` flushes the Drift v4 `offline_sync_queue`, uploads
+- `CloudSyncController` flushes the Drift v5 `offline_sync_queue`, uploads
   checksummed envelopes, and restores cloud backups into the local save slot.
 - `CommunityHubController` loads approved posts by region and submits PEGI-7
   moderated tips, queueing when offline.
@@ -468,7 +505,7 @@ SHA256 JWT auth with parental-consent gating, cloud save versioning with latest
 
 Terraform blueprint for a `10.0.0.0/16` VPC: ALB + WAF, ECS Fargate services,
 Multi-AZ RDS PostgreSQL, ElastiCache Redis, versioned S3 and CloudFront. The
-Phase 12 smoke test used the live `echoes-of-logic-bucket` in `eu-north-1`
+live smoke test uses `echoes-of-logic-bucket` in `eu-north-1`
 through `S3SaveArchiveStore`, not a local S3 emulator.
 
 ## Resolved foundation versions
