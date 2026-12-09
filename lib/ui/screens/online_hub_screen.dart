@@ -184,59 +184,60 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
           ),
         ),
         child: TabBarView(
-        controller: _tabs,
-        children: <Widget>[
-          _AccountSection(
-            session: session,
-            createAccount: _createAccount,
-            isChildAccount: _isChildAccount,
-            parentalConsentGranted: _parentalConsentGranted,
-            usernameController: _usernameController,
-            passwordController: _passwordController,
-            parentEmailController: _parentEmailController,
-            authError: _authError,
-            onCreateAccountChanged: (value) =>
-                setState(() => _createAccount = value),
-            onChildAccountChanged: (value) =>
-                setState(() => _isChildAccount = value),
-            onConsentChanged: (value) =>
-                setState(() => _parentalConsentGranted = value),
-            onSubmit: _submitAuth,
-            onGrantConsent: _grantConsent,
-            onSignOut: () => ref.read(authControllerProvider.notifier).logout(),
-          ),
-          _CloudSyncSection(
-            pendingCount: cloudState.pendingCount,
-            lastSyncedAtUtc: cloudState.lastSyncedAtUtc,
-            lastError: cloudState.lastError,
-            isSyncing: cloudState.isSyncing,
-            message: _cloudMessage,
-            onSyncNow: _syncNow,
-            onRestore: _restoreCloud,
-          ),
-          _CommunitySection(
-            state: communityState,
-            regionFilter: _communityRegionFilter,
-            titleController: _postTitleController,
-            regionController: _postRegionController,
-            bodyController: _postBodyController,
-            onFilterChanged: (region) {
-              setState(() => _communityRegionFilter = region);
-              unawaited(
+          controller: _tabs,
+          children: <Widget>[
+            _AccountSection(
+              session: session,
+              createAccount: _createAccount,
+              isChildAccount: _isChildAccount,
+              parentalConsentGranted: _parentalConsentGranted,
+              usernameController: _usernameController,
+              passwordController: _passwordController,
+              parentEmailController: _parentEmailController,
+              authError: _authError,
+              onCreateAccountChanged: (value) =>
+                  setState(() => _createAccount = value),
+              onChildAccountChanged: (value) =>
+                  setState(() => _isChildAccount = value),
+              onConsentChanged: (value) =>
+                  setState(() => _parentalConsentGranted = value),
+              onSubmit: _submitAuth,
+              onGrantConsent: _grantConsent,
+              onSignOut: () =>
+                  ref.read(authControllerProvider.notifier).logout(),
+            ),
+            _CloudSyncSection(
+              pendingCount: cloudState.pendingCount,
+              lastSyncedAtUtc: cloudState.lastSyncedAtUtc,
+              lastError: cloudState.lastError,
+              isSyncing: cloudState.isSyncing,
+              message: _cloudMessage,
+              onSyncNow: _syncNow,
+              onRestore: _restoreCloud,
+            ),
+            _CommunitySection(
+              state: communityState,
+              regionFilter: _communityRegionFilter,
+              titleController: _postTitleController,
+              regionController: _postRegionController,
+              bodyController: _postBodyController,
+              onFilterChanged: (region) {
+                setState(() => _communityRegionFilter = region);
+                unawaited(
+                  ref
+                      .read(communityHubControllerProvider.notifier)
+                      .loadPosts(regionId: region),
+                );
+              },
+              onRefresh: () => unawaited(
                 ref
                     .read(communityHubControllerProvider.notifier)
-                    .loadPosts(regionId: region),
-              );
-            },
-            onRefresh: () => unawaited(
-              ref
-                  .read(communityHubControllerProvider.notifier)
-                  .loadPosts(regionId: _communityRegionFilter),
+                    .loadPosts(regionId: _communityRegionFilter),
+              ),
+              onSubmit: _submitPost,
             ),
-            onSubmit: _submitPost,
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

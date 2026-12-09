@@ -28,7 +28,9 @@ final class CombatEngine {
       encounterId: encounterId,
       enemy: enemy,
       playerStats: playerStats,
-      guardianStats: guardianRecruited ? (guardianStats ?? playerStats) : playerStats,
+      guardianStats: guardianRecruited
+          ? (guardianStats ?? playerStats)
+          : playerStats,
       guardianRecruited: guardianRecruited,
       enemyStats: EnemyCombatStats(
         hp: enemy.maxHp,
@@ -91,6 +93,7 @@ final class CombatEngine {
         damage: basicDamage,
         message: 'You strike the ${state.enemy.name}.',
       ),
+      ActAction() => _act(workingState, action),
       UseSkillAction() => _useSkill(workingState, action),
       UseItemAction() => _useItem(workingState, action),
       MercyAction() => _mercy(workingState),
@@ -203,6 +206,21 @@ final class CombatEngine {
     return state.copyWith(
       playerStats: player,
       statusMessage: 'You use ${action.itemId} and recover HP.',
+    );
+  }
+
+  CombatState _act(CombatState state, ActAction action) {
+    final act = state.enemy.actById(action.actId);
+    if (act == null) {
+      throw StateError('Unknown combat ACT "${action.actId}".');
+    }
+    final enemy = state.enemyStats.addSpare(act.mercyGain);
+    final ready = enemy.isSpared
+        ? ' The ${state.enemy.name} is ready to be spared.'
+        : '';
+    return state.copyWith(
+      enemyStats: enemy,
+      statusMessage: '${act.logLine}$ready',
     );
   }
 

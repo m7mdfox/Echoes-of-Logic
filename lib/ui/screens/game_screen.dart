@@ -173,14 +173,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         rethrow;
       }
 
-      final inPathmereCatalog = pathmereRegionAssetPaths.containsKey(
-        widget.definition.id,
-      );
-
       if (!mounted) {
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources?.dispose();
+        turinResources.dispose();
         return;
       }
 
@@ -208,7 +204,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         }
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources?.dispose();
+        turinResources.dispose();
         rethrow;
       }
 
@@ -220,7 +216,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         }
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources?.dispose();
+        turinResources.dispose();
         return;
       }
 
@@ -251,7 +247,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       } catch (_) {
         mapImage?.dispose();
         protagonistResources.dispose();
-        turinResources?.dispose();
+        turinResources.dispose();
         guardianResources?.dispose();
         for (final resources in npcResources.values) {
           resources.dispose();
@@ -557,7 +553,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
                     ref
                         .read(combatControllerProvider.notifier)
                         .startDebugEncounter(
-                          guardianRecruited: ref.read(guardianRecruitedProvider),
+                          guardianRecruited: ref.read(
+                            guardianRecruitedProvider,
+                          ),
                         );
                     context.push(AppRoutes.battle);
                   },

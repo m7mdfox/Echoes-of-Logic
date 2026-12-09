@@ -1,4 +1,3 @@
-import 'package:echoes_of_logic/core/events/game_event.dart';
 import 'package:echoes_of_logic/core/events/game_event_bus.dart';
 import 'package:echoes_of_logic/features/exploration/domain/development_world_definition.dart';
 import 'package:echoes_of_logic/game/components/guardian_component.dart';

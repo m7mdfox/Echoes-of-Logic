@@ -75,6 +75,10 @@ final class CombatController extends Notifier<CombatState?> {
     _perform(UseSkillAction(skillId));
   }
 
+  void performAct(String actId) {
+    _perform(ActAction(actId));
+  }
+
   void performMercy() {
     _perform(const MercyAction());
   }

@@ -45,53 +45,69 @@ void main() {
     return true;
   }
 
-  test('Village_2 declares exactly one Watercooler placement', () {
-    expect(definition.enemyPlacements, hasLength(1));
+  test('Village_2 declares the Watercooler and the far-left boss', () {
+    expect(definition.enemyPlacements, hasLength(2));
 
-    final placement = definition.enemyPlacements.single;
-    expect(placement.id, 'plaza_watercooler');
+    final placement = definition.enemyPlacements.singleWhere(
+      (enemy) => enemy.id == 'plaza_watercooler',
+    );
     expect(placement.enemyId, 'watercooler');
     expect(placement.position, const WorldPoint(x: 0, y: -100));
     expect(placement.hitboxSize.width, 36);
     expect(placement.hitboxSize.height, 36);
     expect(placement.displayName, 'Watercooler');
+
+    final boss = definition.enemyPlacements.singleWhere(
+      (enemy) => enemy.id == 'village_2_far_left_boss',
+    );
+    expect(boss.enemyId, 'pathmere_boss');
+    expect(boss.position, const WorldPoint(x: -735, y: 0));
+    expect(boss.hitboxSize.width, 56);
+    expect(boss.hitboxSize.height, 64);
+    expect(boss.displayName, 'Axiom Warden');
   });
 
-  test('the enemy hitbox overlaps no solid, NPC footprint or talk zone', () {
-    final placement = definition.enemyPlacements.single;
-    final rect = placement.hitboxRect;
+  test('every enemy hitbox overlaps no solid, NPC footprint or talk zone', () {
+    for (final placement in definition.enemyPlacements) {
+      final rect = placement.hitboxRect;
 
-    for (final solid in definition.solidAreas) {
-      expect(
-        placement.overlaps(solid),
-        isFalse,
-        reason: 'enemy overlaps solid $solid',
-      );
-    }
+      for (final solid in definition.solidAreas) {
+        expect(
+          placement.overlaps(solid),
+          isFalse,
+          reason: '${placement.id} overlaps solid $solid',
+        );
+      }
 
-    for (final zone in definition.interactionZones) {
-      expect(
-        rect.left < zone.bounds.right &&
-            rect.right > zone.bounds.left &&
-            rect.top < zone.bounds.bottom &&
-            rect.bottom > zone.bounds.top,
-        isFalse,
-        reason: 'enemy overlaps zone ${zone.id}',
-      );
-    }
+      for (final zone in definition.interactionZones) {
+        expect(
+          rect.left < zone.bounds.right &&
+              rect.right > zone.bounds.left &&
+              rect.top < zone.bounds.bottom &&
+              rect.bottom > zone.bounds.top,
+          isFalse,
+          reason: '${placement.id} overlaps zone ${zone.id}',
+        );
+      }
 
-    for (final npc in definition.npcPlacements) {
-      expect(
-        rect.contains(Offset(npc.position.x, npc.position.y)),
-        isFalse,
-        reason: 'enemy covers NPC ${npc.id}',
-      );
+      for (final npc in definition.npcPlacements) {
+        expect(
+          rect.contains(Offset(npc.position.x, npc.position.y)),
+          isFalse,
+          reason: '${placement.id} covers NPC ${npc.id}',
+        );
+      }
     }
   });
 
-  test('the enemy sits on walkable ground', () {
-    final placement = definition.enemyPlacements.single;
-    expect(bodyIsFree(placement.position.x, placement.position.y), isTrue);
+  test('every enemy sits on walkable ground', () {
+    for (final placement in definition.enemyPlacements) {
+      expect(
+        bodyIsFree(placement.position.x, placement.position.y),
+        isTrue,
+        reason: '${placement.id} sits on blocked ground',
+      );
+    }
   });
 
   test('the enemy is reachable from the spawn by walking', () {
@@ -139,17 +155,23 @@ void main() {
       }
     }
 
-    final placement = definition.enemyPlacements.single;
     bool reachable(WorldPoint p) =>
         seen[index(
           ((p.x - minX) / step).round(),
           ((p.y - minY) / step).round(),
         )];
 
+    for (final placement in definition.enemyPlacements) {
+      expect(
+        reachable(placement.position),
+        isTrue,
+        reason: '${placement.id} is unreachable from the spawn',
+      );
+    }
     expect(
-      reachable(placement.position),
+      reachable(const WorldPoint(x: -700, y: 0)),
       isTrue,
-      reason: 'enemy is unreachable from the spawn',
+      reason: 'the far-left road is not walkable',
     );
   });
 }

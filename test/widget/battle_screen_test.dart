@@ -125,7 +125,10 @@ void main() {
   ) async {
     final resources = (await tester.runAsync(loadProtagonistResources))!;
     addTearDown(resources.dispose);
-    final loader = StubCharacterAnimationResourcesLoader([resources, resources]);
+    final loader = StubCharacterAnimationResourcesLoader([
+      resources,
+      resources,
+    ]);
 
     final container = ProviderContainer(
       overrides: [

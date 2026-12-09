@@ -12,7 +12,6 @@ import '../../core/constants/app_routes.dart';
 import '../../core/events/game_event.dart';
 import '../../core/events/game_event_bus.dart';
 import '../../features/combat/domain/attack_pattern_definition.dart';
-import '../../app/providers/game_providers.dart';
 import '../../features/combat/domain/combat_phase.dart';
 import '../../features/combat/domain/combat_state.dart';
 import '../../features/combat/domain/dodge_simulation.dart';
@@ -217,7 +216,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   Future<void> _loadEnemy() async {
     try {
-      final art = await sharedWatercoolerArt(
+      final enemyId = ref.read(combatControllerProvider)?.enemy.id;
+      final art = await sharedEnemyArt(
+        enemyId ?? 'watercooler',
         loader: ref.read(enemyArtLoaderProvider),
       );
       if (!mounted) {
@@ -393,6 +394,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                       ? _guardianResources
                       : null,
                   enemy: _enemyArt,
+                  enemyAttacking: state.phase == CombatPhase.enemyDodge,
                   attacking: _attacking && !_attackingGuardian,
                   guardianAttacking: _attacking && _attackingGuardian,
                   onAttackCompleted: _handleAttackFinished,
@@ -419,21 +421,32 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   state: state,
                   inventory: inventory,
                   onMove: (vector) => _moveInput.value = vector,
-                  onFight: () => _performAttack(() {
-                    ref
-                        .read(combatControllerProvider.notifier)
-                        .performBasicFight();
-                  }, guardian: ref.read(combatControllerProvider)?.activePartyMember ==
-                      CombatPartyMember.guardian),
-                  onSkill: (skillId) => _performAttack(() {
-                    ref
-                        .read(combatControllerProvider.notifier)
-                        .performSkill(skillId);
-                  }, guardian: ref.read(combatControllerProvider)?.activePartyMember ==
-                      CombatPartyMember.guardian),
+                  onFight: () => _performAttack(
+                    () {
+                      ref
+                          .read(combatControllerProvider.notifier)
+                          .performBasicFight();
+                    },
+                    guardian:
+                        ref.read(combatControllerProvider)?.activePartyMember ==
+                        CombatPartyMember.guardian,
+                  ),
+                  onSkill: (skillId) => _performAttack(
+                    () {
+                      ref
+                          .read(combatControllerProvider.notifier)
+                          .performSkill(skillId);
+                    },
+                    guardian:
+                        ref.read(combatControllerProvider)?.activePartyMember ==
+                        CombatPartyMember.guardian,
+                  ),
                   onItem: (itemId) => ref
                       .read(combatControllerProvider.notifier)
                       .performItem(itemId),
+                  onAct: (actId) => ref
+                      .read(combatControllerProvider.notifier)
+                      .performAct(actId),
                   onMercy: () => ref
                       .read(combatControllerProvider.notifier)
                       .performMercy(),

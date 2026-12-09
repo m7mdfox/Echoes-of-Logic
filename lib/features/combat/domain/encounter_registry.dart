@@ -22,5 +22,13 @@ CombatState? encounterForEnemyId(
     guardianRecruited: guardianRecruited,
     skills: pathmereSkills,
   ),
+  'pathmere_boss' => CombatEngine().startEncounter(
+    encounterId: 'pathmere_axiom_warden',
+    enemy: pathmereBoss,
+    playerStats: pathmerePlayerStats,
+    guardianStats: pathmerePlayerStats,
+    guardianRecruited: guardianRecruited,
+    skills: pathmereSkills,
+  ),
   _ => null,
 };

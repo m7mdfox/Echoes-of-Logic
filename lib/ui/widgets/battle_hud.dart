@@ -17,8 +17,11 @@ import 'battle_visuals.dart';
 const String kBattleProtagonistName = 'PROTAGONIST';
 const String kBattleGuardianName = 'GUARDIAN';
 
-/// The four battle commands, in the reference's left-to-right order.
-enum _BattleCommand { fight, skill, item, mercy }
+/// The battle commands, in the reference's left-to-right order.
+///
+/// ACT is only offered by enemies that declare authored act choices, so normal
+/// encounters keep the familiar four-button row.
+enum _BattleCommand { fight, act, skill, item, mercy }
 
 /// Presentation-only battle HUD.
 ///
@@ -33,6 +36,7 @@ class BattleHud extends StatefulWidget {
     required this.state,
     required this.inventory,
     required this.onFight,
+    required this.onAct,
     required this.onSkill,
     required this.onItem,
     required this.onMercy,
@@ -44,6 +48,7 @@ class BattleHud extends StatefulWidget {
   final CombatState state;
   final InventoryState inventory;
   final VoidCallback onFight;
+  final ValueChanged<String> onAct;
   final ValueChanged<String> onSkill;
   final ValueChanged<String> onItem;
   final VoidCallback onMercy;
@@ -72,6 +77,8 @@ class _BattleHudState extends State<BattleHud> {
     setState(() {
       _selected = command;
       _openMenu = switch (command) {
+        _BattleCommand.act =>
+          widget.state.enemy.acts.isEmpty ? null : _BattleCommand.act,
         _BattleCommand.skill =>
           widget.state.skills.isEmpty ? null : _BattleCommand.skill,
         _BattleCommand.item =>
@@ -84,6 +91,7 @@ class _BattleHudState extends State<BattleHud> {
         widget.onFight();
       case _BattleCommand.mercy:
         widget.onMercy();
+      case _BattleCommand.act:
       case _BattleCommand.skill:
       case _BattleCommand.item:
         break;
@@ -187,40 +195,60 @@ class _BattleHudState extends State<BattleHud> {
           Positioned.fromRect(
             rect: layout.choice,
             child: _ChoicePanel(
-              title: menu == _BattleCommand.skill ? 'SKILL' : 'ITEMS',
+              title: menu == _BattleCommand.act
+                  ? 'ACT'
+                  : menu == _BattleCommand.skill
+                  ? 'SKILL'
+                  : 'ITEMS',
               unit: unit,
-              entries: menu == _BattleCommand.skill
-                  ? <_ChoiceEntry>[
-                      for (final skill in state.skills)
-                        _ChoiceEntry(
-                          id: skill.id,
-                          label: skill.name,
-                          detail: '${skill.staminaCost} TP',
-                          enabled:
-                              (state.activePartyMember == CombatPartyMember.guardian
-                                      ? state.guardianStats.stamina
-                                      : state.playerStats.stamina) >=
-                                  skill.staminaCost,
-                          onSelected: () {
-                            _closeMenu();
-                            widget.onSkill(skill.id);
-                          },
-                        ),
-                    ]
-                  : <_ChoiceEntry>[
-                      for (final stack in widget.inventory.stacks)
-                        _ChoiceEntry(
-                          id: stack.item.id,
-                          label: stack.item.name,
-                          detail: 'x${stack.quantity}',
-                          enabled: true,
-                          onSelected: () {
-                            _closeMenu();
-                            widget.onItem(stack.item.id);
-                          },
-                        ),
-                    ],
-              emptyLabel: menu == _BattleCommand.skill
+              entries: switch (menu) {
+                _BattleCommand.act => <_ChoiceEntry>[
+                  for (final act in state.enemy.acts)
+                    _ChoiceEntry(
+                      id: act.id,
+                      label: act.label,
+                      detail: '+${act.mercyGain} MERCY',
+                      enabled: true,
+                      onSelected: () {
+                        _closeMenu();
+                        widget.onAct(act.id);
+                      },
+                    ),
+                ],
+                _BattleCommand.skill => <_ChoiceEntry>[
+                  for (final skill in state.skills)
+                    _ChoiceEntry(
+                      id: skill.id,
+                      label: skill.name,
+                      detail: '${skill.staminaCost} TP',
+                      enabled:
+                          (state.activePartyMember == CombatPartyMember.guardian
+                              ? state.guardianStats.stamina
+                              : state.playerStats.stamina) >=
+                          skill.staminaCost,
+                      onSelected: () {
+                        _closeMenu();
+                        widget.onSkill(skill.id);
+                      },
+                    ),
+                ],
+                _ => <_ChoiceEntry>[
+                  for (final stack in widget.inventory.stacks)
+                    _ChoiceEntry(
+                      id: stack.item.id,
+                      label: stack.item.name,
+                      detail: 'x${stack.quantity}',
+                      enabled: true,
+                      onSelected: () {
+                        _closeMenu();
+                        widget.onItem(stack.item.id);
+                      },
+                    ),
+                ],
+              },
+              emptyLabel: menu == _BattleCommand.act
+                  ? 'NO ACT OPTIONS'
+                  : menu == _BattleCommand.skill
                   ? 'NO SKILLS AVAILABLE'
                   : 'YOUR BAG IS EMPTY',
               onClose: _closeMenu,
@@ -309,9 +337,10 @@ class _TurnPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = switch (state.phase) {
-      CombatPhase.playerTurn => state.activePartyMember == CombatPartyMember.guardian
-          ? 'GUARDIAN TURN'
-          : 'YOUR TURN',
+      CombatPhase.playerTurn =>
+        state.activePartyMember == CombatPartyMember.guardian
+            ? 'GUARDIAN TURN'
+            : 'YOUR TURN',
       CombatPhase.enemyDodge => 'ENEMY ATTACK',
       CombatPhase.victory ||
       CombatPhase.spared ||
@@ -415,10 +444,7 @@ class _PartyMemberRow extends StatelessWidget {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: PixelText.of(
-                  size: 7 * unit,
-                  color: color,
-                ),
+                style: PixelText.of(size: 7 * unit, color: color),
               ),
             ),
             Text(
@@ -431,9 +457,7 @@ class _PartyMemberRow extends StatelessWidget {
           keyName: barKey,
           value: hp,
           max: maxHp,
-          color: active
-              ? const Color(0xFF7FBF8A)
-              : const Color(0xFF5F8F6A),
+          color: active ? const Color(0xFF7FBF8A) : const Color(0xFF5F8F6A),
           height: 4 * unit,
         ),
       ],
@@ -546,6 +570,7 @@ class _CommandPanel extends StatelessWidget {
 
   String _label(_BattleCommand command) => switch (command) {
     _BattleCommand.fight => 'FIGHT',
+    _BattleCommand.act => 'ACT',
     _BattleCommand.skill => 'SKILL',
     _BattleCommand.item => 'ITEMS',
     _BattleCommand.mercy => 'MERCY',
@@ -553,17 +578,23 @@ class _CommandPanel extends StatelessWidget {
 
   String _key(_BattleCommand command) => switch (command) {
     _BattleCommand.fight => 'battle-fight-button',
+    _BattleCommand.act => 'battle-act-button',
     _BattleCommand.skill => 'battle-skill-button',
     _BattleCommand.item => 'battle-items-button',
     _BattleCommand.mercy => 'battle-mercy-button',
   };
 
+  List<_BattleCommand> get _visibleCommands => <_BattleCommand>[
+    for (final command in _BattleCommand.values)
+      if (command != _BattleCommand.act || state.enemy.acts.isNotEmpty) command,
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
-        for (final command in _BattleCommand.values) ...<Widget>[
-          if (command != _BattleCommand.values.first) SizedBox(width: 6 * unit),
+        for (final command in _visibleCommands) ...<Widget>[
+          if (command != _visibleCommands.first) SizedBox(width: 6 * unit),
           Expanded(
             child: _CommandButton(
               actionKey: _key(command),
@@ -676,6 +707,10 @@ class _PixelIconPainter extends CustomPainter {
         rect(5, 11, 6, 2);
         rect(7, 13, 2, 2);
         canvas.restore();
+      case _BattleCommand.act:
+        rect(2, 5, 12, 6);
+        rect(7, 7, 2, 2);
+        rect(2, 11, 3, 2);
       case _BattleCommand.skill:
         rect(7, 2, 2, 12);
         rect(2, 7, 12, 2);

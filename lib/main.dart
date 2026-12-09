@@ -25,12 +25,13 @@ Future<void> main() async {
   container
       .read(characterAnimationResourcesCacheProvider)
       .preload('protagonist');
-  unawaited(
-    sharedWatercoolerArt().then<void>(
-      (art) => art.dispose(),
-      onError: (Object _) {},
-    ),
-  );
+  for (final enemyId in <String>['watercooler', 'pathmere_boss']) {
+    unawaited(
+      sharedEnemyArt(
+        enemyId,
+      ).then<void>((art) => art.dispose(), onError: (Object _) {}),
+    );
+  }
 
   runApp(
     UncontrolledProviderScope(

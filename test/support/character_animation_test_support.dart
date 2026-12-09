@@ -94,6 +94,8 @@ class StubMapImageLoader implements MapImageLoader {
 Future<EnemyArt> loadWatercoolerArt() =>
     const AssetEnemyArtLoader().loadWatercooler();
 
+Future<EnemyArt> loadBossArt() => const AssetEnemyArtLoader().loadBoss();
+
 /// Loads a real map image through the bundled asset pipeline.
 Future<ui.Image> loadMapImageAsset(String assetPath) async {
   final byteSource = const RootBundleAssetByteSource();

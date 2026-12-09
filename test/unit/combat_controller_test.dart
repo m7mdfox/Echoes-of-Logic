@@ -1,8 +1,8 @@
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/features/combat/domain/combat_fixtures.dart';
 import 'package:echoes_of_logic/features/combat/domain/combat_phase.dart';
-import 'package:echoes_of_logic/features/combat/domain/combat_state.dart';
 import 'package:echoes_of_logic/features/combat/domain/combat_skill_definition.dart';
+import 'package:echoes_of_logic/features/combat/domain/combat_state.dart';
 import 'package:echoes_of_logic/features/combat/domain/combatant_stats.dart';
 import 'package:echoes_of_logic/features/inventory/application/inventory_controller.dart';
 import 'package:echoes_of_logic/features/inventory/domain/inventory_item.dart';

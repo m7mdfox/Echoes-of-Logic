@@ -605,6 +605,7 @@ class BattleCombatants extends StatefulWidget {
     required this.protagonist,
     this.guardian,
     required this.enemy,
+    this.enemyAttacking = false,
     required this.attacking,
     this.guardianAttacking = false,
     required this.enemyHp,
@@ -625,6 +626,10 @@ class BattleCombatants extends StatefulWidget {
 
   /// The encounter enemy's decoded sprite, or `null` while it decodes.
   final EnemyArt? enemy;
+
+  /// Whether the enemy is casting during the dodge phase. Multi-pose sheets
+  /// show their final (cast) pose; single-frame art ignores this flag.
+  final bool enemyAttacking;
 
   /// Whether the protagonist is currently performing an attack.
   final bool attacking;
@@ -749,7 +754,8 @@ class _BattleCombatantsState extends State<BattleCombatants>
     if (oldWidget.playerHp != widget.playerHp) {
       _playerReaction.forward(from: 0);
     }
-    if (oldWidget.guardianHp != widget.guardianHp && widget.guardianHp != null) {
+    if (oldWidget.guardianHp != widget.guardianHp &&
+        widget.guardianHp != null) {
       _guardianReaction.forward(from: 0);
     }
   }
@@ -773,8 +779,7 @@ class _BattleCombatantsState extends State<BattleCombatants>
   void _resolveGuardianAnimations() {
     final resources = widget.guardian;
     _guardianIdle = resolveBattleIdleAnimation(resources);
-    _guardianAttackAnimation =
-        resources?.bodyAnimation(kBattleAttackState);
+    _guardianAttackAnimation = resources?.bodyAnimation(kBattleAttackState);
     final strikeDuration = _authoredDuration(_guardianAttackAnimation);
     if (strikeDuration != null) {
       _guardianAttack.duration = strikeDuration;
@@ -918,6 +923,7 @@ class _BattleCombatantsState extends State<BattleCombatants>
           painter: _CombatantsPainter(
             layout: widget.layout,
             enemy: widget.enemy,
+            enemyAttacking: widget.enemyAttacking,
             idle: _idle,
             attack: _attackAnimation,
             attacking: widget.attacking,
@@ -940,10 +946,29 @@ class _BattleCombatantsState extends State<BattleCombatants>
   }
 }
 
+/// Selects the visible enemy pose for a multi-frame sheet.
+///
+/// The last frame is the authored cast pose; the earlier frames cycle as a
+/// slow idle. A single-frame enemy always keeps pose 0.
+int _enemyFrameIndex({
+  required int frameCount,
+  required bool attacking,
+  required double elapsed,
+}) {
+  if (frameCount <= 1) {
+    return 0;
+  }
+  if (attacking) {
+    return frameCount - 1;
+  }
+  return (elapsed / 0.65).floor() % (frameCount - 1);
+}
+
 class _CombatantsPainter extends CustomPainter {
   _CombatantsPainter({
     required this.layout,
     required this.enemy,
+    required this.enemyAttacking,
     required this.idle,
     required this.attack,
     required this.attacking,
@@ -975,6 +1000,7 @@ class _CombatantsPainter extends CustomPainter {
 
   final BattleLayout layout;
   final EnemyArt? enemy;
+  final bool enemyAttacking;
   final SpriteAnimation? idle;
   final SpriteAnimation? attack;
   final bool attacking;
@@ -1052,9 +1078,17 @@ class _CombatantsPainter extends CustomPainter {
       return;
     }
 
+    // Multi-pose sheets cycle their idle poses and hold the final pose while
+    // casting. Single-frame art always draws frame 0.
+    final source = art.frameAt(
+      _enemyFrameIndex(
+        frameCount: art.frames.length,
+        attacking: enemyAttacking,
+        elapsed: elapsed,
+      ),
+    );
     // Whole-number scaling keeps the authored pixel grid intact on every
     // display size.
-    final source = art.sourceRect;
     final factor = math
         .max(1, (side * 0.96 / source.height).round())
         .toDouble();
@@ -1113,9 +1147,12 @@ class _CombatantsPainter extends CustomPainter {
       return;
     }
     final sprite =
-        frames[_frameIndexAt(visible, striking
-                ? guardianAttackAnimation.value
-                : guardianIdleCycle.value)]
+        frames[_frameIndexAt(
+              visible,
+              striking
+                  ? guardianAttackAnimation.value
+                  : guardianIdleCycle.value,
+            )]
             .sprite;
     final width = sprite.srcSize.x * scale;
     final height = sprite.srcSize.y * scale;

@@ -17,10 +17,10 @@ import 'package:echoes_of_logic/game/scene/scene_fade_overlay.dart';
 import 'package:echoes_of_logic/game/scene/scene_loader.dart';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
-
-import '../support/character_animation_test_support.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/character_animation_test_support.dart';
 
 class _FakeSceneLoader implements SceneLoader {
   _FakeSceneLoader(this.scenes);

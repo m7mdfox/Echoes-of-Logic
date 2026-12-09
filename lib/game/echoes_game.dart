@@ -20,10 +20,10 @@ import '../features/exploration/domain/world_point.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
+import 'components/guardian_component.dart';
 import 'components/npc_component.dart';
 import 'components/overworld_enemy_component.dart';
 import 'components/player_component.dart';
-import 'components/guardian_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
 import 'interaction/interaction_proximity_tracker.dart';
@@ -846,8 +846,8 @@ class EchoesGame extends FlameGame {
     if (resources == null || turin == null) {
       return;
     }
-    final leaderPosition = () => turin.position;
-    final leaderFacing = () => turin.currentFacing;
+    Vector2 leaderPosition() => turin.position;
+    CharacterFacing leaderFacing() => turin.currentFacing;
     final initial = CompanionFollow.targetBehind(
       turin.position,
       turin.currentFacing,

@@ -8,6 +8,17 @@ final class BasicFightAction extends CombatAction {
   const BasicFightAction();
 }
 
+/// Choose an authored ACT option, adding Spare progress.
+final class ActAction extends CombatAction {
+  ActAction(String actId) : actId = actId.trim() {
+    if (this.actId.isEmpty) {
+      throw ArgumentError.value(actId, 'actId', 'must not be empty');
+    }
+  }
+
+  final String actId;
+}
+
 /// Use a named special ability.
 final class UseSkillAction extends CombatAction {
   UseSkillAction(String skillId) : skillId = skillId.trim() {

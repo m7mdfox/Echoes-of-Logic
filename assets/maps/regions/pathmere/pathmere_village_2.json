@@ -337,6 +337,19 @@
         "height": 36
       },
       "displayName": "Watercooler"
+    },
+    {
+      "id": "village_2_far_left_boss",
+      "enemyId": "pathmere_boss",
+      "position": {
+        "x": -735,
+        "y": 0
+      },
+      "hitboxSize": {
+        "width": 56,
+        "height": 64
+      },
+      "displayName": "Axiom Warden"
     }
   ]
 }

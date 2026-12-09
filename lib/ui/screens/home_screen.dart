@@ -100,7 +100,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
     setState(() => _starting = true);
-    final ok = await ref.read(saveControllerProvider.notifier).prepareContinue();
+    final ok = await ref
+        .read(saveControllerProvider.notifier)
+        .prepareContinue();
     if (!ok) {
       if (mounted) {
         setState(() => _starting = false);
@@ -287,9 +289,7 @@ class _MenuContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badge = pendingSyncCount > 0
-        ? '$pendingSyncCount'
-        : signedInUsername;
+    final badge = pendingSyncCount > 0 ? '$pendingSyncCount' : signedInUsername;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: Column(
@@ -308,33 +308,43 @@ class _MenuContent extends StatelessWidget {
             child: Text(
               'ECHOES OF LOGIC',
               textAlign: TextAlign.center,
-              style: PixelText.of(
-                size: 30,
-                color: Colors.white,
-                letterSpacing: 4,
-                height: 1.2,
-              ).copyWith(
-                shadows: const <Shadow>[
-                  Shadow(color: Color(0xFF000000), blurRadius: 12, offset: Offset(0, 4)),
-                  Shadow(color: Color(0xFF38BDF8), blurRadius: 18, offset: Offset(0, 0)),
-                ],
-              ),
+              style:
+                  PixelText.of(
+                    size: 30,
+                    color: Colors.white,
+                    letterSpacing: 4,
+                    height: 1.2,
+                  ).copyWith(
+                    shadows: const <Shadow>[
+                      Shadow(
+                        color: Color(0xFF000000),
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                      Shadow(
+                        color: Color(0xFF38BDF8),
+                        blurRadius: 18,
+                        offset: Offset(0, 0),
+                      ),
+                    ],
+                  ),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'THE SHATTERED AXIOMS',
             textAlign: TextAlign.center,
-            style: PixelText.of(
-              size: 11,
-              color: const Color(0xFF38BDF8),
-              letterSpacing: 3,
-              height: 1.4,
-            ).copyWith(
-              shadows: const <Shadow>[
-                Shadow(color: Color(0xFF0EA5E9), blurRadius: 14),
-              ],
-            ),
+            style:
+                PixelText.of(
+                  size: 11,
+                  color: const Color(0xFF38BDF8),
+                  letterSpacing: 3,
+                  height: 1.4,
+                ).copyWith(
+                  shadows: const <Shadow>[
+                    Shadow(color: Color(0xFF0EA5E9), blurRadius: 14),
+                  ],
+                ),
           ),
           const SizedBox(height: 34),
           Container(
@@ -349,7 +359,11 @@ class _MenuContent extends StatelessWidget {
               border: Border.all(color: const Color(0xFFD4A843), width: 2),
               borderRadius: BorderRadius.circular(14),
               boxShadow: const <BoxShadow>[
-                BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10)),
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 24,
+                  offset: Offset(0, 10),
+                ),
               ],
             ),
             child: Column(
@@ -370,10 +384,7 @@ class _MenuContent extends StatelessWidget {
                   onPressed: hasSave ? onContinue : null,
                 ),
                 const SizedBox(height: 12),
-                _OnlineHubButton(
-                  onPressed: onOnlineHub,
-                  badge: badge,
-                ),
+                _OnlineHubButton(onPressed: onOnlineHub, badge: badge),
               ],
             ),
           ),
@@ -417,13 +428,19 @@ class _RpgButton extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: enabled ? colors : const <Color>[Color(0xFF374151), Color(0xFF1F2937)],
+            colors: enabled
+                ? colors
+                : const <Color>[Color(0xFF374151), Color(0xFF1F2937)],
           ),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: const Color(0xFFD4A843), width: 1.5),
           boxShadow: enabled
               ? const <BoxShadow>[
-                  BoxShadow(color: Color(0x55D4A843), blurRadius: 12, offset: Offset(0, 4)),
+                  BoxShadow(
+                    color: Color(0x55D4A843),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
+                  ),
                 ]
               : const <BoxShadow>[],
         ),
@@ -484,11 +501,18 @@ class _OnlineHubButton extends StatelessWidget {
               onTap: onPressed,
               borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    const Icon(Icons.cloud_rounded, color: Color(0xFF38BDF8), size: 18),
+                    const Icon(
+                      Icons.cloud_rounded,
+                      color: Color(0xFF38BDF8),
+                      size: 18,
+                    ),
                     const SizedBox(width: 10),
                     Text(
                       'ONLINE HUB',

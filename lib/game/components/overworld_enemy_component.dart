@@ -7,11 +7,12 @@ import '../../services/assets/enemy_art.dart';
 
 /// Overworld representation of one authored enemy placement.
 ///
-/// The component draws the encounter's real sprite (the Watercooler) once its
-/// art is available, bottom-anchored inside the placement's hitbox so the mark
-/// the player walks into is the enemy they fight. Until the shared sprite
-/// finishes decoding it draws only the ground shadow, so nothing is invented
-/// and no stale placeholder art is shown.
+/// The component draws the encounter's real sprite once its art is available,
+/// bottom-anchored inside the placement's hitbox so the mark the player walks
+/// into is the enemy they fight. Multi-pose sheets (the Axiom Warden) show pose
+/// 0; single-frame art (the Watercooler) shows its only frame. Until the shared
+/// sprite finishes decoding it draws only the ground shadow, so nothing is
+/// invented and no stale placeholder art is shown.
 ///
 /// The component owns no behaviour beyond its presentation: contact is detected
 /// by the engine from [hitboxRect], and the battle itself lives in the
@@ -47,9 +48,9 @@ class OverworldEnemyComponent extends PositionComponent {
     if (_art != null) {
       return;
     }
-    // Fire and forget: the overworld never waits for a 27x43 sprite, and a
-    // failure simply leaves the shadow mark in place.
-    sharedWatercoolerArt().then<void>((art) {
+    // Fire and forget: the overworld never waits for a small enemy sprite, and
+    // a failure simply leaves the shadow mark in place.
+    sharedEnemyArt(placement.enemyId).then<void>((art) {
       if (!isMounted) {
         art.dispose();
         return;
@@ -73,7 +74,8 @@ class OverworldEnemyComponent extends PositionComponent {
       return;
     }
     // Overworld art is authored at world resolution, so it is drawn 1:1 and
-    // only centred horizontally: scaling it would blur the pixel grid.
+    // only centred horizontally: scaling it would blur the pixel grid. The
+    // Warden sheet's first pose is exactly the idle mark the player approaches.
     final source = art.sourceRect;
     final left = (size.x - source.width) / 2;
     canvas.drawImageRect(

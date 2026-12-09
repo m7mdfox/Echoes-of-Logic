@@ -1,9 +1,7 @@
 import 'package:echoes_of_logic/core/events/game_event_bus.dart';
 import 'package:echoes_of_logic/features/characters/domain/character_facing.dart';
-import 'package:echoes_of_logic/features/exploration/domain/development_world_definition.dart';
 import 'package:echoes_of_logic/game/collision/player_collision_resolver.dart';
 import 'package:echoes_of_logic/game/components/guardian_component.dart';
-import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:echoes_of_logic/game/world/world_bounds.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';

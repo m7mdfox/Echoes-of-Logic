@@ -41,6 +41,39 @@ void main() {
       );
     });
 
+    test('resolves the Axiom Warden with boss stats and patterns', () {
+      final encounter = encounterForEnemyId(
+        'pathmere_boss',
+        guardianRecruited: true,
+      );
+
+      expect(encounter, isNotNull);
+      expect(encounter!.encounterId, 'pathmere_axiom_warden');
+      expect(encounter.enemy.id, 'pathmere_boss');
+      expect(encounter.enemy.name, 'Axiom Warden');
+      expect(encounter.enemy.maxHp, 64);
+      expect(encounter.enemy.spareThreshold, 100);
+      expect(encounter.enemy.mercyGain, 35);
+      expect(encounter.enemy.baseAttackDamage, 3);
+      expect(encounter.enemyStats.hp, 64);
+      expect(encounter.guardianRecruited, isTrue);
+      expect(
+        encounter.enemy.attackPatterns.map((pattern) => pattern.id),
+        <String>['axiom_sweep', 'warden_converge'],
+      );
+      for (final pattern in encounter.enemy.attackPatterns) {
+        expect(pattern.boxWidth, 260);
+        expect(pattern.boxHeight, 130);
+        expect(pattern.invulnerabilitySeconds, 0.85);
+        expect(pattern.projectileDamage, 3);
+      }
+      expect(encounter.enemy.acts.map((act) => act.id), <String>[
+        'analyze_axiom',
+        'stabilize_core',
+        'reason',
+      ]);
+    });
+
     test('returns null for an unknown or blank id', () {
       expect(encounterForEnemyId('unknown_enemy'), isNull);
       expect(encounterForEnemyId(''), isNull);

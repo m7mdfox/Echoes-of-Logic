@@ -1,4 +1,5 @@
 import 'attack_pattern_definition.dart';
+import 'combat_act_definition.dart';
 
 /// Authored definition of one combat enemy.
 final class EnemyDefinition {
@@ -10,11 +11,13 @@ final class EnemyDefinition {
     required this.mercyGain,
     required this.baseAttackDamage,
     required Iterable<AttackPatternDefinition> attackPatterns,
+    Iterable<CombatActDefinition> acts = const <CombatActDefinition>[],
   }) : id = id.trim(),
        name = name.trim(),
        _attackPatterns = List<AttackPatternDefinition>.unmodifiable(
          attackPatterns,
-       ) {
+       ),
+       _acts = List<CombatActDefinition>.unmodifiable(acts) {
     if (this.id.isEmpty) {
       throw ArgumentError.value(id, 'id', 'must not be empty');
     }
@@ -48,6 +51,16 @@ final class EnemyDefinition {
         'must not be empty',
       );
     }
+    final actIds = <String>{};
+    for (final act in _acts) {
+      if (!actIds.add(act.id)) {
+        throw ArgumentError.value(
+          act.id,
+          'acts',
+          'must not contain duplicate ids',
+        );
+      }
+    }
   }
 
   final String id;
@@ -57,8 +70,22 @@ final class EnemyDefinition {
   final int mercyGain;
   final int baseAttackDamage;
   final List<AttackPatternDefinition> _attackPatterns;
+  final List<CombatActDefinition> _acts;
 
   List<AttackPatternDefinition> get attackPatterns => _attackPatterns;
+
+  /// Authored ACT choices; empty for enemies without a talk-down path.
+  List<CombatActDefinition> get acts => _acts;
+
+  /// The ACT with [actId], or `null` when this enemy has no such choice.
+  CombatActDefinition? actById(String actId) {
+    for (final act in _acts) {
+      if (act.id == actId) {
+        return act;
+      }
+    }
+    return null;
+  }
 
   @override
   bool operator ==(Object other) {
@@ -69,11 +96,17 @@ final class EnemyDefinition {
         other.spareThreshold != spareThreshold ||
         other.mercyGain != mercyGain ||
         other.baseAttackDamage != baseAttackDamage ||
-        other._attackPatterns.length != _attackPatterns.length) {
+        other._attackPatterns.length != _attackPatterns.length ||
+        other._acts.length != _acts.length) {
       return false;
     }
     for (var index = 0; index < _attackPatterns.length; index++) {
       if (other._attackPatterns[index] != _attackPatterns[index]) {
+        return false;
+      }
+    }
+    for (var index = 0; index < _acts.length; index++) {
+      if (other._acts[index] != _acts[index]) {
         return false;
       }
     }
@@ -89,6 +122,7 @@ final class EnemyDefinition {
     mercyGain,
     baseAttackDamage,
     Object.hashAll(_attackPatterns),
+    Object.hashAll(_acts),
   );
 
   @override
