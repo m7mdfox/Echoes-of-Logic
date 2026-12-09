@@ -267,7 +267,7 @@ class EchoesGame extends FlameGame {
       }
 
       _spawnNpcs();
-      _spawnEnemies();
+      await _spawnEnemies();
       _spawnPickups();
 
       camera.viewfinder.zoom = _cameraZoom;
@@ -477,7 +477,7 @@ class EchoesGame extends FlameGame {
     _rebuildInteractionTracker();
     _mountWorldArt();
     _spawnNpcs();
-    _spawnEnemies();
+    unawaited(_spawnEnemies());
     _spawnPickups();
     _attachCameraClamp();
 
@@ -664,7 +664,7 @@ class EchoesGame extends FlameGame {
   ///
   /// Enemies mount after NPCs so their draw priority decides the stacking, and
   /// placements defeated earlier in the session stay absent after a swap.
-  void _spawnEnemies() {
+  Future<void> _spawnEnemies() async {
     for (final enemy in _enemies) {
       enemy.removeFromParent();
     }

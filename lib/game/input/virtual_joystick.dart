@@ -107,6 +107,9 @@ class VirtualJoystick extends JoystickComponent {
 
   @override
   void update(double dt) {
+    if (!isMounted) {
+      return;
+    }
     super.update(dt);
     final knobComponent = knob;
     if (knobComponent != null && delta.isZero()) {
