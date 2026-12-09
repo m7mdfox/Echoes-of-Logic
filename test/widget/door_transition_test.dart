@@ -103,6 +103,7 @@ void main() {
       sceneLinks: pathmereSceneLinks,
       npcResources: <String, CharacterAnimationResources>{
         'guardian': guardianResources,
+        'aster': guardianResources,
       },
     );
 

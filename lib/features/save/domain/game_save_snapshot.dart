@@ -17,11 +17,19 @@ final class GameSaveSnapshot {
     Iterable<SaveItemEntry> inventoryItems = const <SaveItemEntry>[],
     Iterable<SaveQuestEntry> quests = const <SaveQuestEntry>[],
     Iterable<String> defeatedEnemyIds = const <String>[],
+    this.coins = 30,
+    Iterable<String> collectedPickupIds = const <String>[],
   }) : inventoryItems = List<SaveItemEntry>.unmodifiable(inventoryItems),
        quests = List<SaveQuestEntry>.unmodifiable(quests),
        defeatedEnemyIds = List<String>.unmodifiable(
          defeatedEnemyIds.map((id) => id.trim()),
+       ),
+       collectedPickupIds = List<String>.unmodifiable(
+         collectedPickupIds.map((id) => id.trim()),
        ) {
+    if (coins < 0) {
+      throw ArgumentError.value(coins, 'coins', 'must not be negative');
+    }
     if (schemaVersion < 1) {
       throw ArgumentError.value(
         schemaVersion,
@@ -61,6 +69,23 @@ final class GameSaveSnapshot {
           quest.questId,
           'quests',
           'must not contain duplicate quest ids',
+        );
+      }
+    }
+    final seenPickupIds = <String>{};
+    for (final pickupId in this.collectedPickupIds) {
+      if (pickupId.isEmpty) {
+        throw ArgumentError.value(
+          pickupId,
+          'collectedPickupIds',
+          'must not contain empty ids',
+        );
+      }
+      if (!seenPickupIds.add(pickupId)) {
+        throw ArgumentError.value(
+          pickupId,
+          'collectedPickupIds',
+          'must not contain duplicate ids',
         );
       }
     }
@@ -109,6 +134,12 @@ final class GameSaveSnapshot {
   /// Resolved overworld enemy placement ids; unmodifiable and unique.
   final List<String> defeatedEnemyIds;
 
+  /// Player currency; never negative.
+  final int coins;
+
+  /// Overworld pickup ids already collected; unmodifiable and unique.
+  final List<String> collectedPickupIds;
+
   /// Returns a copy with the given fields replaced.
   GameSaveSnapshot copyWith({
     int? schemaVersion,
@@ -120,6 +151,8 @@ final class GameSaveSnapshot {
     Iterable<SaveItemEntry>? inventoryItems,
     Iterable<SaveQuestEntry>? quests,
     Iterable<String>? defeatedEnemyIds,
+    int? coins,
+    Iterable<String>? collectedPickupIds,
   }) {
     return GameSaveSnapshot(
       schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -131,6 +164,8 @@ final class GameSaveSnapshot {
       inventoryItems: inventoryItems ?? this.inventoryItems,
       quests: quests ?? this.quests,
       defeatedEnemyIds: defeatedEnemyIds ?? this.defeatedEnemyIds,
+      coins: coins ?? this.coins,
+      collectedPickupIds: collectedPickupIds ?? this.collectedPickupIds,
     );
   }
 
@@ -145,7 +180,9 @@ final class GameSaveSnapshot {
         other.updatedAtUtc != updatedAtUtc ||
         other.inventoryItems.length != inventoryItems.length ||
         other.quests.length != quests.length ||
-        other.defeatedEnemyIds.length != defeatedEnemyIds.length) {
+        other.defeatedEnemyIds.length != defeatedEnemyIds.length ||
+        other.coins != coins ||
+        other.collectedPickupIds.length != collectedPickupIds.length) {
       return false;
     }
     for (var index = 0; index < inventoryItems.length; index++) {
@@ -163,6 +200,11 @@ final class GameSaveSnapshot {
         return false;
       }
     }
+    for (var index = 0; index < collectedPickupIds.length; index++) {
+      if (other.collectedPickupIds[index] != collectedPickupIds[index]) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -177,11 +219,14 @@ final class GameSaveSnapshot {
     Object.hashAll(inventoryItems),
     Object.hashAll(quests),
     Object.hashAll(defeatedEnemyIds),
+    coins,
+    Object.hashAll(collectedPickupIds),
   );
 
   @override
   String toString() =>
       'GameSaveSnapshot($slotId, $regionId, $playerX, $playerY, '
       '${inventoryItems.length} items, ${quests.length} quests, '
-      '${defeatedEnemyIds.length} defeated enemies)';
+      '${defeatedEnemyIds.length} defeated enemies, $coins coins, '
+      '${collectedPickupIds.length} pickups)';
 }

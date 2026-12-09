@@ -1,5 +1,8 @@
 import 'item_effect.dart';
 
+/// Broad inventory grouping.
+enum ItemCategory { consumable, keyItem }
+
 /// Format-independent definition of an item the player can carry.
 ///
 /// This is authored content, not a carried quantity: see `InventoryStack` for
@@ -12,6 +15,8 @@ final class InventoryItem {
     required this.name,
     required this.description,
     this.effect,
+    this.category = ItemCategory.consumable,
+    this.price = 0,
   }) {
     if (id.trim().isEmpty) {
       throw ArgumentError.value(id, 'id', 'must not be empty');
@@ -40,8 +45,15 @@ final class InventoryItem {
   /// Effect applied on consumption, or `null` when the item is not consumable.
   final ItemEffect? effect;
 
+  final ItemCategory category;
+
+  /// Shop price in coins; zero for key items and unsold items.
+  final int price;
+
   /// Whether this item can be consumed to apply [effect].
-  bool get isUsable => effect != null;
+  bool get isUsable => effect != null && category == ItemCategory.consumable;
+
+  bool get isKeyItem => category == ItemCategory.keyItem;
 
   @override
   bool operator ==(Object other) =>
@@ -49,10 +61,13 @@ final class InventoryItem {
       other.id == id &&
       other.name == name &&
       other.description == description &&
-      other.effect == effect;
+      other.effect == effect &&
+      other.category == category &&
+      other.price == price;
 
   @override
-  int get hashCode => Object.hash(id, name, description, effect);
+  int get hashCode =>
+      Object.hash(id, name, description, effect, category, price);
 
   @override
   String toString() => 'InventoryItem(id: $id)';

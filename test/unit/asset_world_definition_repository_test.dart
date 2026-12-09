@@ -105,7 +105,7 @@ void main() {
       expect(definition.objectiveLabel, 'Explore the village');
       expect(definition.spawnPoint.x, closeTo(720, 1e-9));
       expect(definition.npcPlacements, hasLength(2));
-      expect(definition.interactionZones, hasLength(2));
+      expect(definition.interactionZones, hasLength(3));
     });
 
     test('loads the development fixture from an explicit asset path', () async {

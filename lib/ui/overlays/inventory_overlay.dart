@@ -54,13 +54,25 @@ class InventoryOverlay extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Text(
-                        'INVENTORY',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: AppColors.ember,
-                              fontWeight: FontWeight.w600,
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              'INVENTORY',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppColors.ember,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
+                          ),
+                          Text(
+                            '${state.coins} COINS',
+                            key: const Key('inventory-coins'),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.ember),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       if (state.isEmpty)
@@ -124,7 +136,7 @@ class _ItemArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 180,
+      height: 260,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -186,7 +198,12 @@ class _ItemTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text('x${stack.quantity}', style: textTheme.bodySmall),
+              Text(
+                stack.item.isKeyItem ? 'KEY' : 'x${stack.quantity}',
+                style: textTheme.bodySmall?.copyWith(
+                  color: stack.item.isKeyItem ? AppColors.ember : null,
+                ),
+              ),
             ],
           ),
         ),
@@ -230,7 +247,12 @@ class _SelectionDetails extends StatelessWidget {
                   ),
                 ),
               ),
-              Text('x${stack.quantity}', style: textTheme.bodySmall),
+              Text(
+                stack.item.isKeyItem ? 'KEY ITEM' : 'x${stack.quantity}',
+                style: textTheme.bodySmall?.copyWith(
+                  color: stack.item.isKeyItem ? AppColors.ember : null,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),

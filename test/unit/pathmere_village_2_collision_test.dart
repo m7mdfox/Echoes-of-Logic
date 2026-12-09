@@ -324,12 +324,16 @@ void main() {
 
   group('Aster and Nia', () {
     test('their talk zones overlap no solid', () {
-      expect(definition.interactionZones.map((zone) => zone.id), <String>[
-        'aster_talk',
-        'nia_talk',
-      ]);
+      expect(
+        definition.interactionZones
+            .where((zone) => !zone.isPickup)
+            .map((zone) => zone.id),
+        <String>['aster_talk', 'nia_talk'],
+      );
 
-      for (final zone in definition.interactionZones) {
+      for (final zone in definition.interactionZones.where(
+        (zone) => !zone.isPickup,
+      )) {
         for (final solid in definition.solidAreas) {
           final overlaps =
               zone.bounds.left < solid.right &&

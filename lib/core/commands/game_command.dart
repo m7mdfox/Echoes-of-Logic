@@ -41,6 +41,24 @@ final class ActivateInteractionZone extends GameCommand {
   String toString() => 'ActivateInteractionZone($triggerId)';
 }
 
+/// Removes the collected pickup zone from the active world.
+final class CollectItemPickup extends GameCommand {
+  const CollectItemPickup({required this.pickupId});
+
+  final String pickupId;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CollectItemPickup && other.pickupId == pickupId;
+
+  @override
+  int get hashCode => pickupId.hashCode;
+
+  @override
+  String toString() => 'CollectItemPickup($pickupId)';
+}
+
 /// Resolves the overworld enemy identified by [placementId] after a battle.
 ///
 /// A [defeated] enemy stays gone for the active session, so it is removed from

@@ -64,7 +64,7 @@ class OverworldHudOverlay extends StatelessWidget {
           const SizedBox(width: 12),
         ],
         FilledButton.icon(
-          key: const Key('inventory-button'),
+          key: const Key('hud-inventory-button'),
           onPressed: onOpenInventory,
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

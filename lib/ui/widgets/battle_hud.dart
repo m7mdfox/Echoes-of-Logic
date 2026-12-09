@@ -6,6 +6,7 @@ import '../../features/combat/domain/combat_phase.dart';
 import '../../features/combat/domain/combat_state.dart';
 import '../../features/combat/domain/status_effect.dart';
 import '../../features/inventory/application/inventory_controller.dart';
+import '../../features/inventory/domain/item_effect.dart';
 import '../theme/app_theme.dart';
 import '../theme/pixel_text.dart';
 import 'battle_move_pad.dart';
@@ -83,7 +84,9 @@ class _BattleHudState extends State<BattleHud> {
         _BattleCommand.skill =>
           widget.state.skills.isEmpty ? null : _BattleCommand.skill,
         _BattleCommand.item =>
-          widget.inventory.stacks.isEmpty ? null : _BattleCommand.item,
+          !widget.inventory.stacks.any((stack) => stack.item.isUsable)
+              ? null
+              : _BattleCommand.item,
         _BattleCommand.fight || _BattleCommand.mercy => null,
       };
     });
@@ -234,11 +237,15 @@ class _BattleHudState extends State<BattleHud> {
                     ),
                 ],
                 _ => <_ChoiceEntry>[
-                  for (final stack in widget.inventory.stacks)
+                  for (final stack in widget.inventory.stacks.where(
+                    (stack) => stack.item.isUsable,
+                  ))
                     _ChoiceEntry(
                       id: stack.item.id,
                       label: stack.item.name,
-                      detail: 'x${stack.quantity}',
+                      detail:
+                          '${_restoreLabel(stack.item.effect)} '
+                          'x${stack.quantity}',
                       enabled: true,
                       onSelected: () {
                         _closeMenu();
@@ -251,7 +258,7 @@ class _BattleHudState extends State<BattleHud> {
                   ? 'NO ACT OPTIONS'
                   : menu == _BattleCommand.skill
                   ? 'NO SKILLS AVAILABLE'
-                  : 'YOUR BAG IS EMPTY',
+                  : 'NO USABLE ITEMS',
               onClose: _closeMenu,
             ),
           ),
@@ -281,11 +288,18 @@ class _BattleHudState extends State<BattleHud> {
     if (menu == _BattleCommand.skill && state.skills.isEmpty) {
       return 'No skills available.';
     }
-    if (menu == _BattleCommand.item && widget.inventory.stacks.isEmpty) {
-      return 'Your bag is empty.';
+    if (menu == _BattleCommand.item &&
+        !widget.inventory.stacks.any((stack) => stack.item.isUsable)) {
+      return 'No usable items.';
     }
     return state.statusMessage;
   }
+
+  static String _restoreLabel(ItemEffect? effect) => switch (effect) {
+    RestoreHealthEffect(:final amount) => '+$amount HP',
+    RestoreStaminaEffect(:final amount) => '+$amount TP',
+    null => '',
+  };
 }
 
 class _EnemyPanel extends StatelessWidget {

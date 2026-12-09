@@ -7,6 +7,27 @@ sealed class ItemEffect {
   const ItemEffect();
 }
 
+/// Restores stamina when consumed.
+final class RestoreStaminaEffect extends ItemEffect {
+  RestoreStaminaEffect({required this.amount}) {
+    if (amount <= 0) {
+      throw ArgumentError.value(amount, 'amount', 'must be positive');
+    }
+  }
+
+  final int amount;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RestoreStaminaEffect && other.amount == amount;
+
+  @override
+  int get hashCode => Object.hash(RestoreStaminaEffect, amount);
+
+  @override
+  String toString() => 'RestoreStaminaEffect(amount: $amount)';
+}
+
 /// Restores health when consumed.
 final class RestoreHealthEffect extends ItemEffect {
   RestoreHealthEffect({required this.amount}) {

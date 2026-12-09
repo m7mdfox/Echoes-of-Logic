@@ -19,6 +19,8 @@ import '../../features/dialogue/domain/dialogue_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_definition_repository.dart';
 import '../../features/inventory/domain/item_catalog.dart';
+import '../../features/inventory/domain/item_definition.dart';
+import '../../features/inventory/domain/item_fixtures.dart';
 import '../../features/online/application/auth_controller.dart';
 import '../../features/online/application/cloud_sync_controller.dart';
 import '../../features/online/application/community_hub_controller.dart';
@@ -124,9 +126,16 @@ final communityHubControllerProvider =
 
 /// Authored item definitions used to resolve saved item ids.
 ///
-/// Empty until item content is authored; restored ids without a definition are
-/// skipped by the game screen.
-final itemCatalogProvider = Provider<ItemCatalog>((ref) => const ItemCatalog());
+/// The synchronous fixture catalog mirrors the bundled JSON, so restore and
+/// offline boot never depend on an async asset read.
+final itemCatalogProvider = Provider<ItemCatalog>(
+  (ref) => fallbackItemCatalog(),
+);
+
+/// Item definitions available to pickups and the Trader.
+final itemDefinitionsProvider = Provider<List<ItemDefinition>>(
+  (ref) => fallbackItemDefinitions,
+);
 
 /// Loads a world map image from an asset path.
 final mapImageLoaderProvider = Provider<MapImageLoader>(
@@ -207,6 +216,31 @@ final defeatedEnemyPlacementIdsProvider =
     NotifierProvider<DefeatedEnemyPlacementIds, Set<String>>(
       DefeatedEnemyPlacementIds.new,
     );
+
+final collectedPickupIdsProvider =
+    NotifierProvider<CollectedPickupIds, Set<String>>(CollectedPickupIds.new);
+
+class CollectedPickupIds extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  void add(String pickupId) {
+    if (pickupId.trim().isEmpty || state.contains(pickupId)) {
+      return;
+    }
+    state = Set<String>.unmodifiable(<String>{...state, pickupId});
+  }
+
+  void replaceAll(Iterable<String> pickupIds) {
+    state = Set<String>.unmodifiable(
+      pickupIds.where((id) => id.trim().isNotEmpty),
+    );
+  }
+
+  void clear() {
+    state = const <String>{};
+  }
+}
 
 class DefeatedEnemyPlacementIds extends Notifier<Set<String>> {
   @override

@@ -22,6 +22,7 @@ import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_point.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../features/inventory/domain/inventory_stack.dart';
+import '../../features/inventory/domain/item_definition.dart';
 import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_progress.dart';
@@ -33,6 +34,7 @@ import '../../game/echoes_game.dart';
 import '../overlays/dialogue_overlay.dart';
 import '../overlays/inventory_overlay.dart';
 import '../overlays/overworld_hud_overlay.dart';
+import '../overlays/trader_shop_overlay.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
@@ -121,6 +123,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   bool _dialogueOpen = false;
   late final InventoryController _inventoryController;
   bool _inventoryOpen = false;
+  bool _shopOpen = false;
   late final PlayerPositionTracker _positionTracker;
   late final QuestController _questController;
 
@@ -144,6 +147,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         ref
             .read(defeatedEnemyPlacementIdsProvider.notifier)
             .replaceAll(restore.defeatedEnemyIds);
+        ref
+            .read(collectedPickupIdsProvider.notifier)
+            .replaceAll(restore.collectedPickupIds);
         ref.read(pendingRestoreProvider.notifier).clear();
       });
     }
@@ -266,6 +272,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
               : WorldPoint(x: restore.playerX, y: restore.playerY),
           initialDefeatedEnemyIds:
               restore?.defeatedEnemyIds ?? const <String>[],
+          initialCollectedPickupIds:
+              restore?.collectedPickupIds ?? const <String>[],
           sceneLoader: ref.read(sceneLoaderProvider),
           sceneLinks: pathmereSceneLinks,
         );
@@ -346,7 +354,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         stacks.add(InventoryStack(item: item, quantity: entry.quantity));
       }
     }
-    _inventoryController.replaceAll(stacks);
+    _inventoryController.replaceAll(stacks, coins: snapshot.coins);
   }
 
   void _advanceDialogue() {
@@ -356,6 +364,14 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         session != null &&
         session.isLastLine &&
         session.sequence.id == 'guardian_intro';
+    if (session != null && session.isLastLine) {
+      switch (session.sequence.id) {
+        case 'aster_intro':
+          _awardKeyItem('holographic_map_device');
+        case 'nia_intro':
+          _awardKeyItem('nias_handmade_map');
+      }
+    }
     ref.read(dialogueControllerProvider.notifier).advance();
     if (completesGuardian) {
       _guardianDialoguePending = false;
@@ -371,6 +387,31 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   /// is not cleared locally: the engine reports `InteractionUnavailable` when
   /// the zone is left or the world is swapped.
   void _activateInteraction(InteractionAvailable interaction) {
+    if (interaction.isItemPickup) {
+      final itemId = interaction.itemId!;
+      final item = ref.read(itemCatalogProvider).itemFor(itemId);
+      if (item != null &&
+          !ref.read(inventoryControllerProvider).contains(itemId)) {
+        _inventoryController.add(item);
+      }
+      ref.read(collectedPickupIdsProvider.notifier).add(interaction.triggerId);
+      ref
+          .read(gameCommandBusProvider)
+          .send(CollectItemPickup(pickupId: interaction.triggerId));
+      if (item != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Collected ${item.name}'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+    if (interaction.triggerId == 'pathmere_trader_shop') {
+      _openShop();
+      return;
+    }
     if (interaction.isSceneTransition) {
       ref
           .read(gameCommandBusProvider)
@@ -387,6 +428,33 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       _guardianDialoguePending = true;
     }
     ref.read(dialogueControllerProvider.notifier).open(dialogueId);
+  }
+
+  void _awardKeyItem(String itemId) {
+    final inventory = ref.read(inventoryControllerProvider);
+    if (inventory.contains(itemId)) {
+      return;
+    }
+    final item = ref.read(itemCatalogProvider).itemFor(itemId);
+    if (item != null) {
+      _inventoryController.add(item);
+    }
+  }
+
+  void _openShop() {
+    if (_shopOpen) {
+      return;
+    }
+    ref.read(movementGateProvider).pause(this);
+    setState(() => _shopOpen = true);
+  }
+
+  void _closeShop() {
+    if (!_shopOpen) {
+      return;
+    }
+    ref.read(movementGateProvider).resume(this);
+    setState(() => _shopOpen = false);
   }
 
   void _onGameEvent(GameEvent event) {
@@ -419,6 +487,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         });
       case EnemyEncounterTriggered():
         unawaited(_startOverworldEncounter(event));
+      case ItemCollected():
       case DodgeCompleted():
         break;
     }
@@ -521,6 +590,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       final inventoryController = _inventoryController;
       Future<void>.microtask(inventoryController.close);
     }
+    if (_shopOpen) {
+      final gate = ref.read(movementGateProvider);
+      Future<void>.microtask(() => gate.resume(this));
+    }
     Future<void>.microtask(_positionTracker.clear);
     _eventSubscription?.cancel();
     // Reaches only a game that never got a `GameWidget`. In the normal path the
@@ -561,6 +634,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     _inventoryOpen = inventoryOpen;
     final saveStatus = ref.watch(saveControllerProvider);
     final questState = ref.watch(questControllerProvider);
+    final stock = ref
+        .watch(itemDefinitionsProvider)
+        .where((item) => item.price > 0)
+        .toList(growable: false);
     final activeInteraction = _activeInteraction;
     return Stack(
       children: <Widget>[
@@ -606,7 +683,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
               ),
             ),
           ),
-        if (!dialogueVisible && !inventoryOpen)
+        if (!dialogueVisible && !inventoryOpen && !_shopOpen)
           SafeArea(
             child: Align(
               alignment: Alignment.topRight,
@@ -623,7 +700,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
               ),
             ),
           ),
-        if (activeInteraction != null && !dialogueVisible && !inventoryOpen)
+        if (activeInteraction != null &&
+            !dialogueVisible &&
+            !inventoryOpen &&
+            !_shopOpen)
           SafeArea(
             child: Align(
               alignment: Alignment.bottomRight,
@@ -638,7 +718,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
               ),
             ),
           ),
-        if (inventoryOpen && !dialogueVisible)
+        if (inventoryOpen && !dialogueVisible && !_shopOpen)
           InventoryOverlay(
             state: inventory,
             onSelect: _inventoryController.select,
@@ -646,6 +726,13 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
             onClose: _inventoryController.close,
             onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
             saveStatus: saveStatus,
+          ),
+        if (_shopOpen && !dialogueVisible && !inventoryOpen)
+          TraderShopOverlay(
+            coins: inventory.coins,
+            stock: stock,
+            onBuy: (ItemDefinition item) => _inventoryController.purchase(item),
+            onClose: _closeShop,
           ),
         if (dialogueVisible)
           DialogueOverlay(

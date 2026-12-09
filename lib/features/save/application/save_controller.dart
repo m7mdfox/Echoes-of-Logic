@@ -176,6 +176,8 @@ final class SaveController extends Notifier<SaveStatus> {
     final defeatedEnemyIds =
         ref.read(defeatedEnemyPlacementIdsProvider).toList(growable: false)
           ..sort();
+    final collectedPickupIds =
+        ref.read(collectedPickupIdsProvider).toList(growable: false)..sort();
     final snapshot = GameSaveSnapshot(
       schemaVersion: AppConstants.saveSchemaVersion,
       slotId: AppConstants.primarySaveSlot,
@@ -190,6 +192,8 @@ final class SaveController extends Notifier<SaveStatus> {
         for (final progress in questProgress) _toSaveEntry(progress),
       ],
       defeatedEnemyIds: defeatedEnemyIds,
+      coins: inventory.coins,
+      collectedPickupIds: collectedPickupIds,
       updatedAtUtc: DateTime.now().toUtc(),
     );
 
@@ -260,6 +264,8 @@ final class SaveController extends Notifier<SaveStatus> {
     ref.read(currentRegionIdProvider.notifier).clear();
     ref.read(questControllerProvider.notifier).reset();
     ref.read(defeatedEnemyPlacementIdsProvider.notifier).clear();
+    ref.read(collectedPickupIdsProvider.notifier).clear();
+    ref.read(inventoryControllerProvider.notifier).reset();
     try {
       await ref
           .read(saveRepositoryProvider)

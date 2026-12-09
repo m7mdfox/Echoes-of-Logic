@@ -426,7 +426,7 @@ void main() {
       events.whereType<RegionChanged>().map((event) => event.regionId),
       <String>['pathmere_village_1'],
     );
-    expect(game.world.children.whereType<NpcComponent>(), hasLength(1));
+    expect(game.world.children.whereType<NpcComponent>(), hasLength(2));
     expect(
       game.worldDefinition.interactionZones.map((zone) => zone.id),
       contains('pathmere_welcome_sign'),
@@ -475,7 +475,7 @@ void main() {
     await tester.pump();
     expect(game.worldDefinition.id, 'pathmere_village_1');
     expect(player.position.x, closeTo(-720, 1e-6));
-    expect(game.world.children.whereType<NpcComponent>(), hasLength(1));
+    expect(game.world.children.whereType<NpcComponent>(), hasLength(2));
     expect(
       events.whereType<InteractionUnavailable>().map(
         (event) => event.triggerId,

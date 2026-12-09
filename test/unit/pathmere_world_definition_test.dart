@@ -81,8 +81,10 @@ void main() {
         'sans_shop_door',
         'aster_house_door',
         'guardian_talk',
+        'pathmere_trader_shop',
+        'village_1_logic_tonic',
       ]);
-      expect(definition.npcPlacements, hasLength(1));
+      expect(definition.npcPlacements, hasLength(2));
     });
 
     test(
@@ -477,10 +479,12 @@ void main() {
     });
 
     test('authors talk zones below the feet, clear of every solid', () {
-      expect(definition.interactionZones.map((zone) => zone.id), <String>[
-        'aster_talk',
-        'nia_talk',
-      ]);
+      expect(
+        definition.interactionZones
+            .where((zone) => !zone.isPickup)
+            .map((zone) => zone.id),
+        <String>['aster_talk', 'nia_talk'],
+      );
 
       bool overlapsSolid(WorldInteractionZone zone) =>
           definition.solidAreas.any(
@@ -491,7 +495,10 @@ void main() {
                 zone.bounds.bottom > solid.top,
           );
 
-      final aster = definition.interactionZones.first;
+      final talkZones = definition.interactionZones
+          .where((zone) => !zone.isPickup)
+          .toList();
+      final aster = talkZones.first;
       expect(aster.dialogueId, 'aster_intro');
       expect(aster.promptLabel, 'Talk');
       expect(aster.bounds.left, closeTo(-122, 1e-9));
@@ -500,7 +507,7 @@ void main() {
       expect(aster.bounds.bottom, closeTo(-78, 1e-9));
       expect(overlapsSolid(aster), isFalse);
 
-      final nia = definition.interactionZones.last;
+      final nia = talkZones.last;
       expect(nia.dialogueId, 'nia_intro');
       expect(nia.promptLabel, 'Talk');
       expect(nia.bounds.left, closeTo(58, 1e-9));

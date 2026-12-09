@@ -55,6 +55,10 @@ final class PlayerCombatStats {
   PlayerCombatStats restoreHealth(int amount) =>
       withHp(hp + amount.clamp(0, maxHp));
 
+  /// Restores [amount] Stamina, clamped at maximum Stamina.
+  PlayerCombatStats restoreStamina(int amount) =>
+      withStamina(stamina + amount.clamp(0, maxStamina));
+
   @override
   bool operator ==(Object other) =>
       other is PlayerCombatStats &&

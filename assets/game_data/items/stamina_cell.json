@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "stamina_cell",
+  "name": "Stamina Cell",
+  "category": "consumable",
+  "price": 12,
+  "healHp": 0,
+  "restoreStamina": 10,
+  "description": "Restores 10 Stamina to power logic abilities."
+}

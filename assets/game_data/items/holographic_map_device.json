@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "holographic_map_device",
+  "name": "Holographic Map Device",
+  "category": "key_item",
+  "price": 0,
+  "healHp": 0,
+  "restoreStamina": 0,
+  "description": "Aster's wrist-mounted projector displaying Pathmere's restored transit routes."
+}

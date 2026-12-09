@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "logic_tonic",
+  "name": "Logic Tonic",
+  "category": "consumable",
+  "price": 15,
+  "healHp": 10,
+  "restoreStamina": 0,
+  "description": "Restores 10 HP with distilled coolant."
+}

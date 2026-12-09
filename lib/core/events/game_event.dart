@@ -32,6 +32,7 @@ final class InteractionAvailable extends GameEvent {
     required this.promptLabel,
     this.dialogueId,
     this.targetRegionId,
+    this.itemId,
   });
 
   final String triggerId;
@@ -39,13 +40,19 @@ final class InteractionAvailable extends GameEvent {
   /// Dialogue opened by the zone, or `null` for a scene zone.
   final String? dialogueId;
 
-  /// Region the zone transitions to, or `null` for a dialogue zone.
+  /// Region the zone transitions to, or `null` for other zone kinds.
   final String? targetRegionId;
+
+  /// Item collected by a pickup zone, or `null` for other zone kinds.
+  final String? itemId;
 
   final String promptLabel;
 
   /// Whether activating the zone changes the active world.
   bool get isSceneTransition => targetRegionId != null;
+
+  /// Whether activating the zone collects an item.
+  bool get isItemPickup => itemId != null;
 }
 
 /// The player left the interaction zone identified by [triggerId].
@@ -109,6 +116,13 @@ final class RegionChanged extends GameEvent {
 /// application can open a battle without the trigger firing every frame. Only
 /// plain identifiers cross the boundary; the encounter content is resolved by
 /// the application through the combat registry.
+final class ItemCollected extends GameEvent {
+  const ItemCollected({required this.pickupId, required this.itemId});
+
+  final String pickupId;
+  final String itemId;
+}
+
 final class EnemyEncounterTriggered extends GameEvent {
   const EnemyEncounterTriggered({
     required this.placementId,

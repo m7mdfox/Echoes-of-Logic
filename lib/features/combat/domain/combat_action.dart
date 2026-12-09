@@ -35,7 +35,8 @@ final class UseSkillAction extends CombatAction {
 /// The controller resolves the inventory effect before constructing the
 /// action, keeping the combat engine independent of the inventory feature.
 final class UseItemAction extends CombatAction {
-  UseItemAction(String itemId, {this.healAmount = 0}) : itemId = itemId.trim() {
+  UseItemAction(String itemId, {this.healAmount = 0, this.restoreStamina = 0})
+    : itemId = itemId.trim() {
     if (this.itemId.isEmpty) {
       throw ArgumentError.value(itemId, 'itemId', 'must not be empty');
     }
@@ -46,10 +47,18 @@ final class UseItemAction extends CombatAction {
         'must not be negative',
       );
     }
+    if (restoreStamina < 0) {
+      throw ArgumentError.value(
+        restoreStamina,
+        'restoreStamina',
+        'must not be negative',
+      );
+    }
   }
 
   final String itemId;
   final int healAmount;
+  final int restoreStamina;
 }
 
 /// Offer mercy, increasing the enemy's Spare progress.

@@ -30,7 +30,7 @@ void main() {
     DateTime? updatedAtUtc,
   }) {
     return GameSaveSnapshot(
-      schemaVersion: 4,
+      schemaVersion: 5,
       slotId: slotId,
       regionId: regionId,
       playerX: playerX,
@@ -129,7 +129,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 4, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 5, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -140,7 +140,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 4, 0],
+      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 5, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -151,7 +151,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 4, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 5, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -189,7 +189,7 @@ void main() {
           variables: <Variable<Object>>[Variable.withString('primary')],
         )
         .get();
-    expect(rows.single.read<int>('schema_version'), 4);
+    expect(rows.single.read<int>('schema_version'), 5);
     expect(rows.single.read<String>('quests_json'), '[]');
     expect(rows.single.read<String>('defeated_enemies_json'), '[]');
   });

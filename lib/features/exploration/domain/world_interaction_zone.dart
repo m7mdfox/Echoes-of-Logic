@@ -10,7 +10,8 @@ import 'world_point.dart';
 ///
 /// - a dialogue zone opens a dialogue sequence ([dialogueId]); or
 /// - a scene zone changes world ([targetRegionId] and [targetEntryPoint]), for
-///   example a shop door or an interior exit mat.
+///   example a shop door or an interior exit mat; or
+/// - a pickup zone collects an item ([itemId]).
 ///
 /// The type is pure Dart and carries no rendering or engine dependency.
 final class WorldInteractionZone {
@@ -25,6 +26,7 @@ final class WorldInteractionZone {
        promptLabel = promptLabel.trim(),
        targetRegionId = null,
        targetEntryPoint = null,
+       itemId = null,
        facing = WorldNpcFacing.down {
     _validateIdentity(this.id, promptLabel);
     if (this.dialogueId!.isEmpty) {
@@ -46,7 +48,8 @@ final class WorldInteractionZone {
   }) : id = id.trim(),
        dialogueId = null,
        promptLabel = promptLabel.trim(),
-       targetRegionId = targetRegionId.trim() {
+       targetRegionId = targetRegionId.trim(),
+       itemId = null {
     _validateIdentity(this.id, promptLabel);
     if (this.targetRegionId!.isEmpty) {
       throw ArgumentError.value(
@@ -62,6 +65,25 @@ final class WorldInteractionZone {
         'targetEntryPoint',
         'must be finite',
       );
+    }
+  }
+
+  /// Creates a zone that collects [itemId] when activated.
+  WorldInteractionZone.pickup({
+    required String id,
+    required this.bounds,
+    required String itemId,
+    required String promptLabel,
+  }) : id = id.trim(),
+       dialogueId = null,
+       promptLabel = promptLabel.trim(),
+       targetRegionId = null,
+       targetEntryPoint = null,
+       itemId = itemId.trim(),
+       facing = WorldNpcFacing.down {
+    _validateIdentity(this.id, promptLabel);
+    if (this.itemId!.isEmpty) {
+      throw ArgumentError.value(itemId, 'itemId', 'must not be empty');
     }
   }
 
@@ -102,13 +124,19 @@ final class WorldInteractionZone {
   /// `null` for a dialogue zone.
   final WorldPoint? targetEntryPoint;
 
+  /// Item collected by a pickup zone, or `null` for other zone kinds.
+  final String? itemId;
+
   /// Direction the player faces after arriving in [targetRegionId].
   ///
-  /// Only meaningful for scene zones; dialogue zones keep the default.
+  /// Only meaningful for scene zones; other zones keep the default.
   final WorldNpcFacing facing;
 
   /// Whether activating this zone changes the active world.
   bool get isSceneTransition => targetRegionId != null;
+
+  /// Whether activating this zone collects an item.
+  bool get isPickup => itemId != null;
 
   /// Whether [point] lies inside or on the edge of this zone.
   bool contains(WorldPoint point) => bounds.contains(point);

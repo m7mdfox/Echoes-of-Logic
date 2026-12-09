@@ -287,10 +287,13 @@ final class CombatEngine {
   }
 
   CombatState _useItem(CombatState state, UseItemAction action) {
-    final player = state.playerStats.restoreHealth(action.healAmount);
+    final player = action.restoreStamina > 0
+        ? state.playerStats.restoreStamina(action.restoreStamina)
+        : state.playerStats.restoreHealth(action.healAmount);
+    final recovered = action.restoreStamina > 0 ? 'Stamina' : 'HP';
     return state.copyWith(
       playerStats: player,
-      statusMessage: 'You use ${action.itemId} and recover HP.',
+      statusMessage: 'You use ${action.itemId} and recover $recovered.',
     );
   }
 

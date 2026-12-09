@@ -4,6 +4,7 @@ import '../../../app/providers/game_providers.dart';
 import '../../../core/commands/movement_gate.dart';
 import '../domain/inventory_item.dart';
 import '../domain/inventory_stack.dart';
+import '../domain/item_definition.dart';
 import '../domain/item_effect.dart';
 
 /// Immutable snapshot of what the player carries and what the UI is showing.
@@ -15,7 +16,14 @@ final class InventoryState {
     List<InventoryStack> stacks = const <InventoryStack>[],
     this.selectedItemId,
     this.isOpen = false,
-  }) : stacks = List<InventoryStack>.unmodifiable(stacks);
+    this.coins = defaultCoins,
+  }) : stacks = List<InventoryStack>.unmodifiable(stacks) {
+    if (coins < 0) {
+      throw ArgumentError.value(coins, 'coins', 'must not be negative');
+    }
+  }
+
+  static const int defaultCoins = 30;
 
   /// Carried stacks in acquisition order; never contains a stack twice.
   final List<InventoryStack> stacks;
@@ -25,6 +33,12 @@ final class InventoryState {
 
   /// Whether the inventory overlay is open.
   final bool isOpen;
+
+  /// Player currency. It is never negative.
+  final int coins;
+
+  bool contains(String itemId) =>
+      stacks.any((stack) => stack.item.id == itemId);
 
   /// Whether the player carries nothing.
   bool get isEmpty => stacks.isEmpty;
@@ -55,6 +69,7 @@ final class InventoryState {
     String? selectedItemId,
     bool clearSelection = false,
     bool? isOpen,
+    int? coins,
   }) {
     return InventoryState(
       stacks: stacks ?? this.stacks,
@@ -62,6 +77,7 @@ final class InventoryState {
           ? null
           : (selectedItemId ?? this.selectedItemId),
       isOpen: isOpen ?? this.isOpen,
+      coins: coins ?? this.coins,
     );
   }
 }
@@ -123,7 +139,7 @@ final class InventoryController extends Notifier<InventoryState> {
   /// Duplicate item ids are rejected so [InventoryState]'s uniqueness invariant
   /// holds. The current selection is kept when it is still carried, otherwise
   /// the first restored stack is selected (or nothing when the bag is empty).
-  void replaceAll(Iterable<InventoryStack> stacks) {
+  void replaceAll(Iterable<InventoryStack> stacks, {int? coins}) {
     final updated = List<InventoryStack>.of(stacks);
     final ids = <String>{};
     for (final stack in updated) {
@@ -144,7 +160,35 @@ final class InventoryController extends Notifier<InventoryState> {
       stacks: updated,
       selectedItemId: nextSelection,
       clearSelection: nextSelection == null,
+      coins: coins,
     );
+  }
+
+  /// Clears the bag and restores the new-game coin balance.
+  void reset() {
+    state = InventoryState();
+  }
+
+  /// Deducts [amount] coins, or returns `false` when funds are insufficient.
+  bool spendCoins(int amount) {
+    if (amount < 0) {
+      throw ArgumentError.value(amount, 'amount', 'must not be negative');
+    }
+    if (state.coins < amount) {
+      return false;
+    }
+    state = state.copyWith(coins: state.coins - amount);
+    return true;
+  }
+
+  /// Buys one [definition] when the player can afford it.
+  bool purchase(ItemDefinition definition) {
+    if (definition.price <= 0 || state.coins < definition.price) {
+      return false;
+    }
+    state = state.copyWith(coins: state.coins - definition.price);
+    add(definition.toInventoryItem());
+    return true;
   }
 
   /// Selects the stack with [itemId], or clears the selection when `null`.

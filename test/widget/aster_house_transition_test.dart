@@ -103,6 +103,7 @@ void main() {
         worldDefinition: village,
         npcResources: <String, CharacterAnimationResources>{
           'guardian': guardianResources!,
+          'aster': guardianResources,
         },
         sceneLoader: loader,
         sceneLinks: pathmereSceneLinks,

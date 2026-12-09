@@ -121,13 +121,19 @@ final class CombatController extends Notifier<CombatState?> {
     final inventory = ref.read(inventoryControllerProvider.notifier);
     inventory.select(itemId);
     final effect = inventory.consumeSelected();
-    if (effect is! RestoreHealthEffect) {
+    if (effect is RestoreHealthEffect) {
+      state = _engine.applyPlayerAction(
+        current,
+        UseItemAction(itemId, healAmount: effect.amount),
+      );
       return;
     }
-    state = _engine.applyPlayerAction(
-      current,
-      UseItemAction(itemId, healAmount: effect.amount),
-    );
+    if (effect is RestoreStaminaEffect) {
+      state = _engine.applyPlayerAction(
+        current,
+        UseItemAction(itemId, restoreStamina: effect.amount),
+      );
+    }
   }
 
   /// Accepts the result of the Flame dodge-box run.

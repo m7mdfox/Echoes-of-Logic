@@ -25,7 +25,7 @@ void main() {
     expect(find.byKey(const Key('overworld-hud')), findsOneWidget);
     expect(find.byKey(const Key('hud-objective')), findsOneWidget);
     expect(find.text('Pathmere — Explore the village'), findsOneWidget);
-    expect(find.byKey(const Key('inventory-button')), findsOneWidget);
+    expect(find.byKey(const Key('hud-inventory-button')), findsOneWidget);
     expect(find.text('INVENTORY'), findsOneWidget);
   });
 
@@ -70,7 +70,7 @@ void main() {
 
     expect(find.byKey(const Key('overworld-hud')), findsOneWidget);
     expect(find.byKey(const Key('hud-objective')), findsNothing);
-    expect(find.byKey(const Key('inventory-button')), findsOneWidget);
+    expect(find.byKey(const Key('hud-inventory-button')), findsOneWidget);
   });
 
   testWidgets('prefers the active quest objective over the authored one', (
@@ -121,7 +121,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const Key('inventory-button')));
+    await tester.tap(find.byKey(const Key('hud-inventory-button')));
     await tester.pump();
 
     expect(taps, 1);

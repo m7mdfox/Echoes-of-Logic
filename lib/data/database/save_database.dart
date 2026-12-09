@@ -60,6 +60,8 @@ CREATE TABLE $saveSlotsTable (
   items_json TEXT NOT NULL,
   quests_json TEXT NOT NULL,
   defeated_enemies_json TEXT NOT NULL DEFAULT '[]',
+  coins INTEGER NOT NULL DEFAULT 30,
+  collected_pickups_json TEXT NOT NULL DEFAULT '[]',
   schema_version INTEGER NOT NULL,
   updated_at_utc INTEGER NOT NULL
 )
@@ -117,6 +119,22 @@ CREATE TABLE IF NOT EXISTS $offlineSyncQueueTable (
         await migrator.database.customStatement(
           'UPDATE $saveSlotsTable SET schema_version = 4, '
           'defeated_enemies_json = \'[]\'',
+        );
+      }
+      if (from < 5) {
+        // Revision 5 adds currency and collected item pickups. Legacy rows
+        // start with the new-game coin balance and no collected pickups.
+        await migrator.database.customStatement(
+          'ALTER TABLE $saveSlotsTable ADD COLUMN coins INTEGER '
+          'NOT NULL DEFAULT 30',
+        );
+        await migrator.database.customStatement(
+          'ALTER TABLE $saveSlotsTable ADD COLUMN collected_pickups_json '
+          'TEXT NOT NULL DEFAULT \'[]\'',
+        );
+        await migrator.database.customStatement(
+          'UPDATE $saveSlotsTable SET schema_version = 5, coins = 30, '
+          'collected_pickups_json = \'[]\'',
         );
       }
     },

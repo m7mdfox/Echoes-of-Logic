@@ -244,6 +244,16 @@
       },
       "facing": "down",
       "displayHeight": 64
+    },
+    {
+      "id": "pathmere_trader",
+      "characterId": "aster",
+      "position": {
+        "x": 720,
+        "y": 250
+      },
+      "facing": "down",
+      "displayHeight": 64
     }
   ],
   "interactionZones": [
@@ -332,6 +342,28 @@
       },
       "dialogueId": "guardian_intro",
       "promptLabel": "Talk"
+    },
+    {
+      "id": "pathmere_trader_shop",
+      "bounds": {
+        "left": 688,
+        "top": 276,
+        "width": 64,
+        "height": 42
+      },
+      "dialogueId": "pathmere_trader_intro",
+      "promptLabel": "Trade"
+    },
+    {
+      "id": "village_1_logic_tonic",
+      "bounds": {
+        "left": 710,
+        "top": 130,
+        "width": 40,
+        "height": 40
+      },
+      "itemId": "logic_tonic",
+      "promptLabel": "Collect"
     }
   ],
   "backgroundImageAsset": "assets/maps/regions/pathmere/Village_1.png"

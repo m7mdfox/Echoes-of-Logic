@@ -56,6 +56,7 @@ final class WorldDefinitionJsonCodec {
     'targetRegionId',
     'targetEntryPoint',
     'targetFacing',
+    'itemId',
   ];
   static const List<String> _zoneEntryPointFields = <String>['x', 'y'];
   static const List<String> _interactionBoundsFields = <String>[
@@ -223,16 +224,37 @@ final class WorldDefinitionJsonCodec {
           map.containsKey('targetRegionId') ||
           map.containsKey('targetEntryPoint') ||
           map.containsKey('targetFacing');
-      if (hasDialogue == hasTarget) {
+      final hasPickup = map.containsKey('itemId');
+      final destinationCount = [
+        hasDialogue,
+        hasTarget,
+        hasPickup,
+      ].where((value) => value).length;
+      if (destinationCount != 1) {
         throw ContentFailure(
-          hasDialogue
-              ? '$itemPath: must not declare both "dialogueId" and a scene target'
-              : '$itemPath: must declare either "dialogueId" or "targetRegionId"',
-          code: hasDialogue ? 'ambiguous_zone_target' : 'missing_zone_target',
+          destinationCount == 0
+              ? '$itemPath: must declare either "dialogueId" or '
+                    '"targetRegionId"'
+              : '$itemPath: must declare exactly one of "dialogueId", '
+                    '"targetRegionId" or "itemId"',
+          code: destinationCount == 0
+              ? 'missing_zone_target'
+              : 'ambiguous_zone_target',
         );
       }
 
       try {
+        if (hasPickup) {
+          zones.add(
+            WorldInteractionZone.pickup(
+              id: id,
+              bounds: bounds,
+              itemId: readJsonString(map, 'itemId', itemPath),
+              promptLabel: promptLabel,
+            ),
+          );
+          continue;
+        }
         if (hasDialogue) {
           zones.add(
             WorldInteractionZone(

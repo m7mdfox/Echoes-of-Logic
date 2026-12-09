@@ -21,6 +21,7 @@ import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
 import 'components/guardian_component.dart';
+import 'components/item_pickup_component.dart';
 import 'components/npc_component.dart';
 import 'components/overworld_enemy_component.dart';
 import 'components/player_component.dart';
@@ -63,6 +64,7 @@ class EchoesGame extends FlameGame {
     List<SceneEdgeLink> sceneLinks = const <SceneEdgeLink>[],
     WorldPoint? initialPlayerPosition,
     Iterable<String> initialDefeatedEnemyIds = const <String>[],
+    Iterable<String> initialCollectedPickupIds = const <String>[],
   }) : _eventBus = eventBus,
        _commandBus = commandBus,
        _playerMovement = playerMovement,
@@ -78,10 +80,13 @@ class EchoesGame extends FlameGame {
        _sceneLoader = sceneLoader,
        _sceneLinks = List<SceneEdgeLink>.unmodifiable(sceneLinks) {
     _configureGeometry(_worldDefinition);
-    _rebuildInteractionTracker();
     _defeatedPlacementIds.addAll(
       initialDefeatedEnemyIds.where((id) => id.trim().isNotEmpty),
     );
+    _collectedPickupIds.addAll(
+      initialCollectedPickupIds.where((id) => id.trim().isNotEmpty),
+    );
+    _rebuildInteractionTracker();
   }
 
   static const double _cameraZoom = 2;
@@ -126,6 +131,13 @@ class EchoesGame extends FlameGame {
   late InteractionProximityTracker _interactionTracker;
   final List<NpcComponent> _npcs = <NpcComponent>[];
   final List<OverworldEnemyComponent> _enemies = <OverworldEnemyComponent>[];
+  final List<ItemPickupComponent> _pickups = <ItemPickupComponent>[];
+
+  /// Pickup ids collected in this session or restored from a save.
+  final Set<String> _collectedPickupIds = <String>{};
+
+  Set<String> get collectedPickupIds =>
+      Set<String>.unmodifiable(_collectedPickupIds);
 
   /// Placements already removed, by placement id. Seeded from a restore and
   /// kept across scene swaps so defeated enemies stay gone.
@@ -256,6 +268,7 @@ class EchoesGame extends FlameGame {
 
       _spawnNpcs();
       _spawnEnemies();
+      _spawnPickups();
 
       camera.viewfinder.zoom = _cameraZoom;
       camera.follow(player, snap: true);
@@ -330,6 +343,7 @@ class EchoesGame extends FlameGame {
           dialogueId: current.dialogueId,
           targetRegionId: current.targetRegionId,
           promptLabel: current.promptLabel,
+          itemId: current.itemId,
         ),
       );
     } else if (previous != null) {
@@ -445,6 +459,10 @@ class EchoesGame extends FlameGame {
       npc.removeFromParent();
     }
     _npcs.clear();
+    for (final pickup in _pickups) {
+      pickup.removeFromParent();
+    }
+    _pickups.clear();
     for (final obstacle in _solidObstacles) {
       obstacle.removeFromParent();
     }
@@ -460,6 +478,7 @@ class EchoesGame extends FlameGame {
     _mountWorldArt();
     _spawnNpcs();
     _spawnEnemies();
+    _spawnPickups();
     _attachCameraClamp();
 
     // The player and companion components are reused, so animations and input
@@ -556,8 +575,59 @@ class EchoesGame extends FlameGame {
   /// region's interaction zones become live as soon as it is installed.
   void _rebuildInteractionTracker() {
     _interactionTracker = InteractionProximityTracker(
-      zones: _worldDefinition.interactionZones,
+      zones: _worldDefinition.interactionZones.where(
+        (zone) => !zone.isPickup || !_collectedPickupIds.contains(zone.id),
+      ),
     );
+  }
+
+  /// Mounts glowing markers for uncollected pickup zones in the active world.
+  void _spawnPickups() {
+    for (final pickup in _pickups) {
+      pickup.removeFromParent();
+    }
+    _pickups.clear();
+    for (final zone in _worldDefinition.interactionZones) {
+      if (!zone.isPickup || _collectedPickupIds.contains(zone.id)) {
+        continue;
+      }
+      final pickup = ItemPickupComponent(
+        pickupId: zone.id,
+        position: Vector2(zone.bounds.center.x, zone.bounds.center.y),
+      );
+      _pickups.add(pickup);
+      world.add(pickup);
+    }
+  }
+
+  /// Removes a collected pickup, rewires proximity and reports the reward.
+  void _collectPickup(String pickupId) {
+    if (!_collectedPickupIds.add(pickupId)) {
+      return;
+    }
+    ItemPickupComponent? collected;
+    for (final pickup in _pickups) {
+      if (pickup.pickupId == pickupId) {
+        collected = pickup;
+        break;
+      }
+    }
+    if (collected != null) {
+      _pickups.remove(collected);
+      collected.removeFromParent();
+    }
+    String? itemId;
+    for (final zone in _worldDefinition.interactionZones) {
+      if (zone.id == pickupId) {
+        itemId = zone.itemId;
+        break;
+      }
+    }
+    _eventBus.emit(InteractionUnavailable(triggerId: pickupId));
+    _rebuildInteractionTracker();
+    if (itemId != null) {
+      _eventBus.emit(ItemCollected(pickupId: pickupId, itemId: itemId));
+    }
   }
 
   /// Spawns one component per authored NPC placement in the active world.
@@ -783,6 +853,10 @@ class EchoesGame extends FlameGame {
     }
     if (command is ActivateInteractionZone) {
       _activateInteractionZone(command.triggerId);
+      return;
+    }
+    if (command is CollectItemPickup) {
+      _collectPickup(command.pickupId);
       return;
     }
     if (command is ResolveOverworldEnemy) {

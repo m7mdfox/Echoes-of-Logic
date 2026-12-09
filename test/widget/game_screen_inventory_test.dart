@@ -70,7 +70,7 @@ void main() {
 
     expect(find.byKey(const Key('overworld-hud')), findsOneWidget);
     expect(find.text('Pathmere — Explore the village'), findsOneWidget);
-    expect(find.byKey(const Key('inventory-button')), findsOneWidget);
+    expect(find.byKey(const Key('hud-inventory-button')), findsOneWidget);
 
     eventBus.emit(
       const InteractionAvailable(
@@ -82,7 +82,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('interact-button')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('inventory-button')));
+    await tester.tap(find.byKey(const Key('hud-inventory-button')));
     await tester.pump();
     await tester.pump();
 

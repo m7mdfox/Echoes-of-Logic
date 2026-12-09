@@ -76,6 +76,8 @@ abstract final class SaveEnvelopeCodec {
           },
       ],
       'defeatedEnemyIds': snapshot.defeatedEnemyIds,
+      'coins': snapshot.coins,
+      'collectedPickupIds': snapshot.collectedPickupIds,
     };
     final plainBytes = utf8.encode(jsonEncode(payload));
     final keyBytes = utf8.encode(key);
@@ -141,6 +143,10 @@ abstract final class SaveEnvelopeCodec {
         (json['defeatedEnemyIds'] as List<dynamic>? ?? const <dynamic>[])
             .map((entry) => entry as String)
             .toList(growable: false);
+    final collectedPickupIds =
+        (json['collectedPickupIds'] as List<dynamic>? ?? const <dynamic>[])
+            .map((entry) => entry as String)
+            .toList(growable: false);
     return GameSaveSnapshot(
       schemaVersion: (json['schemaVersion'] as num).toInt(),
       slotId: json['slotId'] as String,
@@ -150,6 +156,8 @@ abstract final class SaveEnvelopeCodec {
       inventoryItems: items,
       quests: quests,
       defeatedEnemyIds: defeatedEnemyIds,
+      coins: (json['coins'] as num?)?.toInt() ?? 30,
+      collectedPickupIds: collectedPickupIds,
       updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String).toUtc(),
     );
   }

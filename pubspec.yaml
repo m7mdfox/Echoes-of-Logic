@@ -76,6 +76,7 @@ flutter:
     - assets/game_data/characters/
     - assets/game_data/dialogues/
     - assets/game_data/enemies/
+    - assets/game_data/items/
     - assets/game_data/quests/
     - assets/images/characters/protagonist/animations/body/idle/
     - assets/images/characters/protagonist/animations/body/walk/

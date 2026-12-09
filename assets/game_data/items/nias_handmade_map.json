@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "nias_handmade_map",
+  "name": "Nia's Handmade Map",
+  "category": "key_item",
+  "price": 0,
+  "healHp": 0,
+  "restoreStamina": 0,
+  "description": "A crayon-drawn map of Pathmere and places Nia visited with her parents."
+}
