@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,8 +33,10 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
     text: 'pathmere_village_1',
   );
   final _postBodyController = TextEditingController();
+  final _serverUrlController = TextEditingController();
 
   bool _createAccount = false;
+  bool _serverUrlExpanded = false;
   bool _isChildAccount = false;
   bool _parentalConsentGranted = false;
   String? _authError;
@@ -44,6 +47,7 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
   void initState() {
     super.initState();
     _tabs = TabController(length: 3, vsync: this);
+    _serverUrlController.text = ref.read(backendBaseUrlProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(ref.read(communityHubControllerProvider.notifier).loadPosts());
@@ -59,6 +63,7 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
     _postTitleController.dispose();
     _postRegionController.dispose();
     _postBodyController.dispose();
+    _serverUrlController.dispose();
     super.dispose();
   }
 
@@ -98,6 +103,18 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
     } catch (error) {
       setState(() => _authError = _messageFor(error));
     }
+  }
+
+  void _applyServerUrl(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    ref.read(backendBaseUrlProvider.notifier).setUrl(trimmed);
+    _serverUrlController.text = trimmed;
+    _serverUrlController.selection = TextSelection.fromPosition(
+      TextPosition(offset: _serverUrlController.text.length),
+    );
   }
 
   Future<void> _syncNow() async {
@@ -175,69 +192,136 @@ class _OnlineHubScreenState extends ConsumerState<OnlineHubScreen>
           ],
         ),
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: <Color>[Color(0xFF0D1321), Color(0xFF151E32)],
-          ),
-        ),
-        child: TabBarView(
-          controller: _tabs,
-          children: <Widget>[
-            _AccountSection(
-              session: session,
-              createAccount: _createAccount,
-              isChildAccount: _isChildAccount,
-              parentalConsentGranted: _parentalConsentGranted,
-              usernameController: _usernameController,
-              passwordController: _passwordController,
-              parentEmailController: _parentEmailController,
-              authError: _authError,
-              onCreateAccountChanged: (value) =>
-                  setState(() => _createAccount = value),
-              onChildAccountChanged: (value) =>
-                  setState(() => _isChildAccount = value),
-              onConsentChanged: (value) =>
-                  setState(() => _parentalConsentGranted = value),
-              onSubmit: _submitAuth,
-              onGrantConsent: _grantConsent,
-              onSignOut: () =>
-                  ref.read(authControllerProvider.notifier).logout(),
-            ),
-            _CloudSyncSection(
-              pendingCount: cloudState.pendingCount,
-              lastSyncedAtUtc: cloudState.lastSyncedAtUtc,
-              lastError: cloudState.lastError,
-              isSyncing: cloudState.isSyncing,
-              message: _cloudMessage,
-              onSyncNow: _syncNow,
-              onRestore: _restoreCloud,
-            ),
-            _CommunitySection(
-              state: communityState,
-              regionFilter: _communityRegionFilter,
-              titleController: _postTitleController,
-              regionController: _postRegionController,
-              bodyController: _postBodyController,
-              onFilterChanged: (region) {
-                setState(() => _communityRegionFilter = region);
-                unawaited(
-                  ref
-                      .read(communityHubControllerProvider.notifier)
-                      .loadPosts(regionId: region),
-                );
-              },
-              onRefresh: () => unawaited(
-                ref
-                    .read(communityHubControllerProvider.notifier)
-                    .loadPosts(regionId: _communityRegionFilter),
+      body: Stack(
+        children: <Widget>[
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[Color(0xFF0D1321), Color(0xFF151E32)],
               ),
-              onSubmit: _submitPost,
             ),
-          ],
-        ),
+            child: TabBarView(
+              controller: _tabs,
+              children: <Widget>[
+                _AccountSection(
+                  session: session,
+                  createAccount: _createAccount,
+                  isChildAccount: _isChildAccount,
+                  parentalConsentGranted: _parentalConsentGranted,
+                  usernameController: _usernameController,
+                  passwordController: _passwordController,
+                  parentEmailController: _parentEmailController,
+                  authError: _authError,
+                  onCreateAccountChanged: (value) =>
+                      setState(() => _createAccount = value),
+                  onChildAccountChanged: (value) =>
+                      setState(() => _isChildAccount = value),
+                  onConsentChanged: (value) =>
+                      setState(() => _parentalConsentGranted = value),
+                  onSubmit: _submitAuth,
+                  onGrantConsent: _grantConsent,
+                  onSignOut: () =>
+                      ref.read(authControllerProvider.notifier).logout(),
+                ),
+                _CloudSyncSection(
+                  pendingCount: cloudState.pendingCount,
+                  lastSyncedAtUtc: cloudState.lastSyncedAtUtc,
+                  lastError: cloudState.lastError,
+                  isSyncing: cloudState.isSyncing,
+                  message: _cloudMessage,
+                  onSyncNow: _syncNow,
+                  onRestore: _restoreCloud,
+                ),
+                _CommunitySection(
+                  state: communityState,
+                  regionFilter: _communityRegionFilter,
+                  titleController: _postTitleController,
+                  regionController: _postRegionController,
+                  bodyController: _postBodyController,
+                  onFilterChanged: (region) {
+                    setState(() => _communityRegionFilter = region);
+                    unawaited(
+                      ref
+                          .read(communityHubControllerProvider.notifier)
+                          .loadPosts(regionId: region),
+                    );
+                  },
+                  onRefresh: () => unawaited(
+                    ref
+                        .read(communityHubControllerProvider.notifier)
+                        .loadPosts(regionId: _communityRegionFilter),
+                  ),
+                  onSubmit: _submitPost,
+                ),
+              ],
+            ),
+          ),
+          if (kDebugMode)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Card(
+                margin: const EdgeInsets.all(8),
+                child: ExpansionTile(
+                  key: const Key('online-server-url-tile'),
+                  initiallyExpanded: _serverUrlExpanded,
+                  onExpansionChanged: (expanded) =>
+                      setState(() => _serverUrlExpanded = expanded),
+                  title: const Text('Server Endpoint'),
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Wrap(
+                            spacing: 8,
+                            children: <Widget>[
+                              ActionChip(
+                                label: const Text('Cloud HTTPS'),
+                                onPressed: () => _applyServerUrl(
+                                  'https://16-171-136-128.sslip.io',
+                                ),
+                              ),
+                              ActionChip(
+                                label: const Text('ADB Localhost'),
+                                onPressed: () =>
+                                    _applyServerUrl('http://localhost:8080'),
+                              ),
+                              ActionChip(
+                                label: const Text('Emulator'),
+                                onPressed: () =>
+                                    _applyServerUrl('http://10.0.2.2:8080'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            key: const Key('online-server-url-field'),
+                            controller: _serverUrlController,
+                            decoration: const InputDecoration(
+                              labelText: 'Server Endpoint',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            key: const Key('online-server-url-apply-button'),
+                            onPressed: () =>
+                                _applyServerUrl(_serverUrlController.text),
+                            child: const Text('Apply'),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -307,7 +391,7 @@ class _AccountSection extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 64, 16, 16),
       children: <Widget>[
         SegmentedButton<bool>(
           segments: const <ButtonSegment<bool>>[
@@ -395,7 +479,7 @@ class _CloudSyncSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 64, 16, 16),
       children: <Widget>[
         Text('Pending sync items: $pendingCount'),
         Text(

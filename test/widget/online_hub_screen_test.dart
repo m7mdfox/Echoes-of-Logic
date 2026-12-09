@@ -337,4 +337,44 @@ void main() {
 
     expect(find.text('Clean tip'), findsOneWidget);
   });
+
+  testWidgets('updates backend base URL at runtime', (tester) async {
+    final online = FakeOnlineRepository();
+    final setup = harness(online: online);
+
+    await tester.pumpWidget(setup.widget);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('home-online-hub-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      setup.container.read(backendBaseUrlProvider),
+      'https://16-171-136-128.sslip.io',
+    );
+    expect(find.text('Server Endpoint'), findsOneWidget);
+
+    await tester.tap(find.text('Server Endpoint'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('ADB Localhost'));
+    await tester.pumpAndSettle();
+
+    expect(
+      setup.container.read(backendBaseUrlProvider),
+      'http://localhost:8080',
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('online-server-url-field')),
+      'http://192.168.1.5:8080',
+    );
+    await tester.tap(find.byKey(const Key('online-server-url-apply-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      setup.container.read(backendBaseUrlProvider),
+      'http://192.168.1.5:8080',
+    );
+  });
 }

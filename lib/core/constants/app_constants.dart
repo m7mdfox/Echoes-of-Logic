@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Application-wide, non-localised constants.
 abstract final class AppConstants {
   static const String appName = 'Echoes of Logic';
@@ -46,15 +44,13 @@ abstract final class AppConstants {
 
   /// Default base URL for the Echoes of Logic cloud backend.
   ///
-  /// Android emulators cannot reach the host machine through `localhost`, so
-  /// they default to `10.0.2.2`. Desktop, web and tests keep `localhost`.
+  /// A live HTTPS tunnel is the default so physical devices can reach the
+  /// backend without a local server. `--dart-define=BACKEND_BASE_URL=...`
+  /// still overrides this value, and the Online Hub can switch URLs at runtime.
   static String get defaultBackendBaseUrl {
     if (_configuredBackendBaseUrl.isNotEmpty) {
       return _configuredBackendBaseUrl;
     }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8080';
-    }
-    return 'http://localhost:8080';
+    return 'https://16-171-136-128.sslip.io';
   }
 }

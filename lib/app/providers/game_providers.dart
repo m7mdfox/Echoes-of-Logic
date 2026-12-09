@@ -97,9 +97,33 @@ final saveRepositoryProvider = Provider<SaveRepository>(
   (ref) => DriftSaveRepository(ref.watch(saveDatabaseProvider)),
 );
 
+/// Runtime-selectable base URL for the cloud backend.
+///
+/// Defaults to [AppConstants.defaultBackendBaseUrl]. The Online Hub updates
+/// this at runtime so a physical device can point at a LAN host without a
+/// rebuild.
+final backendBaseUrlProvider = NotifierProvider<BackendBaseUrl, String>(
+  BackendBaseUrl.new,
+);
+
+class BackendBaseUrl extends Notifier<String> {
+  @override
+  String build() => AppConstants.defaultBackendBaseUrl;
+
+  void setUrl(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isNotEmpty) {
+      state = trimmed;
+    }
+  }
+}
+
 /// Cloud backend repository.
+///
+/// Rebuilt whenever [backendBaseUrlProvider] changes, so a runtime URL switch
+/// takes effect for the next request.
 final onlineRepositoryProvider = Provider<OnlineRepository>(
-  (ref) => HttpOnlineRepository(baseUrl: AppConstants.defaultBackendBaseUrl),
+  (ref) => HttpOnlineRepository(baseUrl: ref.watch(backendBaseUrlProvider)),
 );
 
 /// Offline sync queue backed by Drift.
