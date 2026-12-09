@@ -5,7 +5,11 @@ echoes_of_logic/
 ├── backend/
 │   ├── bin/
 │   ├── lib/src/
+│   │   └── storage/
+│   │       ├── postgres_backend_stores.dart
+│   │       └── s3_save_archive_store.dart
 │   ├── test/
+│   │   └── s3_sigv4_test.dart
 │   ├── Dockerfile
 │   └── docker-compose.yml
 ├── infra/aws/
@@ -28,6 +32,7 @@ echoes_of_logic/
 │   └── game_data/
 │       ├── characters/
 │       ├── dialogues/
+│       │   └── axiom_warden_intro.json
 │       ├── enemies/                       (reserved)
 │       ├── items/                         (reserved)
 │       ├── abilities/                     (reserved)
@@ -39,11 +44,14 @@ echoes_of_logic/
 │   ├── core/{commands,constants,crypto,errors,events,extensions,filters,utils}/
 │   ├── game/{camera,characters,collision,combat,components,effects,input,interaction,movement,scene,world}/
 │   ├── features/{characters,combat,dialogue,exploration,inventory,online,quests,save}/
+│   │   └── combat/domain/combat_act_definition.dart
 │   ├── features/{abilities,navigation_map,progression,puzzles,status_effects}/ (reserved)
 │   ├── data/{database,repositories,serialization,services}/
 │   ├── services/{assets,audio}/
 │   └── ui/{overlays,screens,theme,widgets}/
 ├── test/{unit,widget,support,integration}/
+│   ├── unit/boss_combat_test.dart
+│   └── widget/boss_encounter_test.dart
 ├── integration_test/
 ├── docs/{architecture,design,development}/
 │   └── design/chapter_1_story_brief.md
@@ -99,7 +107,7 @@ assets/
 | `game_data/enemies/` | Enemy definitions and stats |
 | `game_data/items/` | Item definitions |
 | `game_data/abilities/` | Ability definitions |
-| `game_data/dialogues/` | Dialogue sequences (welcome sign, `aster_intro`, `nia_intro`) |
+| `game_data/dialogues/` | Dialogue sequences (welcome sign, `aster_intro`, `nia_intro`, `axiom_warden_intro`) |
 | `game_data/quests/` | Quest definitions (`pathmere_chapter_1`) |
 | `game_data/puzzles/` | Puzzle definitions |
 
@@ -200,7 +208,7 @@ Populated roots:
 | `dialogue` | `DialogueSequence`, `DialogueRepository` and `DialogueController` |
 | `quests` | `QuestDefinition`, `QuestStep`, `QuestProgress`, `QuestStatus`, `QuestRepository` and `QuestController` |
 | `inventory` | `ItemEffect`, `InventoryItem`, `InventoryStack`, `ItemCatalog` and `InventoryController` |
-| `combat` | `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, `CombatEngine`, `DodgeSimulation`, the `debugCorruptedNodeEncounter` fixture, `encounterForEnemyId` (registry) and `CombatController` |
+| `combat` | `CombatantStats`, `CombatPhase`, `CombatAction`, `CombatSkillDefinition`, `CombatActDefinition`, `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, `CombatEngine`, `DodgeSimulation`, the `debugCorruptedNodeEncounter` fixture, `pathmereBoss` with its three ACT choices, `encounterForEnemyId` (registry) and `CombatController` |
 | `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository` and `SaveController` |
 | `online` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
 
@@ -255,21 +263,24 @@ Flutter presentation shared by features.
 
 ## `test/`
 
-- `unit/` — 65 files: domain rules, codecs, repositories, controllers, buses,
-  the Drift save repository, combat/dodge rules, enemy placement and encounter
-  registry, and pure game helpers.
-- `widget/` — 31 files: screens and widgets with Riverpod overrides, including
+- `unit/` — 76 files: domain rules, codecs, repositories, controllers, buses,
+  the Drift save repository, combat/dodge rules, boss combat and ACT rules,
+  enemy placement and encounter registry, and pure game helpers, including
+  `boss_combat_test.dart`.
+- `widget/` — 38 files: screens and widgets with Riverpod overrides, including
   `battle_screen_test.dart`, `door_transition_test.dart`,
-  `scene_transition_test.dart`, `echoes_game_enemy_test.dart` and
-  `game_screen_encounter_test.dart`, which drive the real Pathmere content.
+  `scene_transition_test.dart`, `echoes_game_enemy_test.dart`,
+  `boss_encounter_test.dart` and `game_screen_encounter_test.dart`, which drive
+  the real Pathmere content.
 - `support/` — shared test helpers (`character_animation_test_support.dart`,
   `fake_save_repository.dart`).
 - `integration/` — reserved for app-level flows.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 636 Flutter tests across 231 formatted Dart files, plus 15
-backend tests, all passing (Phase 10). Drift tests open `SaveDatabase` on
+The suite runs 701 Flutter tests across 271 formatted Dart files, plus 17
+backend tests including `backend/test/s3_sigv4_test.dart`, all passing
+(Phase 12). Drift tests open `SaveDatabase` on
 `NativeDatabase.memory()`, so no file or platform channel is needed.
 
 ## `docs/`

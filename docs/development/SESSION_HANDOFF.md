@@ -1,33 +1,72 @@
 # Session Handoff
 
-Last updated: 2026-12-07 (Phase 10E — PostgreSQL/S3 adapters, AWS SCP constraints, verified hybrid backend runtime)
+Last updated: 2026-12-09 (Phase 12 — Axiom Warden boss, defeated-enemy save
+persistence, live AWS S3 archive)
 
 - Branch: `main`.
-- Latest commit: `f2f221fb02af82a82fffd889890300f1178e861b` — Phase 10C
-  (OnlineHubScreen for account/parental consent, cloud save sync, and PEGI-7
-  community).
-- Phase 10D work is uncommitted: documentation/constant sync only; no gameplay
-  or architecture code changed. Validation baseline: 636 Flutter tests + 15
-  backend tests.
+- Latest commit: `d657cca89b2a666adf5832e97bd86b25a1aec7fa` — Phase 12
+  implementation (`feat(quest,save): persist defeated enemies and add Axiom
+  Warden intro and Chapter 1 finale`).
+- Working tree: clean after the Phase 12 implementation commit. Documentation
+  and `phaseLabel` sync is the next commit.
+- Origin: local `main` is ahead of `origin/main`; nothing was pushed.
+- Validation baseline: 701 Flutter tests and 17 backend tests pass; format and
+  analyze are clean; `flutter build apk --debug` succeeds.
+- Live cloud save archive: `echoes-of-logic-bucket` in `eu-north-1`, verified
+  through the local backend. Android emulator host routing is `10.0.2.2:8080`.
 
-- Branch: `main`.
-- Latest commit: `540488a` — Phase 8B.3 (live interior and region HUD labels).
-  It sits on top of `e8d2b39` (Phase 8B.2, documentation only), `8d2c88d`
-  (Phase 8B.1, Bakery/Café/Sans Shop interiors), `52747c9` (Phase 8A.1),
-  `3ab6541` (Phase 7A.1) and the `75b15a2` merge bringing in `0cb882b`
-  (`updating map`) and `eb12f9b` (`fixed map`).
-- `0cb882b` is the commit that first added runtime region transitions and is
-  recorded here for the first time: `SceneEdgeLink`, `SceneFade` /
-  `SceneFadeOverlay`, `SceneLoader` / `AssetSceneLoader`, the engine's edge-exit
-  handling, both Pathmere scene links, the `Village_2.png` art with its 42
-  collision solids, the opening sequence, the menu video and the soundtrack.
-- Origin: no commits pushed in this session; local `main` is ahead of
-  `origin/main`.
-- Working tree: **modified and uncommitted** — Phase 10A.1 (pure-Dart cloud
-  backend service under `backend/` plus AWS Terraform blueprint under
-  `infra/aws/`; 15 backend tests passing, root Flutter untouched). Phase 9A.2
-  is committed as `445609b92b32a6fe6143ca2d3da6e8799d66a65d`. Nothing was
-  staged, committed or pushed by the agent.
+## Phase 12 handoff
+
+- **Boss encounter** — `pathmere_village_2` places `village_2_far_left_boss`
+  at `(-735, 0)`, resolving to `pathmere_boss` (**Axiom Warden**). The encounter
+  uses the five-pose `Boss.png` / `Boss.json` art (78x75 frames; `idle` frames
+  0-3, `cast` frame 4), 64 HP, 100 Spare, and patterns `axiom_sweep` and
+  `warden_converge`.
+- **ACT mechanic** — `CombatActDefinition` makes ACT authored content. Axiom
+  Warden offers `Analyze Axiom` (`analyze_axiom`), `Stabilize Core`
+  (`stabilize_core`) and `Reason` (`reason`), each worth 35 Spare. Three acts
+  reach the spare threshold; victory or a spare both end the encounter.
+- **Pre-boss dialogue** — `assets/game_data/dialogues/axiom_warden_intro.json`
+  is played through `DialogueController.openAndWait` before `BattleScreen`.
+  Turin warns about the corrupted western transit node and quotes the Warden's
+  routing error. Closing early re-arms the boss without starting a battle.
+- **Chapter 1 completion** — `pathmere_chapter_1.json` now has the fourth step
+  `defeat_axiom_warden` with objective “Stabilize or defeat the Axiom Warden at
+  West Pathmere”. A `victory` or `spared` result advances/completes it through
+  `QuestController`, so the HUD clears the objective.
+- **Defeated-enemy persistence** — `GameSaveSnapshot.defeatedEnemyIds` stores
+  resolved placement ids. `SaveController` writes sorted ids;
+  `DriftSaveRepository` reads/writes `defeated_enemies_json`; schema
+  `saveSchemaVersion = 4` adds the column through `onUpgrade`. The same ids are
+  in `SaveEnvelopeCodec` under `defeatedEnemyIds`. `EchoesGame` seeds
+  `initialDefeatedEnemyIds` before spawning, and `GameScreen` mirrors restored
+  ids into `defeatedEnemyPlacementIdsProvider`, so the boss stays gone after a
+  local or S3 restore.
+- **Tests added** — boss combat/ACT rules (`test/unit/boss_combat_test.dart`),
+  intro-then-battle and quest completion (`test/widget/boss_encounter_test.dart`),
+  restored-boss suppression (`test/widget/echoes_game_enemy_test.dart`), and
+  snapshot/envelope/Drift round trips including the legacy `[]` default.
+- **Live S3 verification** — bucket `echoes-of-logic-bucket` (`eu-north-1`).
+  The smoke test registered a user, uploaded `slot_1`, fetched identical
+  payload and checksum, submitted an approved post, and verified
+  `s3://echoes-of-logic-bucket/4947fbed917d1062b5180096b4cc5468/slot_1/latest.json`.
+  The test object was removed afterwards.
+- **AWS Organization SCP** — user `fox` in account `773005956465` remains
+  subject to SCP
+  `arn:aws:organizations::506192652778:policy/o-akvomesqda/service_control_policy/p-1ng36cgw`.
+  Existing buckets work; `s3:CreateBucket` is denied, and ECR/EC2/ECS/RDS/
+  ElastiCache actions are denied. `echoes-of-logic-bucket` is the usable
+  archive.
+- **UI** — `HomeScreen` and `OnlineHubScreen` use the redesigned twilight-slate
+  presentation.
+
+### Remaining Chapter 1 story work
+
+From `docs/design/chapter_1_story_brief.md`
+(`Echoes_of_Logic_Chapter_1_Story_Brief.docx`):
+
+1. Add the Holographic Map Device and Nia's Handmade Map key items.
+2. Implement the Central Navigation Station logic puzzle in `Village_2`.
 
 ## How to use this document
 

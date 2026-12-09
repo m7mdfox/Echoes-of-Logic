@@ -12,10 +12,11 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 10
-(offline-first cloud and community: Online Hub, Drift v3 sync queue,
-SHA-256 checksummed save envelopes, PEGI-7 moderation, pure-Dart shelf backend,
-and AWS VPC blueprint). Sections that are still planned say so explicitly.
+This document describes the architecture as implemented through Phase 12
+(Axiom Warden boss, defeated-enemy save persistence, live AWS S3 archive, and
+the Phase 10 online stack: Online Hub, Drift sync queue, SHA-256 checksummed
+save envelopes, PEGI-7 moderation, pure-Dart shelf backend, and AWS VPC
+blueprint). Sections that are still planned say so explicitly.
 
 ## Layers
 
@@ -80,8 +81,9 @@ JSON reading helpers under `serialization/` (`WorldDefinitionJsonCodec`,
 `CharacterAnimationManifestJsonCodec`, `DialogueSequenceJsonCodec`,
 `QuestDefinitionJsonCodec`); `AssetByteSource` and `ImageDecoder` under
 `services/`; and the hand-written Drift `SaveDatabase` with its single
-`save_slots` table under `database/`. Save schema version 2 adds `quests_json`
-and an `onUpgrade` migration from v1. Persistence DTOs (`models/`) and
+`save_slots` table under `database/`. Save schema version 4 adds `quests_json`,
+`defeated_enemies_json` and the `offline_sync_queue` table through ordered
+`onUpgrade` migrations from v1. Persistence DTOs (`models/`) and
 `datasources/` stay reserved, because a save row maps directly to the domain
 `GameSaveSnapshot`. It maps infrastructure errors into `AppFailure` types from
 `lib/core/errors/`.
@@ -145,11 +147,14 @@ per placement. The codec parses an optional `"enemies"` root array
 (`$.enemies[i]`); each entry needs `id`, `enemyId`, `x`/`y` and `width`/
 `height`. On first body-overlap, `EchoesGame` emits `EnemyEncounterTriggered`
 (placement id, enemy id) and suppresses repeats until the engagement resolves.
-`ResolveOverworldEnemy` removes a defeated placement for the session or re-arms
-an undefeated one only once the body leaves its footprint, so there is no
-re-trigger loop and no teleport. `encounterForEnemyId`
-(`lib/features/combat/domain/encounter_registry.dart`) resolves an enemy id to a
-fresh `CombatState`, and `CombatController.startEncounterById` drives it.
+`ResolveOverworldEnemy` removes a defeated placement or re-arms an undefeated
+one only once the body leaves its footprint, so there is no re-trigger loop and
+no teleport. Resolution is no longer session-only: `GameSaveSnapshot`
+`defeatedEnemyIds` carries the ids through Drift and cloud envelopes, and
+`EchoesGame(initialDefeatedEnemyIds: ...)` seeds the set before enemies spawn.
+`encounterForEnemyId` (`lib/features/combat/domain/encounter_registry.dart`)
+resolves an enemy id to a fresh `CombatState`, and
+`CombatController.startEncounterById` drives it.
 
 ### UI → engine
 
@@ -280,9 +285,10 @@ save slot ships today.
 **Shipped (Phases 5A.1, 6A.1 and 6B.1b)**
 
 - `SaveDatabase` (`lib/data/database/save_database.dart`) is a hand-written
-  Drift database with one table, `save_slots`: `slot_id` (primary key),
+  Drift database with one save table, `save_slots`: `slot_id` (primary key),
   `region_id`, `player_x`, `player_y`, `items_json`, `quests_json`,
-  `schema_version` and `updated_at_utc`. Production opens it lazily over
+  `defeated_enemies_json`, `schema_version` and `updated_at_utc`. Production
+  opens it lazily over
   `getApplicationDocumentsDirectory()`; tests inject
   `NativeDatabase.memory()`. No code generation, DAOs or DTOs exist.
 - `DriftSaveRepository` implements the domain `SaveRepository` with
@@ -291,10 +297,13 @@ save slot ships today.
   `save_version_mismatch`, `save_corrupt`).
 - `GameSaveSnapshot`, `SaveItemEntry` and `SaveQuestEntry` are pure domain values
   validated on construction. `AppConstants.primarySaveSlot` names the single
-  slot and `AppConstants.saveSchemaVersion = 3` is written into every row and
-  compared on load. `SaveDatabase.onUpgrade` adds `quests_json` to v1 databases
-  and creates the `offline_sync_queue` table for cloud sync and community post
-  synchronisation, preserving region, position and inventory.
+  slot and `AppConstants.saveSchemaVersion = 4` is written into every row and
+  compared on load. `GameSaveSnapshot.defeatedEnemyIds` stores sorted resolved
+  overworld placement ids, defaults to an empty list for legacy payloads, and
+  is copied by `copyWith`. `SaveDatabase.onUpgrade` adds `quests_json` to v1
+  databases, creates the `offline_sync_queue` table, and adds
+  `defeated_enemies_json` with a `'[]'` default, preserving region, position and
+  inventory.
 - `SaveController` builds a snapshot from the loaded world, the mirrored
   position (`playerPositionProvider`, fed by `PlayerPositionChanged`), the
   inventory stacks and the active quest progress, then writes it when the
@@ -306,9 +315,9 @@ save slot ships today.
   through `ItemCatalog`, replaces the bag with
   `InventoryController.replaceAll`, seeds `QuestController` with restored
   progress that still matches authored quest steps, and passes the saved
-  coordinates as `EchoesGame.initialPlayerPosition`. `ItemCatalog` is empty
-  until item content is authored, so ids it cannot resolve are dropped instead
-  of failing the load.
+  coordinates as `EchoesGame.initialPlayerPosition` and the saved placement ids
+  as `initialDefeatedEnemyIds`. `ItemCatalog` is empty until item content is
+  authored, so ids it cannot resolve are dropped instead of failing the load.
 
 **Planned (not implemented)**
 
@@ -359,9 +368,11 @@ renders and times.
 
 - **Domain (`lib/features/combat/domain/`)** — `CombatantStats`,
   `CombatPhase`, sealed `CombatAction`, `CombatSkillDefinition`,
-  `AttackPatternDefinition`, `EnemyDefinition`, `CombatState`, the deterministic
-  `CombatEngine`, `DodgeSimulation` and the `debugCorruptedNodeEncounter`
-  fixture. The engine resolves FIGHT, stamina-costing SKILL, ITEM healing and
+  `CombatActDefinition`, `AttackPatternDefinition`, `EnemyDefinition`,
+  `CombatState`, the deterministic `CombatEngine`, `DodgeSimulation` and the
+  `debugCorruptedNodeEncounter` fixture. An enemy opts into ACT by declaring
+  `CombatActDefinition` entries; each choice adds Spare progress and a battle-log
+  line. The engine resolves FIGHT, stamina-costing SKILL, ITEM healing and
   MERCY, selects an authored attack pattern per turn and terminates on a defeated
   enemy, a full Spare bar or a defeated player. Actions outside `playerTurn`
   throw, so an out-of-order UI cannot corrupt a turn. `DodgeSimulation` is a
@@ -378,12 +389,47 @@ renders and times.
 - **Presentation** — `BattleScreen` (`AppRoutes.battle`) pauses the overworld
   through `MovementGate` while mounted, hosts the arena during `enemyDodge` and
   applies results; `BattleHud` renders HP/Stamina/Spare bars, the four action
-  buttons, the SKILL menu and the terminal banners. `GameScreen` adds a
+  buttons, the ACT and SKILL menus and the terminal banners. `GameScreen` adds a
   `kDebugMode`-only **TEST BATTLE** button, and overworld contact with a
-  `WorldEnemyPlacement` (the Corrupted Node in Pathmere Village 2) now opens
-  the same `/battle` route; `BattleScreen._returnToPathmere` pops the terminal
-  `CombatPhase` so `GameScreen` can resolve the enemy (victory or spare
-  removes it for the session, anything else re-arms it on exit).
+  `WorldEnemyPlacement` opens the same `/battle` route;
+  `BattleScreen._returnToPathmere` pops the terminal `CombatPhase` so
+  `GameScreen` can resolve the enemy (victory or spare removes it, anything else
+  re-arms it on exit).
+
+## Phase 12 milestone
+
+The Chapter 1 boss flow is complete and durable.
+
+- **Encounter** — `pathmere_village_2` places `village_2_far_left_boss` at
+  `(-735, 0)`, resolving to `pathmere_boss`. `main.dart` loads `Boss.png` and
+  `Boss.json`, and the presentation uses the five 78x75 poses in the `idle`
+  (frames 0-3) and `cast` (frame 4) tags. The enemy has 64 HP, two attack
+  patterns (`axiom_sweep`, `warden_converge`) and three ACT choices:
+  `Analyze Axiom`, `Stabilize Core` and `Reason`, each worth 35 Spare.
+- **Pre-boss dialogue** — `GameScreen._startOverworldEncounter` recognizes
+  `pathmere_boss`, plays `assets/game_data/dialogues/axiom_warden_intro.json`
+  through `DialogueController.openAndWait`, then pushes `AppRoutes.battle` only
+  after the final line. Closing early re-arms the enemy without a battle. Other
+  enemies still open the battle immediately.
+- **Quest completion** — a `victory` or `spared` result records
+  `pathmere_chapter_1` / `defeat_axiom_warden` through `QuestController`, so the
+  HUD objective clears and the four-step Chapter 1 quest completes.
+- **Defeated-enemy persistence** — the same resolved result adds the placement
+  id to `defeatedEnemyPlacementIdsProvider` and sends
+  `ResolveOverworldEnemy`. `SaveController` writes the sorted ids to
+  `GameSaveSnapshot.defeatedEnemyIds`; Drift stores them in
+  `defeated_enemies_json`, and `SaveEnvelopeCodec` carries the same
+  `defeatedEnemyIds` key into cloud saves. A restore seeds both `EchoesGame` and
+  the provider, so the boss and any other defeated placement stay gone.
+- **Verified cloud storage** — the live S3 archive is
+  `echoes-of-logic-bucket` in `eu-north-1`. A round trip through the local
+  backend wrote and read `latest.json` under a user and slot prefix. The Android
+  emulator reaches the host backend at `10.0.2.2:8080`. AWS account
+  `773005956465` remains subject to an organization SCP that denies
+  `s3:CreateBucket`; the existing bucket is usable.
+
+Remaining Chapter 1 story work is the Holographic Map Device and Nia's Handmade
+Map key items, and the Central Navigation Station logic puzzle in `Village_2`.
 
 ## Online architecture (Phase 10)
 
@@ -394,15 +440,15 @@ connectivity and authentication allow.
 ### Client (`lib/features/online/`, `lib/core/crypto/`, `lib/core/filters/`)
 
 - `SaveEnvelopeCodec` (`lib/core/crypto/save_envelope.dart`) encodes a
-  `GameSaveSnapshot` as XOR/base64 with a SHA-256 checksum; cloud restore
-  validates the checksum and falls back to the previous verified backup on
-  failure.
+  `GameSaveSnapshot` as XOR/base64 with a SHA-256 checksum; the payload includes
+  `defeatedEnemyIds`. Cloud restore validates the checksum and falls back to the
+  previous verified backup on failure.
 - `Pegi7ContentFilter` (`lib/core/filters/pegi7_content_filter.dart`) blocks
   profanity and PII (email, phone, URL, street address) before community
   submission.
 - `AuthController` manages Freebuff JWT sessions and PEGI-7 parental consent
   for child accounts.
-- `CloudSyncController` flushes the Drift v3 `offline_sync_queue`, uploads
+- `CloudSyncController` flushes the Drift v4 `offline_sync_queue`, uploads
   checksummed envelopes, and restores cloud backups into the local save slot.
 - `CommunityHubController` loads approved posts by region and submits PEGI-7
   moderated tips, queueing when offline.
@@ -421,7 +467,9 @@ SHA256 JWT auth with parental-consent gating, cloud save versioning with latest
 ### Deployment (`infra/aws/`)
 
 Terraform blueprint for a `10.0.0.0/16` VPC: ALB + WAF, ECS Fargate services,
-Multi-AZ RDS PostgreSQL, ElastiCache Redis, versioned S3 and CloudFront.
+Multi-AZ RDS PostgreSQL, ElastiCache Redis, versioned S3 and CloudFront. The
+Phase 12 smoke test used the live `echoes-of-logic-bucket` in `eu-north-1`
+through `S3SaveArchiveStore`, not a local S3 emulator.
 
 ## Resolved foundation versions
 
