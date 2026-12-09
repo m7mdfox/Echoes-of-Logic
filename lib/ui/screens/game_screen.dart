@@ -129,12 +129,17 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     _inventoryController = ref.read(inventoryControllerProvider.notifier);
     _positionTracker = ref.read(playerPositionProvider.notifier);
     _questController = ref.read(questControllerProvider.notifier);
-    _pendingRestore = ref.read(pendingRestoreProvider);
-    if (_pendingRestore != null) {
-      // One-shot: a later session must not restore the same snapshot again.
-      Future<void>.microtask(
-        () => ref.read(pendingRestoreProvider.notifier).clear(),
-      );
+    final restore = ref.read(pendingRestoreProvider);
+    _pendingRestore = restore;
+    if (restore != null) {
+      // Provider writes during initState are illegal, so seed the mirror and
+      // clear the one-shot snapshot after this build completes.
+      Future<void>.microtask(() {
+        ref
+            .read(defeatedEnemyPlacementIdsProvider.notifier)
+            .replaceAll(restore.defeatedEnemyIds);
+        ref.read(pendingRestoreProvider.notifier).clear();
+      });
     }
     _loadResources();
   }
@@ -241,6 +246,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           initialPlayerPosition: restore == null
               ? null
               : WorldPoint(x: restore.playerX, y: restore.playerY),
+          initialDefeatedEnemyIds:
+              restore?.defeatedEnemyIds ?? const <String>[],
           sceneLoader: ref.read(sceneLoaderProvider),
           sceneLinks: pathmereSceneLinks,
         );
@@ -412,6 +419,29 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     }
     _encounterInFlight = true;
 
+    // Battle routes require a GoRouter ancestor (always present in the real
+    // app). Widget tests that mount GameScreen without one still exercise the
+    // restore/spawn paths; resolve the enemy as not defeated instead of
+    // crashing so those tests stay focused on their own behaviour.
+    if (GoRouter.maybeOf(context) == null) {
+      _resolveEncounter(event.placementId, defeated: false);
+      return;
+    }
+
+    final isBoss = event.enemyId == 'pathmere_boss';
+    if (isBoss) {
+      final finished = await _dialogueController.openAndWait(
+        'axiom_warden_intro',
+      );
+      if (!mounted) {
+        return;
+      }
+      if (!finished) {
+        _resolveEncounter(event.placementId, defeated: false);
+        return;
+      }
+    }
+
     final started = ref
         .read(combatControllerProvider.notifier)
         .startEncounterById(
@@ -419,32 +449,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
           guardianRecruited: ref.read(guardianRecruitedProvider),
         );
     if (!started) {
-      _encounterInFlight = false;
-      ref
-          .read(gameCommandBusProvider)
-          .send(
-            ResolveOverworldEnemy(
-              placementId: event.placementId,
-              defeated: false,
-            ),
-          );
-      return;
-    }
-
-    // Battle routes require a GoRouter ancestor (always present in the real
-    // app). Widget tests that mount GameScreen without one still exercise the
-    // restore/spawn paths; resolve the enemy as not defeated instead of
-    // crashing so those tests stay focused on their own behaviour.
-    if (GoRouter.maybeOf(context) == null) {
-      _encounterInFlight = false;
-      ref
-          .read(gameCommandBusProvider)
-          .send(
-            ResolveOverworldEnemy(
-              placementId: event.placementId,
-              defeated: false,
-            ),
-          );
+      _resolveEncounter(event.placementId, defeated: false);
       return;
     }
 
@@ -453,14 +458,28 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
     if (!mounted) {
       return;
     }
+    final resolved =
+        outcome == CombatPhase.victory || outcome == CombatPhase.spared;
+    if (resolved) {
+      ref
+          .read(defeatedEnemyPlacementIdsProvider.notifier)
+          .add(event.placementId);
+      if (isBoss) {
+        ref
+            .read(questControllerProvider.notifier)
+            .recordObjective('pathmere_chapter_1', 'defeat_axiom_warden');
+      }
+    }
+    _resolveEncounter(event.placementId, defeated: resolved);
+  }
+
+  /// Sends the engine's resolution and clears the in-flight guard.
+  void _resolveEncounter(String placementId, {required bool defeated}) {
+    _encounterInFlight = false;
     ref
         .read(gameCommandBusProvider)
         .send(
-          ResolveOverworldEnemy(
-            placementId: event.placementId,
-            defeated:
-                outcome == CombatPhase.victory || outcome == CombatPhase.spared,
-          ),
+          ResolveOverworldEnemy(placementId: placementId, defeated: defeated),
         );
   }
 

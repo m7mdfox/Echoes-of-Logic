@@ -26,15 +26,17 @@ void main() {
     double playerX = 120.5,
     double playerY = -40,
     List<SaveItemEntry> items = const <SaveItemEntry>[],
+    List<String> defeatedEnemyIds = const <String>[],
     DateTime? updatedAtUtc,
   }) {
     return GameSaveSnapshot(
-      schemaVersion: 3,
+      schemaVersion: 4,
       slotId: slotId,
       regionId: regionId,
       playerX: playerX,
       playerY: playerY,
       inventoryItems: items,
+      defeatedEnemyIds: defeatedEnemyIds,
       updatedAtUtc: updatedAtUtc ?? DateTime.utc(2026, 12, 5, 15, 30),
     );
   }
@@ -57,6 +59,17 @@ void main() {
     expect(loaded!.playerX, closeTo(120.5, 1e-9));
     expect(loaded.inventoryItems, hasLength(2));
     expect(loaded.updatedAtUtc.isUtc, isTrue);
+  });
+
+  test('round-trips defeated enemy placements', () async {
+    final saved = snapshot(
+      defeatedEnemyIds: const <String>['village_2_far_left_boss'],
+    );
+
+    await repository.save(saved);
+    final loaded = await repository.load('primary');
+
+    expect(loaded!.defeatedEnemyIds, <String>['village_2_far_left_boss']);
   });
 
   test('returns null for an unsaved slot', () async {
@@ -116,7 +129,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 3, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, 'not json', '[]', 4, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -127,7 +140,7 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 3, 0],
+      <Object?>['primary', 'pathmere_village_1', 1e999, 0, '[]', '[]', 4, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
@@ -138,13 +151,13 @@ void main() {
       'INSERT INTO ${SaveDatabase.saveSlotsTable} '
       '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
       'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 3, 0],
+      <Object?>['primary', 'pathmere_village_1', 0, 0, '[]', 'not json', 4, 0],
     );
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
   });
 
-  test('migrates a v1 database to v2 with empty quests', () async {
+  test('migrates a v1 database to the current revision', () async {
     final tempDir = await Directory.systemTemp.createTemp('eol_save_migration');
     addTearDown(() => tempDir.delete(recursive: true));
     final file = File(p.join(tempDir.path, 'legacy.sqlite'));
@@ -171,13 +184,14 @@ void main() {
 
     final rows = await migrated
         .customSelect(
-          'SELECT schema_version, quests_json FROM ${SaveDatabase.saveSlotsTable} '
-          'WHERE slot_id = ?',
+          'SELECT schema_version, quests_json, defeated_enemies_json '
+          'FROM ${SaveDatabase.saveSlotsTable} WHERE slot_id = ?',
           variables: <Variable<Object>>[Variable.withString('primary')],
         )
         .get();
-    expect(rows.single.read<int>('schema_version'), 3);
+    expect(rows.single.read<int>('schema_version'), 4);
     expect(rows.single.read<String>('quests_json'), '[]');
+    expect(rows.single.read<String>('defeated_enemies_json'), '[]');
   });
 }
 

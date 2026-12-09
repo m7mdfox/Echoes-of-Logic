@@ -230,7 +230,7 @@ void main() {
   testWidgets('syncs and restores cloud backup', (tester) async {
     final online = FakeOnlineRepository();
     final snapshot = GameSaveSnapshot(
-      schemaVersion: 3,
+      schemaVersion: 4,
       slotId: 'primary',
       regionId: 'pathmere_village_1',
       playerX: 12,

@@ -59,6 +59,7 @@ CREATE TABLE $saveSlotsTable (
   player_y REAL NOT NULL,
   items_json TEXT NOT NULL,
   quests_json TEXT NOT NULL,
+  defeated_enemies_json TEXT NOT NULL DEFAULT '[]',
   schema_version INTEGER NOT NULL,
   updated_at_utc INTEGER NOT NULL
 )
@@ -104,6 +105,18 @@ CREATE TABLE IF NOT EXISTS $offlineSyncQueueTable (
 ''');
         await migrator.database.customStatement(
           'UPDATE $saveSlotsTable SET schema_version = 3',
+        );
+      }
+      if (from < 4) {
+        // Revision 4 adds resolved overworld enemies. Legacy rows start with
+        // no defeated enemies and are rewritten to the current revision.
+        await migrator.database.customStatement(
+          'ALTER TABLE $saveSlotsTable ADD COLUMN defeated_enemies_json TEXT '
+          'NOT NULL DEFAULT \'[]\'',
+        );
+        await migrator.database.customStatement(
+          'UPDATE $saveSlotsTable SET schema_version = 4, '
+          'defeated_enemies_json = \'[]\'',
         );
       }
     },

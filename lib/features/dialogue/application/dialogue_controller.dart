@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers/game_providers.dart';
@@ -22,6 +24,7 @@ final class DialogueSession {
 /// open inventory keeps movement paused even if the dialogue closes first.
 final class DialogueController extends AsyncNotifier<DialogueSession?> {
   int _openRequestId = 0;
+  Completer<bool>? _pendingCompletion;
 
   @override
   DialogueSession? build() => null;
@@ -30,6 +33,11 @@ final class DialogueController extends AsyncNotifier<DialogueSession?> {
   ///
   /// A failed load leaves movement enabled and exposes the error state.
   Future<void> open(String dialogueId) async {
+    _completePending(false);
+    await _openSequence(dialogueId);
+  }
+
+  Future<void> _openSequence(String dialogueId) async {
     final requestId = ++_openRequestId;
     state = const AsyncLoading<DialogueSession?>();
     try {
@@ -51,6 +59,25 @@ final class DialogueController extends AsyncNotifier<DialogueSession?> {
     }
   }
 
+  /// Opens [dialogueId] and resolves when the player finishes or closes it.
+  ///
+  /// Returns `true` only when the sequence reached its final line and the
+  /// player advanced past it. A manual close, a load failure or a replacement
+  /// dialogue returns `false`, so a caller can abort a follow-up action.
+  Future<bool> openAndWait(String dialogueId) async {
+    _completePending(false);
+    final completer = Completer<bool>();
+    _pendingCompletion = completer;
+    await _openSequence(dialogueId);
+    if (completer.isCompleted) {
+      return false;
+    }
+    if (state.value == null) {
+      _completePending(false);
+    }
+    return completer.future;
+  }
+
   /// Advances to the next line, closing after the final line.
   ///
   /// Reading past the final line also advances the sequence's linked quest
@@ -64,6 +91,7 @@ final class DialogueController extends AsyncNotifier<DialogueSession?> {
     final nextIndex = session.lineIndex + 1;
     if (nextIndex >= session.sequence.lines.length) {
       _recordQuestObjective(session.sequence);
+      _completePending(true);
       close();
       return;
     }
@@ -85,11 +113,20 @@ final class DialogueController extends AsyncNotifier<DialogueSession?> {
 
   /// Closes the dialogue and restores player movement if it was paused.
   void close() {
+    _completePending(false);
     _openRequestId++;
     final wasOpen = state.value != null;
     state = const AsyncData<DialogueSession?>(null);
     if (wasOpen) {
       ref.read(movementGateProvider).resume(this);
+    }
+  }
+
+  void _completePending(bool completed) {
+    final pending = _pendingCompletion;
+    _pendingCompletion = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(completed);
     }
   }
 }

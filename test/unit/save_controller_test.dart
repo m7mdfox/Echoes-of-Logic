@@ -73,7 +73,7 @@ void main() {
     await container.read(saveControllerProvider.notifier).saveNow();
 
     final saved = repository.slots['primary']!;
-    expect(saved.schemaVersion, 3);
+    expect(saved.schemaVersion, 4);
     expect(saved.regionId, 'pathmere_village_1');
     expect(saved.playerX, 120.5);
     expect(saved.playerY, -40);
@@ -83,6 +83,23 @@ void main() {
       SaveItemEntry(itemId: 'herb', quantity: 2),
     );
     expect(container.read(saveControllerProvider).phase, SavePhase.saved);
+  });
+
+  test('saveNow persists defeated enemies and new game clears them', () async {
+    await loadWorld();
+    container.read(playerPositionProvider.notifier).record(1, 2);
+    container.read(defeatedEnemyPlacementIdsProvider.notifier).replaceAll(
+      const <String>['village_2_far_left_boss'],
+    );
+
+    await container.read(saveControllerProvider.notifier).saveNow();
+
+    expect(repository.slots['primary']!.defeatedEnemyIds, <String>[
+      'village_2_far_left_boss',
+    ]);
+
+    await container.read(saveControllerProvider.notifier).startNewGame();
+    expect(container.read(defeatedEnemyPlacementIdsProvider), isEmpty);
   });
 
   test('saveNow records the region the engine reports', () async {
@@ -137,7 +154,7 @@ void main() {
 
   test('prepareContinue queues the stored snapshot', () async {
     repository.slots['primary'] = GameSaveSnapshot(
-      schemaVersion: 3,
+      schemaVersion: 4,
       slotId: 'primary',
       regionId: 'pathmere_village_1',
       playerX: 5,
@@ -179,7 +196,7 @@ void main() {
     'startNewGame deletes the slot and clears the queued snapshot',
     () async {
       repository.slots['primary'] = GameSaveSnapshot(
-        schemaVersion: 3,
+        schemaVersion: 4,
         slotId: 'primary',
         regionId: 'pathmere_village_1',
         playerX: 5,

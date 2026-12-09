@@ -16,6 +16,10 @@
         {
           "id": "talk_to_nia",
           "objective": "Speak with Nia"
+        },
+        {
+          "id": "defeat_axiom_warden",
+          "objective": "Stabilize or defeat the Axiom Warden at West Pathmere"
         }
       ]
     }

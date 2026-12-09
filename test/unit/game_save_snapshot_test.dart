@@ -13,6 +13,7 @@ void main() {
     DateTime? updatedAtUtc,
     List<SaveItemEntry> items = const <SaveItemEntry>[],
     List<SaveQuestEntry> quests = const <SaveQuestEntry>[],
+    List<String> defeatedEnemyIds = const <String>[],
   }) {
     return GameSaveSnapshot(
       schemaVersion: schemaVersion,
@@ -22,6 +23,7 @@ void main() {
       playerY: playerY,
       inventoryItems: items,
       quests: quests,
+      defeatedEnemyIds: defeatedEnemyIds,
       updatedAtUtc: updatedAtUtc ?? DateTime.utc(2026, 12, 5, 12),
     );
   }
@@ -145,6 +147,48 @@ void main() {
         ),
         throwsUnsupportedError,
       );
+    });
+
+    test('holds, copies and compares defeated enemy ids', () {
+      final created = snapshot(
+        defeatedEnemyIds: const <String>['village_2_far_left_boss'],
+      );
+
+      expect(created.defeatedEnemyIds, <String>['village_2_far_left_boss']);
+      expect(
+        created
+            .copyWith(defeatedEnemyIds: const <String>['node_a', 'node_b'])
+            .defeatedEnemyIds,
+        <String>['node_a', 'node_b'],
+      );
+      expect(
+        created,
+        snapshot(defeatedEnemyIds: const <String>['village_2_far_left_boss']),
+      );
+      expect(
+        created,
+        isNot(snapshot(defeatedEnemyIds: const <String>['other'])),
+      );
+    });
+
+    test('defaults defeated enemies to an empty list', () {
+      expect(snapshot().defeatedEnemyIds, isEmpty);
+    });
+
+    test('rejects duplicate or empty defeated enemy ids', () {
+      expect(
+        () => snapshot(defeatedEnemyIds: const <String>['a', 'a']),
+        throwsArgumentError,
+      );
+      expect(
+        () => snapshot(defeatedEnemyIds: const <String>['  ']),
+        throwsArgumentError,
+      );
+    });
+
+    test('exposes an unmodifiable defeated enemy list', () {
+      final created = snapshot(defeatedEnemyIds: const <String>['a']);
+      expect(() => created.defeatedEnemyIds.add('b'), throwsUnsupportedError);
     });
 
     test('compares quests by value', () {

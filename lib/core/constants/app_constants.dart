@@ -31,9 +31,10 @@ abstract final class AppConstants {
   /// Bump it whenever the persisted shape changes and add a migration.
   ///
   /// Revision 3 adds the offline sync queue (`offline_sync_queue` table) for
-  /// cloud save and community post synchronisation. `SaveDatabase.onUpgrade`
-  /// creates it for existing databases.
-  static const int saveSchemaVersion = 3;
+  /// cloud save and community post synchronisation. Revision 4 adds resolved
+  /// overworld enemy placement ids. `SaveDatabase.onUpgrade` migrates existing
+  /// databases to the current revision.
+  static const int saveSchemaVersion = 4;
 
   /// Backend base URL override supplied through `--dart-define`.
   static const String _configuredBackendBaseUrl = String.fromEnvironment(

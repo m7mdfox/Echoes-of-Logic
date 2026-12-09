@@ -4,7 +4,7 @@ import 'package:echoes_of_logic/core/commands/game_command_bus.dart';
 import 'package:echoes_of_logic/core/constants/app_routes.dart';
 import 'package:echoes_of_logic/core/events/game_event.dart';
 import 'package:echoes_of_logic/core/events/game_event_bus.dart';
-import 'package:echoes_of_logic/features/combat/domain/combat_phase.dart';
+import 'package:echoes_of_logic/features/dialogue/application/dialogue_controller.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition_repository.dart';
@@ -12,8 +12,11 @@ import 'package:echoes_of_logic/features/exploration/domain/world_enemy_placemen
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_size.dart';
 import 'package:echoes_of_logic/features/quests/domain/quest_definition.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_status.dart';
+import 'package:echoes_of_logic/features/quests/domain/quest_step.dart';
 import 'package:echoes_of_logic/features/save/application/save_controller.dart';
 import 'package:echoes_of_logic/features/save/domain/game_save_snapshot.dart';
+import 'package:echoes_of_logic/features/save/domain/save_quest_entry.dart';
 import 'package:echoes_of_logic/game/characters/character_animation_resources.dart';
 import 'package:echoes_of_logic/game/components/player_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
@@ -53,7 +56,21 @@ WorldDefinition _bossWorld() => WorldDefinition(
   ],
 );
 
-Future<(ProviderContainer, GoRouter)> _pumpScreen(WidgetTester tester) async {
+QuestDefinition _chapterOne() => QuestDefinition(
+  id: 'pathmere_chapter_1',
+  displayName: 'Pathmere',
+  steps: <QuestStep>[
+    QuestStep(id: 'read_welcome_sign', objective: 'Explore the village'),
+    QuestStep(id: 'talk_to_aster', objective: 'Speak with Aster'),
+    QuestStep(id: 'talk_to_nia', objective: 'Speak with Nia'),
+    QuestStep(
+      id: 'defeat_axiom_warden',
+      objective: 'Stabilize or defeat the Axiom Warden at West Pathmere',
+    ),
+  ],
+);
+
+Future<ProviderContainer> _pumpScreen(WidgetTester tester) async {
   final resources = (await tester.runAsync(loadProtagonistResources))!;
   final turinResources = (await tester.runAsync(loadTurinResources))!;
   final asterResources = (await tester.runAsync(loadAsterResources))!;
@@ -98,7 +115,9 @@ Future<(ProviderContainer, GoRouter)> _pumpScreen(WidgetTester tester) async {
       gameEventBusProvider.overrideWithValue(eventBus),
       gameCommandBusProvider.overrideWithValue(commandBus),
       saveRepositoryProvider.overrideWithValue(FakeSaveRepository()),
-      questDefinitionsProvider.overrideWith((ref) async => <QuestDefinition>[]),
+      questDefinitionsProvider.overrideWith(
+        (ref) async => <QuestDefinition>[_chapterOne()],
+      ),
       battleSoundtrackProvider.overrideWithValue(
         BattleSoundtrack(player: RecordingLoopingTrackPlayer()),
       ),
@@ -110,16 +129,24 @@ Future<(ProviderContainer, GoRouter)> _pumpScreen(WidgetTester tester) async {
   addTearDown(container.dispose);
 
   // Spawn on the boss's contact footprint so the first engine update reports
-  // the far-left encounter without needing a long simulated walk.
+  // the far-left encounter without needing a long simulated walk. The restored
+  // quest progress already stands on the boss objective.
   container
       .read(pendingRestoreProvider.notifier)
       .set(
         GameSaveSnapshot(
-          schemaVersion: 3,
+          schemaVersion: 4,
           slotId: 'primary',
           regionId: 'pathmere_village_2',
           playerX: -735,
           playerY: 0,
+          quests: <SaveQuestEntry>[
+            SaveQuestEntry(
+              questId: 'pathmere_chapter_1',
+              status: 'active',
+              stepIndex: 3,
+            ),
+          ],
           updatedAtUtc: DateTime.utc(2026, 12, 9),
         ),
       );
@@ -130,11 +157,49 @@ Future<(ProviderContainer, GoRouter)> _pumpScreen(WidgetTester tester) async {
       child: MaterialApp.router(routerConfig: router),
     ),
   );
-  for (var i = 0; i < 12 && find.byType(BattleScreen).evaluate().isEmpty; i++) {
+  for (var i = 0; i < 20; i++) {
+    if (container.read(dialogueControllerProvider).value != null) {
+      break;
+    }
     await tester.pump(const Duration(milliseconds: 100));
   }
 
-  return (container, router);
+  return container;
+}
+
+Future<void> _finishBossDialogue(
+  WidgetTester tester,
+  ProviderContainer container,
+) async {
+  final session = container.read(dialogueControllerProvider).value;
+  expect(session, isNotNull);
+  expect(session!.sequence.id, 'axiom_warden_intro');
+  expect(session.sequence.speaker, 'Turin');
+  expect(
+    session.sequence.lines.any(
+      (line) => line.contains('ERROR // ROUTE_INTEGRITY_COMPROMISED'),
+    ),
+    isTrue,
+  );
+
+  for (var i = 0; i < 10; i++) {
+    if (container.read(dialogueControllerProvider).value == null) {
+      break;
+    }
+    container.read(dialogueControllerProvider.notifier).advance();
+    await tester.pump();
+  }
+  for (var i = 0; i < 12 && find.byType(BattleScreen).evaluate().isEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<void> _settleBattleExit(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(BattleScreen.exitDuration);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump();
 }
 
 void main() {
@@ -175,10 +240,13 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('the boss encounter opens the boss battle UI and ACT menu', (
+  testWidgets('boss intro plays first and sparing completes the quest', (
     tester,
   ) async {
-    final (container, _) = await _pumpScreen(tester);
+    final container = await _pumpScreen(tester);
+    expect(find.byType(BattleScreen), findsNothing);
+
+    await _finishBossDialogue(tester, container);
 
     expect(find.byType(BattleScreen), findsOneWidget);
     expect(find.text('AXIOM WARDEN'), findsOneWidget);
@@ -191,13 +259,41 @@ void main() {
       find.byKey(const Key('battle-choice-analyze_axiom')),
       findsOneWidget,
     );
-
     await tester.tap(find.byKey(const Key('battle-choice-analyze_axiom')));
     await tester.pump();
+    expect(container.read(combatControllerProvider)?.enemyStats.spare, 35);
 
-    final state = container.read(combatControllerProvider);
-    expect(state?.enemyStats.spare, 35);
-    expect(state?.phase, CombatPhase.enemyDodge);
+    final controller = container.read(combatControllerProvider.notifier);
+    container
+        .read(combatControllerProvider.notifier)
+        .completeDodge(hitsTaken: 0);
+    await tester.pump();
+    for (final actId in <String>['stabilize_core', 'reason']) {
+      controller.performAct(actId);
+      await tester.pump();
+      controller.completeDodge(hitsTaken: 0);
+      await tester.pump();
+    }
+    controller.performMercy();
+    await tester.pump();
+    expect(find.text('SPARED'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('battle-return-button')));
+    await _settleBattleExit(tester);
+
+    expect(find.byType(BattleScreen), findsNothing);
+    expect(
+      container.read(defeatedEnemyPlacementIdsProvider),
+      contains('village_2_far_left_boss'),
+    );
+    final progress = container
+        .read(questControllerProvider)
+        .progressFor('pathmere_chapter_1');
+    expect(progress?.status, QuestStatus.completed);
+    expect(
+      container.read(questControllerProvider).activeObjectiveLabel,
+      isNull,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

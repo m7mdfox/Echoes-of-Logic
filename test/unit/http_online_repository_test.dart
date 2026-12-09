@@ -80,7 +80,7 @@ void main() {
       envelope: SaveEnvelope(
         slotId: 'slot_1',
         regionId: 'pathmere_village_1',
-        schemaVersion: 3,
+        schemaVersion: 4,
         updatedAtUtc: DateTime.utc(2026, 12, 7),
         encryptedPayload: 'abc',
         checksumSha256: 'def',

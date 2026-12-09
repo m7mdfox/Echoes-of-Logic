@@ -175,6 +175,37 @@ class GuardianRecruited extends Notifier<bool> {
   void setRecruited(bool value) => state = value;
 }
 
+/// Resolved overworld enemy placement ids for the running session.
+///
+/// `GameScreen` mirrors `EchoesGame` outcomes here so `SaveController` can write
+/// them without reaching into a Flame component. A restore seeds it again.
+final defeatedEnemyPlacementIdsProvider =
+    NotifierProvider<DefeatedEnemyPlacementIds, Set<String>>(
+      DefeatedEnemyPlacementIds.new,
+    );
+
+class DefeatedEnemyPlacementIds extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  void add(String placementId) {
+    if (placementId.trim().isEmpty || state.contains(placementId)) {
+      return;
+    }
+    state = Set<String>.unmodifiable(<String>{...state, placementId});
+  }
+
+  void replaceAll(Iterable<String> placementIds) {
+    state = Set<String>.unmodifiable(
+      placementIds.where((id) => id.trim().isNotEmpty),
+    );
+  }
+
+  void clear() {
+    state = const <String>{};
+  }
+}
+
 /// Loads authored dialogue sequences from bundled JSON assets.
 final dialogueRepositoryProvider = Provider<DialogueRepository>(
   (ref) =>

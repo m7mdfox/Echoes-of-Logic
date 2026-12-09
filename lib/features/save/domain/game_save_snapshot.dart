@@ -5,8 +5,7 @@ import 'save_quest_entry.dart';
 ///
 /// Pure Dart: no Flutter, Flame, `dart:ui`, `drift` or `core` imports. The
 /// snapshot is the contract between persistence and presentation, so the
-/// database row and the in-memory restore path cannot drift apart. Combat and
-/// world-flag state are not modelled yet.
+/// database row and the in-memory restore path cannot drift apart.
 final class GameSaveSnapshot {
   GameSaveSnapshot({
     required this.schemaVersion,
@@ -17,8 +16,12 @@ final class GameSaveSnapshot {
     required this.updatedAtUtc,
     Iterable<SaveItemEntry> inventoryItems = const <SaveItemEntry>[],
     Iterable<SaveQuestEntry> quests = const <SaveQuestEntry>[],
+    Iterable<String> defeatedEnemyIds = const <String>[],
   }) : inventoryItems = List<SaveItemEntry>.unmodifiable(inventoryItems),
-       quests = List<SaveQuestEntry>.unmodifiable(quests) {
+       quests = List<SaveQuestEntry>.unmodifiable(quests),
+       defeatedEnemyIds = List<String>.unmodifiable(
+         defeatedEnemyIds.map((id) => id.trim()),
+       ) {
     if (schemaVersion < 1) {
       throw ArgumentError.value(
         schemaVersion,
@@ -61,6 +64,23 @@ final class GameSaveSnapshot {
         );
       }
     }
+    final seenEnemyIds = <String>{};
+    for (final enemyId in this.defeatedEnemyIds) {
+      if (enemyId.isEmpty) {
+        throw ArgumentError.value(
+          enemyId,
+          'defeatedEnemyIds',
+          'must not contain empty ids',
+        );
+      }
+      if (!seenEnemyIds.add(enemyId)) {
+        throw ArgumentError.value(
+          enemyId,
+          'defeatedEnemyIds',
+          'must not contain duplicate ids',
+        );
+      }
+    }
   }
 
   /// Shape version of the persisted data; compared against the current app
@@ -86,6 +106,34 @@ final class GameSaveSnapshot {
   /// Quest progress in content order; unmodifiable and unique by quest id.
   final List<SaveQuestEntry> quests;
 
+  /// Resolved overworld enemy placement ids; unmodifiable and unique.
+  final List<String> defeatedEnemyIds;
+
+  /// Returns a copy with the given fields replaced.
+  GameSaveSnapshot copyWith({
+    int? schemaVersion,
+    String? slotId,
+    String? regionId,
+    double? playerX,
+    double? playerY,
+    DateTime? updatedAtUtc,
+    Iterable<SaveItemEntry>? inventoryItems,
+    Iterable<SaveQuestEntry>? quests,
+    Iterable<String>? defeatedEnemyIds,
+  }) {
+    return GameSaveSnapshot(
+      schemaVersion: schemaVersion ?? this.schemaVersion,
+      slotId: slotId ?? this.slotId,
+      regionId: regionId ?? this.regionId,
+      playerX: playerX ?? this.playerX,
+      playerY: playerY ?? this.playerY,
+      updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+      inventoryItems: inventoryItems ?? this.inventoryItems,
+      quests: quests ?? this.quests,
+      defeatedEnemyIds: defeatedEnemyIds ?? this.defeatedEnemyIds,
+    );
+  }
+
   @override
   bool operator ==(Object other) {
     if (other is! GameSaveSnapshot ||
@@ -96,7 +144,8 @@ final class GameSaveSnapshot {
         other.playerY != playerY ||
         other.updatedAtUtc != updatedAtUtc ||
         other.inventoryItems.length != inventoryItems.length ||
-        other.quests.length != quests.length) {
+        other.quests.length != quests.length ||
+        other.defeatedEnemyIds.length != defeatedEnemyIds.length) {
       return false;
     }
     for (var index = 0; index < inventoryItems.length; index++) {
@@ -106,6 +155,11 @@ final class GameSaveSnapshot {
     }
     for (var index = 0; index < quests.length; index++) {
       if (other.quests[index] != quests[index]) {
+        return false;
+      }
+    }
+    for (var index = 0; index < defeatedEnemyIds.length; index++) {
+      if (other.defeatedEnemyIds[index] != defeatedEnemyIds[index]) {
         return false;
       }
     }
@@ -122,10 +176,12 @@ final class GameSaveSnapshot {
     updatedAtUtc,
     Object.hashAll(inventoryItems),
     Object.hashAll(quests),
+    Object.hashAll(defeatedEnemyIds),
   );
 
   @override
   String toString() =>
       'GameSaveSnapshot($slotId, $regionId, $playerX, $playerY, '
-      '${inventoryItems.length} items, ${quests.length} quests)';
+      '${inventoryItems.length} items, ${quests.length} quests, '
+      '${defeatedEnemyIds.length} defeated enemies)';
 }

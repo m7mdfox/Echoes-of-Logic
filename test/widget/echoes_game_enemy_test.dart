@@ -90,6 +90,39 @@ void main() {
     await unmountGame(tester);
   });
 
+  testWidgets('restored defeated ids prevent the enemy from spawning', (
+    tester,
+  ) async {
+    final eventBus = GameEventBus();
+    final events = <GameEvent>[];
+    final subscription = eventBus.events.listen(events.add);
+    final commandBus = GameCommandBus();
+    addTearDown(() async {
+      await subscription.cancel();
+      await eventBus.dispose();
+      await commandBus.dispose();
+    });
+
+    final game = EchoesGame(
+      eventBus: eventBus,
+      commandBus: commandBus,
+      worldDefinition: enemyWorld(),
+      initialDefeatedEnemyIds: const <String>['node'],
+    );
+
+    await pumpGame(tester, game);
+    expect(game.world.children.whereType<OverworldEnemyComponent>(), isEmpty);
+    expect(game.defeatedPlacementIds, contains('node'));
+
+    final player = game.world.children.whereType<PlayerComponent>().single;
+    player.position.setValues(0, 0);
+    game.update(0);
+    await tester.pump();
+    expect(events.whereType<EnemyEncounterTriggered>(), isEmpty);
+
+    await unmountGame(tester);
+  });
+
   testWidgets('a defeated enemy is removed and stays gone after a swap', (
     tester,
   ) async {

@@ -60,7 +60,7 @@ class OverworldHudOverlay extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (objective != null) ...<Widget>[
-          _ObjectivePill(label: objective),
+          Flexible(child: _ObjectivePill(label: objective)),
           const SizedBox(width: 12),
         ],
         FilledButton.icon(
@@ -104,11 +104,15 @@ class _ObjectivePill extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.parchment),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.parchment),
+              ),
             ),
           ],
         ),

@@ -62,6 +62,7 @@ class EchoesGame extends FlameGame {
     SceneLoader? sceneLoader,
     List<SceneEdgeLink> sceneLinks = const <SceneEdgeLink>[],
     WorldPoint? initialPlayerPosition,
+    Iterable<String> initialDefeatedEnemyIds = const <String>[],
   }) : _eventBus = eventBus,
        _commandBus = commandBus,
        _playerMovement = playerMovement,
@@ -78,6 +79,9 @@ class EchoesGame extends FlameGame {
        _sceneLinks = List<SceneEdgeLink>.unmodifiable(sceneLinks) {
     _configureGeometry(_worldDefinition);
     _rebuildInteractionTracker();
+    _defeatedPlacementIds.addAll(
+      initialDefeatedEnemyIds.where((id) => id.trim().isNotEmpty),
+    );
   }
 
   static const double _cameraZoom = 2;
@@ -123,9 +127,13 @@ class EchoesGame extends FlameGame {
   final List<NpcComponent> _npcs = <NpcComponent>[];
   final List<OverworldEnemyComponent> _enemies = <OverworldEnemyComponent>[];
 
-  /// Placements already removed for the active session, by placement id. Kept
-  /// across scene swaps so a shop door cannot respawn a defeated node.
+  /// Placements already removed, by placement id. Seeded from a restore and
+  /// kept across scene swaps so defeated enemies stay gone.
   final Set<String> _defeatedPlacementIds = <String>{};
+
+  /// Read-only snapshot of resolved overworld enemy placement ids.
+  Set<String> get defeatedPlacementIds =>
+      Set<String>.unmodifiable(_defeatedPlacementIds);
 
   /// The enemy whose battle is currently the application's responsibility, if
   /// any. Contact is not reported again until it is resolved, which is what

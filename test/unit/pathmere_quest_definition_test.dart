@@ -18,10 +18,10 @@ void main() {
       definition = codec.decode(source).single;
     });
 
-    test('uses the approved strings and three sequential steps', () {
+    test('uses the approved strings and four sequential steps', () {
       expect(definition.id, 'pathmere_chapter_1');
       expect(definition.displayName, 'Pathmere');
-      expect(definition.steps, hasLength(3));
+      expect(definition.steps, hasLength(4));
 
       expect(definition.steps[0].id, 'read_welcome_sign');
       expect(definition.steps[0].objective, 'Explore the village');
@@ -29,6 +29,11 @@ void main() {
       expect(definition.steps[1].objective, 'Speak with Aster');
       expect(definition.steps[2].id, 'talk_to_nia');
       expect(definition.steps[2].objective, 'Speak with Nia');
+      expect(definition.steps[3].id, 'defeat_axiom_warden');
+      expect(
+        definition.steps[3].objective,
+        'Stabilize or defeat the Axiom Warden at West Pathmere',
+      );
     });
   });
 }

@@ -26,7 +26,7 @@ final class DriftSaveRepository implements SaveRepository {
       () => _database
           .customSelect(
             'SELECT region_id, player_x, player_y, items_json, quests_json, '
-            'schema_version, updated_at_utc FROM '
+            'defeated_enemies_json, schema_version, updated_at_utc FROM '
             '${SaveDatabase.saveSlotsTable} WHERE slot_id = ? LIMIT 1',
             variables: <Variable<Object>>[Variable.withString(slotId)],
           )
@@ -44,7 +44,8 @@ final class DriftSaveRepository implements SaveRepository {
       () => _database.customStatement(
         'INSERT OR REPLACE INTO ${SaveDatabase.saveSlotsTable} '
         '(slot_id, region_id, player_x, player_y, items_json, quests_json, '
-        'schema_version, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'defeated_enemies_json, schema_version, updated_at_utc) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         <Object?>[
           snapshot.slotId,
           snapshot.regionId,
@@ -52,6 +53,7 @@ final class DriftSaveRepository implements SaveRepository {
           snapshot.playerY,
           _encodeItems(snapshot.inventoryItems),
           _encodeQuests(snapshot.quests),
+          _encodeDefeatedEnemies(snapshot.defeatedEnemyIds),
           snapshot.schemaVersion,
           snapshot.updatedAtUtc.millisecondsSinceEpoch,
         ],
@@ -94,6 +96,9 @@ final class DriftSaveRepository implements SaveRepository {
     }
     final items = _decodeItems(row.read<String>('items_json'));
     final quests = _decodeQuests(row.read<String>('quests_json'));
+    final defeatedEnemies = _decodeDefeatedEnemies(
+      row.data['defeated_enemies_json'],
+    );
     try {
       return GameSaveSnapshot(
         schemaVersion: version,
@@ -103,6 +108,7 @@ final class DriftSaveRepository implements SaveRepository {
         playerY: row.read<double>('player_y'),
         inventoryItems: items,
         quests: quests,
+        defeatedEnemyIds: defeatedEnemies,
         updatedAtUtc: DateTime.fromMillisecondsSinceEpoch(
           row.read<int>('updated_at_utc'),
           isUtc: true,
@@ -155,6 +161,33 @@ final class DriftSaveRepository implements SaveRepository {
           'stepIndex': quest.stepIndex,
         },
     ]);
+  }
+
+  String _encodeDefeatedEnemies(List<String> enemyIds) => jsonEncode(enemyIds);
+
+  List<String> _decodeDefeatedEnemies(Object? raw) {
+    if (raw is! String || raw.trim().isEmpty) {
+      return const <String>[];
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List<Object?>) {
+        throw const FormatException('defeated enemies is not a JSON array');
+      }
+      return <String>[
+        for (final entry in decoded)
+          if (entry is String)
+            entry
+          else
+            throw const FormatException('defeated enemy ids must be strings'),
+      ];
+    } catch (error, stackTrace) {
+      throw StorageFailure(
+        'The saved defeated enemies could not be decoded: $error',
+        code: 'save_corrupt',
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   List<SaveQuestEntry> _decodeQuests(String source) {

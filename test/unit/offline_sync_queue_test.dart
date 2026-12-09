@@ -21,7 +21,7 @@ void main() {
   });
 
   GameSaveSnapshot snapshot({double x = 1}) => GameSaveSnapshot(
-    schemaVersion: 3,
+    schemaVersion: 4,
     slotId: 'primary',
     regionId: 'pathmere_village_1',
     playerX: x,
