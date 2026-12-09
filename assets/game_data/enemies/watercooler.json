@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "watercooler",
+  "name": "Watercooler",
+  "maxHp": 24,
+  "spareThreshold": 100,
+  "mercyGain": 50,
+  "baseAttackDamage": 2,
+  "attackPatterns": [
+    {
+      "id": "logic_rain",
+      "durationSeconds": 4,
+      "boxWidth": 240,
+      "boxHeight": 120,
+      "projectileDamage": 2,
+      "invulnerabilitySeconds": 0.8,
+      "projectiles": [
+        { "spawnTimeSeconds": 0.4, "startX": -55, "startY": -90, "velocityX": 0, "velocityY": 110, "radius": 7 },
+        { "spawnTimeSeconds": 1.1, "startX": 0, "startY": -90, "velocityX": 0, "velocityY": 110, "radius": 7 },
+        { "spawnTimeSeconds": 1.8, "startX": 55, "startY": -90, "velocityX": 0, "velocityY": 110, "radius": 7 }
+      ]
+    },
+    {
+      "id": "cross_check",
+      "durationSeconds": 4.5,
+      "boxWidth": 240,
+      "boxHeight": 120,
+      "projectileDamage": 2,
+      "invulnerabilitySeconds": 0.8,
+      "projectiles": [
+        { "spawnTimeSeconds": 0.5, "startX": -150, "startY": -25, "velocityX": 115, "velocityY": 0, "radius": 7 },
+        { "spawnTimeSeconds": 1.3, "startX": 150, "startY": 25, "velocityX": -115, "velocityY": 0, "radius": 7 },
+        { "spawnTimeSeconds": 2.1, "startX": 0, "startY": 95, "velocityX": 0, "velocityY": -105, "radius": 7 }
+      ]
+    }
+  ],
+  "acts": []
+}

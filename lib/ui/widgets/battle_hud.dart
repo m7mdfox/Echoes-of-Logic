@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../features/combat/domain/combat_phase.dart';
 import '../../features/combat/domain/combat_state.dart';
+import '../../features/combat/domain/status_effect.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../theme/app_theme.dart';
 import '../theme/pixel_text.dart';
@@ -322,6 +323,11 @@ class _EnemyPanel extends StatelessWidget {
             color: AppColors.ember,
             height: 6 * unit,
           ),
+          _StatusBadgeLine(
+            effects: state.enemyStatusEffects,
+            unit: unit,
+            semanticPrefix: 'enemy',
+          ),
         ],
       ),
     );
@@ -396,6 +402,8 @@ class _PlayerPanel extends StatelessWidget {
             active: protagonistActive,
             barKey: 'player-hp-bar',
             unit: unit,
+            effects: state.playerStatusEffects,
+            semanticPrefix: 'player',
           ),
           if (state.guardianRecruited)
             _PartyMemberRow(
@@ -405,6 +413,8 @@ class _PlayerPanel extends StatelessWidget {
               active: guardianActive,
               barKey: 'guardian-hp-bar',
               unit: unit,
+              effects: state.guardianStatusEffects,
+              semanticPrefix: 'guardian',
             ),
         ],
       ),
@@ -420,6 +430,8 @@ class _PartyMemberRow extends StatelessWidget {
     required this.active,
     required this.barKey,
     required this.unit,
+    this.effects = const <StatusEffectInstance>[],
+    this.semanticPrefix = 'player',
   });
 
   final String name;
@@ -428,6 +440,8 @@ class _PartyMemberRow extends StatelessWidget {
   final bool active;
   final String barKey;
   final double unit;
+  final List<StatusEffectInstance> effects;
+  final String semanticPrefix;
 
   @override
   Widget build(BuildContext context) {
@@ -459,6 +473,11 @@ class _PartyMemberRow extends StatelessWidget {
           max: maxHp,
           color: active ? const Color(0xFF7FBF8A) : const Color(0xFF5F8F6A),
           height: 4 * unit,
+        ),
+        _StatusBadgeLine(
+          effects: effects,
+          unit: unit,
+          semanticPrefix: semanticPrefix,
         ),
       ],
     );
@@ -510,6 +529,33 @@ class _TpMeter extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StatusBadgeLine extends StatelessWidget {
+  const _StatusBadgeLine({
+    required this.effects,
+    required this.unit,
+    required this.semanticPrefix,
+  });
+
+  final List<StatusEffectInstance> effects;
+  final double unit;
+  final String semanticPrefix;
+
+  @override
+  Widget build(BuildContext context) {
+    if (effects.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final label = effects.map((effect) => effect.badgeLabel).join('  ');
+    return Text(
+      label,
+      key: Key('$semanticPrefix-status-effects'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: PixelText.of(size: 5.5 * unit, color: AppColors.ember),
     );
   }
 }

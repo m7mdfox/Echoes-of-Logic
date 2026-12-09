@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "axiom_dampen",
+  "name": "Axiom Dampen",
+  "staminaCost": 6,
+  "baseDamage": 3,
+  "inflictStatusEffectId": "weakness",
+  "inflictDurationTurns": 2,
+  "description": "Weakens enemy attack power for 2 turns."
+}

@@ -9,7 +9,10 @@ final class CombatSkillDefinition {
     required String description,
     required this.staminaCost,
     required this.damage,
+    String? inflictStatusEffectId,
+    this.inflictDurationTurns,
   }) : id = id.trim(),
+       inflictStatusEffectId = inflictStatusEffectId?.trim(),
        name = name.trim(),
        description = description.trim() {
     if (this.id.isEmpty) {
@@ -35,6 +38,21 @@ final class CombatSkillDefinition {
     if (damage < 0) {
       throw ArgumentError.value(damage, 'damage', 'must not be negative');
     }
+    if (this.inflictStatusEffectId != null &&
+        this.inflictStatusEffectId!.isEmpty) {
+      throw ArgumentError.value(
+        inflictStatusEffectId,
+        'inflictStatusEffectId',
+        'must not be empty when supplied',
+      );
+    }
+    if (inflictDurationTurns != null && inflictDurationTurns! < 1) {
+      throw ArgumentError.value(
+        inflictDurationTurns,
+        'inflictDurationTurns',
+        'must be positive when supplied',
+      );
+    }
   }
 
   final String id;
@@ -43,6 +61,12 @@ final class CombatSkillDefinition {
   final int staminaCost;
   final int damage;
 
+  /// Optional status id applied to the enemy after the hit.
+  final String? inflictStatusEffectId;
+
+  /// Optional custom duration; the status default is used when omitted.
+  final int? inflictDurationTurns;
+
   @override
   bool operator ==(Object other) =>
       other is CombatSkillDefinition &&
@@ -50,10 +74,20 @@ final class CombatSkillDefinition {
       other.name == name &&
       other.description == description &&
       other.staminaCost == staminaCost &&
-      other.damage == damage;
+      other.damage == damage &&
+      other.inflictStatusEffectId == inflictStatusEffectId &&
+      other.inflictDurationTurns == inflictDurationTurns;
 
   @override
-  int get hashCode => Object.hash(id, name, description, staminaCost, damage);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    description,
+    staminaCost,
+    damage,
+    inflictStatusEffectId,
+    inflictDurationTurns,
+  );
 
   @override
   String toString() => 'CombatSkillDefinition($id)';

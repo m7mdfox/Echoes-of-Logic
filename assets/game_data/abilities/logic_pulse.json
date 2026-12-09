@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "logic_pulse",
+  "name": "Logic Pulse",
+  "staminaCost": 8,
+  "baseDamage": 8,
+  "description": "Focused algorithmic strike."
+}

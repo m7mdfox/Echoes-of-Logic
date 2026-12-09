@@ -6,7 +6,7 @@ import 'combat_state.dart';
 import 'combatant_stats.dart';
 import 'enemy_definition.dart';
 
-final CombatSkillDefinition _basicStrike = CombatSkillDefinition(
+final CombatSkillDefinition pathmereBasicStrike = CombatSkillDefinition(
   id: 'basic_strike',
   name: 'Basic Strike',
   description: 'A direct strike with no Stamina cost.',
@@ -398,7 +398,7 @@ final PlayerCombatStats pathmerePlayerStats = PlayerCombatStats(
 /// Skills offered to the player in Pathmere encounters.
 final List<CombatSkillDefinition> pathmereSkills =
     List<CombatSkillDefinition>.unmodifiable(<CombatSkillDefinition>[
-      _basicStrike,
+      pathmereBasicStrike,
       _logicPulse,
     ]);
 

@@ -4,6 +4,10 @@ import 'combat_skill_definition.dart';
 import 'combat_state.dart';
 import 'combatant_stats.dart';
 import 'enemy_definition.dart';
+import 'status_effect.dart';
+
+/// Which combatant a status effect targets.
+enum CombatStatusTarget { protagonist, guardian, enemy }
 
 /// Pure, deterministic combat state transitions.
 ///
@@ -47,12 +51,40 @@ final class CombatEngine {
     );
   }
 
+  /// Applies or refreshes a registered status effect on [target].
+  ///
+  /// The engine does not advance the turn here, so content code and tests can
+  /// seed an encounter deterministically.
+  CombatState applyStatusEffect(
+    CombatState state, {
+    required CombatStatusTarget target,
+    required String effectId,
+    int? durationTurns,
+  }) {
+    final effect = StatusEffectRegistry.byId(effectId);
+    if (effect == null) {
+      throw ArgumentError.value(effectId, 'effectId', 'is not registered');
+    }
+    final current = _statusesFor(state, target);
+    final applied = StatusEffectRegistry.apply(
+      current: current,
+      effectId: effectId,
+      durationTurns: durationTurns,
+    );
+    return _withStatuses(
+      state,
+      target,
+      applied,
+    ).copyWith(statusMessage: effect.applyMessage(_targetName(state, target)));
+  }
+
   /// Applies one player action while the encounter is in [CombatPhase.playerTurn].
   ///
-  /// Throws [StateError] when the phase is not `playerTurn`. A skill with an
-  /// insufficient stamina cost returns the same phase with a status message and
-  /// does not advance the turn. Otherwise the turn advances to the other party
-  /// member, or to the enemy dodge phase once both have acted.
+  /// Throws [StateError] when the phase is not `playerTurn`. A sleeping actor
+  /// loses the turn and the status ticks down. A skill with an insufficient
+  /// stamina cost returns the same phase with a status message and does not
+  /// advance the turn. Otherwise the turn advances to the other party member,
+  /// or to the enemy dodge phase once both have acted.
   CombatState applyPlayerAction(CombatState state, CombatAction action) {
     if (state.phase != CombatPhase.playerTurn) {
       throw StateError(
@@ -61,22 +93,40 @@ final class CombatEngine {
     }
 
     final active = state.activePartyMember;
+    final activeStatuses = _statusesFor(
+      state,
+      active == CombatPartyMember.protagonist
+          ? CombatStatusTarget.protagonist
+          : CombatStatusTarget.guardian,
+    );
+
+    if (StatusEffectRegistry.preventsAction(activeStatuses)) {
+      final tick = tickStatusEffects(activeStatuses);
+      final skipped = _withStatuses(
+        state,
+        active == CombatPartyMember.protagonist
+            ? CombatStatusTarget.protagonist
+            : CombatStatusTarget.guardian,
+        tick.remaining,
+      );
+      final message = _appendExpired(
+        '${_actorName(active)} is asleep and skips the turn.',
+        tick.expired,
+        _actorName(active),
+      );
+      return _advanceTurn(skipped.copyWith(statusMessage: message), active);
+    }
+
     final workingState = active == CombatPartyMember.protagonist
         ? state
-        : state.copyWith(playerStats: state.guardianStats);
+        : state.copyWith(
+            playerStats: state.guardianStats,
+            playerStatusEffects: state.guardianStatusEffects,
+          );
 
     // Skill resource check belongs to the acting party member.
     if (action is UseSkillAction) {
-      CombatSkillDefinition? skill;
-      for (final candidate in state.skills) {
-        if (candidate.id == action.skillId) {
-          skill = candidate;
-          break;
-        }
-      }
-      if (skill == null) {
-        throw StateError('Unknown combat skill "${action.skillId}".');
-      }
+      final skill = _skillById(state, action.skillId);
       final actorStats = active == CombatPartyMember.protagonist
           ? state.playerStats
           : state.guardianStats;
@@ -105,34 +155,33 @@ final class CombatEngine {
         : result.copyWith(
             guardianStats: result.playerStats,
             playerStats: state.playerStats,
+            guardianStatusEffects: result.playerStatusEffects,
+            playerStatusEffects: state.playerStatusEffects,
           );
 
     if (resolved.isTerminal) {
       return resolved;
     }
 
-    if (!state.guardianRecruited) {
-      return _beginDodge(
-        resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
-      );
-    }
-
-    // Advance the party turn sequence.
-    if (active == CombatPartyMember.protagonist) {
-      if (resolved.guardianStats.isDefeated) {
-        return _beginDodge(
-          resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
-        );
-      }
-      return resolved.copyWith(
-        activePartyMember: CombatPartyMember.guardian,
-        statusMessage: resolved.statusMessage,
-      );
-    }
-
-    return _beginDodge(
-      resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
+    final tick = tickStatusEffects(activeStatuses);
+    resolved = _withStatuses(
+      resolved,
+      active == CombatPartyMember.protagonist
+          ? CombatStatusTarget.protagonist
+          : CombatStatusTarget.guardian,
+      tick.remaining,
     );
+    if (tick.expired.isNotEmpty) {
+      resolved = resolved.copyWith(
+        statusMessage: _appendExpired(
+          resolved.statusMessage,
+          tick.expired,
+          _actorName(active),
+        ),
+      );
+    }
+
+    return _advanceTurn(resolved, active);
   }
 
   /// Applies the dodge-box result while the encounter is in
@@ -151,40 +200,57 @@ final class CombatEngine {
       throw StateError('enemyDodge requires an active attack pattern.');
     }
 
-    final damage = hitsTaken * pattern.projectileDamage;
+    final damage = scaledDamage(
+      hitsTaken * pattern.projectileDamage,
+      outgoingMultiplier: StatusEffectRegistry.outgoingMultiplier(
+        state.enemyStatusEffects,
+      ),
+      incomingMultiplier: StatusEffectRegistry.incomingMultiplier(
+        state.playerStatusEffects,
+      ),
+    );
     final player = state.playerStats.takeDamage(damage);
+    final tick = tickStatusEffects(state.enemyStatusEffects);
+    final enemyTicked = state.copyWith(enemyStatusEffects: tick.remaining);
     if (player.isDefeated) {
-      return state.copyWith(
+      return enemyTicked.copyWith(
         playerStats: player,
         phase: CombatPhase.defeat,
         clearActiveAttackPattern: true,
-        statusMessage: 'You were defeated.',
+        statusMessage: _appendExpired(
+          'You were defeated.',
+          tick.expired,
+          state.enemy.name,
+        ),
       );
     }
 
-    return state.copyWith(
+    final message = _appendExpired(
+      hitsTaken == 0 ? 'You avoided every attack.' : 'You took $damage damage.',
+      tick.expired,
+      state.enemy.name,
+    );
+    return enemyTicked.copyWith(
       playerStats: player,
       phase: CombatPhase.playerTurn,
       turnNumber: state.turnNumber + 1,
       clearActiveAttackPattern: true,
       activePartyMember: CombatPartyMember.protagonist,
-      statusMessage: hitsTaken == 0
-          ? 'You avoided every attack.'
-          : 'You took $damage damage.',
+      statusMessage: message,
     );
   }
 
-  CombatState _useSkill(CombatState state, UseSkillAction action) {
-    CombatSkillDefinition? skill;
+  CombatSkillDefinition _skillById(CombatState state, String skillId) {
     for (final candidate in state.skills) {
-      if (candidate.id == action.skillId) {
-        skill = candidate;
-        break;
+      if (candidate.id == skillId) {
+        return candidate;
       }
     }
-    if (skill == null) {
-      throw StateError('Unknown combat skill "${action.skillId}".');
-    }
+    throw StateError('Unknown combat skill "$skillId".');
+  }
+
+  CombatState _useSkill(CombatState state, UseSkillAction action) {
+    final skill = _skillById(state, action.skillId);
     if (state.playerStats.stamina < skill.staminaCost) {
       return state.copyWith(
         statusMessage: 'Not enough Stamina for ${skill.name}.',
@@ -194,11 +260,30 @@ final class CombatEngine {
     final player = state.playerStats.withStamina(
       state.playerStats.stamina - skill.staminaCost,
     );
-    return _strike(
+    var resolved = _strike(
       state.copyWith(playerStats: player),
       damage: skill.damage,
       message: '${skill.name} hits the ${state.enemy.name}.',
     );
+    final effectId = skill.inflictStatusEffectId;
+    if (effectId != null && !resolved.isTerminal) {
+      final effect = StatusEffectRegistry.byId(effectId);
+      if (effect == null) {
+        throw StateError('Unknown status effect "$effectId".');
+      }
+      resolved =
+          applyStatusEffect(
+            resolved,
+            target: CombatStatusTarget.enemy,
+            effectId: effectId,
+            durationTurns: skill.inflictDurationTurns,
+          ).copyWith(
+            statusMessage:
+                '${skill.name} hits the ${state.enemy.name}. '
+                '${effect.applyMessage(state.enemy.name)}',
+          );
+    }
+    return resolved;
   }
 
   CombatState _useItem(CombatState state, UseItemAction action) {
@@ -245,7 +330,16 @@ final class CombatEngine {
     required int damage,
     required String message,
   }) {
-    final enemy = state.enemyStats.takeDamage(damage);
+    final scaled = scaledDamage(
+      damage,
+      outgoingMultiplier: StatusEffectRegistry.outgoingMultiplier(
+        state.playerStatusEffects,
+      ),
+      incomingMultiplier: StatusEffectRegistry.incomingMultiplier(
+        state.enemyStatusEffects,
+      ),
+    );
+    final enemy = state.enemyStats.takeDamage(scaled);
     if (enemy.isDefeated) {
       return state.copyWith(
         enemyStats: enemy,
@@ -258,6 +352,21 @@ final class CombatEngine {
   }
 
   CombatState _beginDodge(CombatState state) {
+    if (StatusEffectRegistry.preventsAction(state.enemyStatusEffects)) {
+      final tick = tickStatusEffects(state.enemyStatusEffects);
+      return state.copyWith(
+        phase: CombatPhase.playerTurn,
+        turnNumber: state.turnNumber + 1,
+        clearActiveAttackPattern: true,
+        activePartyMember: CombatPartyMember.protagonist,
+        enemyStatusEffects: tick.remaining,
+        statusMessage: _appendExpired(
+          'The ${state.enemy.name} is asleep and skips its turn.',
+          tick.expired,
+          state.enemy.name,
+        ),
+      );
+    }
     final patterns = state.enemy.attackPatterns;
     final pattern = patterns[(state.turnNumber - 1) % patterns.length];
     return state.copyWith(
@@ -265,5 +374,78 @@ final class CombatEngine {
       activeAttackPattern: pattern,
       statusMessage: '${state.enemy.name} attacks. Dodge!',
     );
+  }
+
+  CombatState _advanceTurn(CombatState resolved, CombatPartyMember active) {
+    if (resolved.isTerminal) {
+      return resolved;
+    }
+
+    if (!resolved.guardianRecruited) {
+      return _beginDodge(
+        resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
+      );
+    }
+
+    if (active == CombatPartyMember.protagonist) {
+      if (resolved.guardianStats.isDefeated) {
+        return _beginDodge(
+          resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
+        );
+      }
+      return resolved.copyWith(
+        activePartyMember: CombatPartyMember.guardian,
+        statusMessage: resolved.statusMessage,
+      );
+    }
+
+    return _beginDodge(
+      resolved.copyWith(activePartyMember: CombatPartyMember.protagonist),
+    );
+  }
+
+  List<StatusEffectInstance> _statusesFor(
+    CombatState state,
+    CombatStatusTarget target,
+  ) => switch (target) {
+    CombatStatusTarget.protagonist => state.playerStatusEffects,
+    CombatStatusTarget.guardian => state.guardianStatusEffects,
+    CombatStatusTarget.enemy => state.enemyStatusEffects,
+  };
+
+  CombatState _withStatuses(
+    CombatState state,
+    CombatStatusTarget target,
+    Iterable<StatusEffectInstance> effects,
+  ) => switch (target) {
+    CombatStatusTarget.protagonist => state.copyWith(
+      playerStatusEffects: effects,
+    ),
+    CombatStatusTarget.guardian => state.copyWith(
+      guardianStatusEffects: effects,
+    ),
+    CombatStatusTarget.enemy => state.copyWith(enemyStatusEffects: effects),
+  };
+
+  String _targetName(CombatState state, CombatStatusTarget target) =>
+      switch (target) {
+        CombatStatusTarget.protagonist => 'The protagonist',
+        CombatStatusTarget.guardian => 'The Guardian',
+        CombatStatusTarget.enemy => state.enemy.name,
+      };
+
+  String _actorName(CombatPartyMember member) =>
+      member == CombatPartyMember.guardian ? 'The Guardian' : 'The protagonist';
+
+  String _appendExpired(
+    String message,
+    List<IStatusEffect> expired,
+    String targetName,
+  ) {
+    var result = message;
+    for (final effect in expired) {
+      result = '$result ${effect.expireMessage(targetName)}';
+    }
+    return result;
   }
 }

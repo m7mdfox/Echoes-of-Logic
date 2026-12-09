@@ -55,7 +55,23 @@ final class CombatController extends Notifier<CombatState?> {
   /// [guardianRecruited] controls whether the Guardian participates. Returns
   /// `false` without touching the active encounter when the registry has no
   /// entry, so an unknown or stale enemy can never open a battle.
-  bool startEncounterById(String enemyId, {bool guardianRecruited = false}) {
+  bool startEncounterById(
+    String enemyId, {
+    bool guardianRecruited = false,
+    EnemyDefinition? enemy,
+    Iterable<CombatSkillDefinition>? skills,
+  }) {
+    if (enemy != null) {
+      state = _engine.startEncounter(
+        encounterId: _encounterIdFor(enemy.id),
+        enemy: enemy,
+        playerStats: pathmerePlayerStats,
+        guardianStats: pathmerePlayerStats,
+        guardianRecruited: guardianRecruited,
+        skills: skills ?? pathmereSkills,
+      );
+      return true;
+    }
     final encounter = encounterForEnemyId(
       enemyId,
       guardianRecruited: guardianRecruited,
@@ -66,6 +82,11 @@ final class CombatController extends Notifier<CombatState?> {
     state = encounter;
     return true;
   }
+
+  String _encounterIdFor(String enemyId) => switch (enemyId) {
+    'pathmere_boss' => 'pathmere_axiom_warden',
+    _ => 'pathmere_$enemyId',
+  };
 
   void performBasicFight() {
     _perform(const BasicFightAction());

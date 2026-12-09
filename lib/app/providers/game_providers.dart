@@ -5,12 +5,15 @@ import '../../core/commands/movement_gate.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/events/game_event_bus.dart';
 import '../../data/database/save_database.dart';
+import '../../data/repositories/asset_ability_repository.dart';
 import '../../data/repositories/asset_dialogue_repository.dart';
+import '../../data/repositories/asset_enemy_repository.dart';
 import '../../data/repositories/asset_quest_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
 import '../../data/repositories/drift_offline_sync_repository.dart';
 import '../../data/repositories/drift_save_repository.dart';
 import '../../features/combat/application/combat_controller.dart';
+import '../../features/combat/domain/combat_content.dart';
 import '../../features/combat/domain/combat_state.dart';
 import '../../features/dialogue/domain/dialogue_repository.dart';
 import '../../features/exploration/domain/world_definition.dart';
@@ -159,6 +162,27 @@ final questControllerProvider = NotifierProvider<QuestController, QuestState>(
 /// route is mounted.
 final combatControllerProvider =
     NotifierProvider<CombatController, CombatState?>(CombatController.new);
+
+/// Loads authored ability definitions.
+final abilityRepositoryProvider = Provider<AbilityRepository>(
+  (ref) =>
+      AssetAbilityRepository(textSource: const RootBundleAssetTextSource()),
+);
+
+/// Loads authored enemy definitions.
+final enemyRepositoryProvider = Provider<EnemyRepository>(
+  (ref) => AssetEnemyRepository(textSource: const RootBundleAssetTextSource()),
+);
+
+/// Combined authored combat content.
+///
+/// Automatic retries are disabled because bundled content failures are
+/// deterministic. Callers fall back to the synchronous fixtures on failure.
+final combatContentProvider = FutureProvider<CombatContent>((ref) async {
+  final abilities = await ref.watch(abilityRepositoryProvider).loadAbilities();
+  final enemies = await ref.watch(enemyRepositoryProvider).loadEnemies();
+  return CombatContent(abilities: abilities, enemies: enemies);
+}, retry: (retryCount, error) => null);
 
 /// Session-only flag recording whether the Guardian has been recruited.
 ///

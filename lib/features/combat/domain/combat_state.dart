@@ -3,6 +3,7 @@ import 'combat_phase.dart';
 import 'combat_skill_definition.dart';
 import 'combatant_stats.dart';
 import 'enemy_definition.dart';
+import 'status_effect.dart';
 
 /// Immutable snapshot of one combat encounter.
 final class CombatState {
@@ -19,8 +20,23 @@ final class CombatState {
     required this.activeAttackPattern,
     required this.statusMessage,
     this.activePartyMember = CombatPartyMember.protagonist,
+    Iterable<StatusEffectInstance> playerStatusEffects =
+        const <StatusEffectInstance>[],
+    Iterable<StatusEffectInstance> guardianStatusEffects =
+        const <StatusEffectInstance>[],
+    Iterable<StatusEffectInstance> enemyStatusEffects =
+        const <StatusEffectInstance>[],
   }) : encounterId = encounterId.trim(),
-       _skills = List<CombatSkillDefinition>.unmodifiable(skills) {
+       _skills = List<CombatSkillDefinition>.unmodifiable(skills),
+       playerStatusEffects = List<StatusEffectInstance>.unmodifiable(
+         playerStatusEffects,
+       ),
+       guardianStatusEffects = List<StatusEffectInstance>.unmodifiable(
+         guardianStatusEffects,
+       ),
+       enemyStatusEffects = List<StatusEffectInstance>.unmodifiable(
+         enemyStatusEffects,
+       ) {
     if (this.encounterId.isEmpty) {
       throw ArgumentError.value(
         encounterId,
@@ -59,6 +75,9 @@ final class CombatState {
   final AttackPatternDefinition? activeAttackPattern;
   final String statusMessage;
   final CombatPartyMember activePartyMember;
+  final List<StatusEffectInstance> playerStatusEffects;
+  final List<StatusEffectInstance> guardianStatusEffects;
+  final List<StatusEffectInstance> enemyStatusEffects;
 
   List<CombatSkillDefinition> get skills => _skills;
 
@@ -80,6 +99,9 @@ final class CombatState {
     bool clearActiveAttackPattern = false,
     String? statusMessage,
     CombatPartyMember? activePartyMember,
+    Iterable<StatusEffectInstance>? playerStatusEffects,
+    Iterable<StatusEffectInstance>? guardianStatusEffects,
+    Iterable<StatusEffectInstance>? enemyStatusEffects,
   }) {
     return CombatState(
       encounterId: encounterId,
@@ -96,6 +118,10 @@ final class CombatState {
           : (activeAttackPattern ?? this.activeAttackPattern),
       statusMessage: statusMessage ?? this.statusMessage,
       activePartyMember: activePartyMember ?? this.activePartyMember,
+      playerStatusEffects: playerStatusEffects ?? this.playerStatusEffects,
+      guardianStatusEffects:
+          guardianStatusEffects ?? this.guardianStatusEffects,
+      enemyStatusEffects: enemyStatusEffects ?? this.enemyStatusEffects,
     );
   }
 
@@ -113,7 +139,25 @@ final class CombatState {
       other.activeAttackPattern == activeAttackPattern &&
       other.activePartyMember == activePartyMember &&
       other.statusMessage == statusMessage &&
+      _sameEffects(other.playerStatusEffects, playerStatusEffects) &&
+      _sameEffects(other.guardianStatusEffects, guardianStatusEffects) &&
+      _sameEffects(other.enemyStatusEffects, enemyStatusEffects) &&
       _sameSkills(other._skills);
+
+  bool _sameEffects(
+    List<StatusEffectInstance> other,
+    List<StatusEffectInstance> current,
+  ) {
+    if (other.length != current.length) {
+      return false;
+    }
+    for (var index = 0; index < current.length; index++) {
+      if (other[index] != current[index]) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   bool _sameSkills(List<CombatSkillDefinition> other) {
     if (other.length != _skills.length) {
@@ -141,6 +185,9 @@ final class CombatState {
     guardianStats,
     guardianRecruited,
     activePartyMember,
+    Object.hashAll(playerStatusEffects),
+    Object.hashAll(guardianStatusEffects),
+    Object.hashAll(enemyStatusEffects),
   );
 
   @override

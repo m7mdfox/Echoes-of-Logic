@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "sleep_vector",
+  "name": "Sleep Vector",
+  "staminaCost": 10,
+  "baseDamage": 0,
+  "inflictStatusEffectId": "sleep",
+  "inflictDurationTurns": 2,
+  "description": "Puts target into a 2-turn logic sleep."
+}

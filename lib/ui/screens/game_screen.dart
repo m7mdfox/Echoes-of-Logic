@@ -14,6 +14,8 @@ import '../../core/constants/app_routes.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/events/game_event.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
+import '../../features/combat/domain/combat_content.dart';
+import '../../features/combat/domain/combat_fixtures.dart';
 import '../../features/combat/domain/combat_phase.dart';
 import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/exploration/domain/world_definition.dart';
@@ -105,6 +107,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
   /// must never stack a second battle route.
   bool _encounterInFlight = false;
 
+  /// Authored combat content, loaded beside the world. A missing value falls
+  /// back to the synchronous fixtures so an encounter never waits on assets.
+  CombatContent? _combatContent;
+
   Object? _resourceError;
   bool _resourcesLoading = true;
 
@@ -141,7 +147,19 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
         ref.read(pendingRestoreProvider.notifier).clear();
       });
     }
+    unawaited(_loadCombatContent());
     _loadResources();
+  }
+
+  Future<void> _loadCombatContent() async {
+    try {
+      final content = await ref.read(combatContentProvider.future);
+      if (mounted) {
+        _combatContent = content;
+      }
+    } catch (_) {
+      // Synchronous fixtures remain the deterministic fallback.
+    }
   }
 
   Future<void> _loadResources() async {
@@ -442,11 +460,16 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView> {
       }
     }
 
+    final content = _combatContent;
+    final contentEnemy = content?.enemyById(event.enemyId);
+    final contentSkills = content?.skillsWithBasicStrike(pathmereBasicStrike);
     final started = ref
         .read(combatControllerProvider.notifier)
         .startEncounterById(
           event.enemyId,
           guardianRecruited: ref.read(guardianRecruitedProvider),
+          enemy: contentEnemy,
+          skills: contentSkills,
         );
     if (!started) {
       _resolveEncounter(event.placementId, defeated: false);
