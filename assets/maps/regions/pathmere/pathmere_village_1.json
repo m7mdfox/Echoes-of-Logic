@@ -346,10 +346,10 @@
     {
       "id": "pathmere_trader_shop",
       "bounds": {
-        "left": 688,
-        "top": 276,
+        "left": -60,
+        "top": 192,
         "width": 64,
-        "height": 42
+        "height": 36
       },
       "dialogueId": "pathmere_trader_intro",
       "promptLabel": "Trade"

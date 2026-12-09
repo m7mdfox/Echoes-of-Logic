@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/dialogue/application/dialogue_controller.dart';
 import '../../features/settings/application/settings_controller.dart';
+import '../portraits/portrait_catalog.dart';
 import '../theme/app_theme.dart';
 import '../theme/game_ui.dart';
 import '../theme/pixel_text.dart';
+import '../widgets/dialogue_portrait.dart';
 
 /// Landscape-friendly dialogue panel layered above the Flame game.
 ///
@@ -13,6 +15,10 @@ import '../theme/pixel_text.dart';
 /// Next/Close intent. It has no Flame imports and never touches game
 /// components. The chrome comes from the shared [GamePanel], so a dialogue box
 /// belongs to the same visual family as the inventory and the battle HUD.
+///
+/// The speaking character's chest-up portrait sits on the left, inside the
+/// panel. It switches with the speaker and the line's emotion, and it leaves
+/// the panel when a speaker has no portrait, so signs and props stay text-only.
 class DialogueOverlay extends ConsumerWidget {
   const DialogueOverlay({
     super.key,
@@ -38,9 +44,9 @@ class DialogueOverlay extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
           child: GamePanel(
             key: const Key('dialogue-overlay'),
-            maxWidth: 760,
+            maxWidth: 780,
             borderColor: AppColors.ember.withValues(alpha: 0.75),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
             child: _body(
               context,
               ref.watch(settingsControllerProvider).dialogueFontScale,
@@ -92,6 +98,49 @@ class DialogueOverlay extends ConsumerWidget {
     }
 
     final session = state.value!;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        _portrait(session),
+        Expanded(child: _textColumn(session, fontScale)),
+      ],
+    );
+  }
+
+  /// Portrait and its dividing rule, or nothing when the speaker has no art.
+  Widget _portrait(DialogueSession session) {
+    final speaker = session.currentSpeaker;
+    if (!DialoguePortraitCatalog.supports(speaker)) {
+      return const SizedBox.shrink();
+    }
+    final emotion = session.currentEmotion;
+    return Padding(
+      padding: const EdgeInsets.only(right: 16),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 120),
+            child: DialoguePortrait(
+              key: ValueKey<String>('$speaker/${emotion.tag}'),
+              speaker: speaker,
+              emotion: emotion,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Container(
+            width: 2,
+            height: DialoguePortrait.sizeFor(speaker).height,
+            color: AppColors.border.withValues(alpha: 0.8),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _textColumn(DialogueSession session, double fontScale) {
     final lineCount = session.sequence.lines.length;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -101,7 +150,8 @@ class DialogueOverlay extends ConsumerWidget {
           children: <Widget>[
             Expanded(
               child: Text(
-                session.sequence.speaker,
+                session.currentSpeaker,
+                key: const Key('dialogue-speaker'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: PixelText.of(

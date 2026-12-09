@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/loaders/asset_scene_loader.dart';
+import '../../app/providers/app_providers.dart';
 import '../../app/providers/debug_providers.dart';
 import '../../app/providers/game_providers.dart';
 import '../../core/commands/game_command.dart';
@@ -32,14 +33,16 @@ import '../../features/quests/domain/quest_status.dart';
 import '../../features/save/application/save_controller.dart';
 import '../../features/save/domain/game_save_snapshot.dart';
 import '../../features/settings/application/settings_controller.dart';
+import '../../features/shop/application/shop_controller.dart';
 import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
+import '../../services/audio/shop_soundtrack.dart';
 import '../overlays/debug_qa_overlay.dart';
 import '../overlays/dialogue_overlay.dart';
 import '../overlays/inventory_overlay.dart';
 import '../overlays/overworld_hud_overlay.dart';
 import '../overlays/settings_overlay.dart';
-import '../overlays/trader_shop_overlay.dart';
+import '../overlays/shop_overlay.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
@@ -129,7 +132,12 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
   bool _dialogueOpen = false;
   late final InventoryController _inventoryController;
   bool _inventoryOpen = false;
+  late final ShopController _shopController;
   bool _shopOpen = false;
+
+  /// The soundtrack instance started for the open shop, kept so [dispose] can
+  /// stop it without reading a provider after unmount.
+  ShopSoundtrack? _activeShopSoundtrack;
   bool _settingsOpen = false;
   bool _debugQaOpen = false;
   String? _debugQaMessage;
@@ -154,6 +162,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     WidgetsBinding.instance.addObserver(this);
     _dialogueController = ref.read(dialogueControllerProvider.notifier);
     _inventoryController = ref.read(inventoryControllerProvider.notifier);
+    _shopController = ref.read(shopControllerProvider.notifier);
     _positionTracker = ref.read(playerPositionProvider.notifier);
     _questController = ref.read(questControllerProvider.notifier);
     final restore = ref.read(pendingRestoreProvider);
@@ -597,20 +606,31 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     setState(() => _debugQaOpen = false);
   }
 
+  /// Opens the Pathmere shop and starts its music.
+  ///
+  /// The shop controller pauses movement, and its own provider state drives
+  /// the overlay, so this widget keeps no duplicate open flag.
   void _openShop() {
     if (_shopOpen) {
       return;
     }
-    ref.read(movementGateProvider).pause(this);
-    setState(() => _shopOpen = true);
+    final soundtrack = ref.read(shopSoundtrackProvider);
+    _activeShopSoundtrack = soundtrack;
+    unawaited(_shopController.open());
+    unawaited(soundtrack.start());
   }
 
+  /// Closes the shop, stops its music and lets the player walk again.
   void _closeShop() {
     if (!_shopOpen) {
       return;
     }
-    ref.read(movementGateProvider).resume(this);
-    setState(() => _shopOpen = false);
+    _shopController.close();
+    final soundtrack = _activeShopSoundtrack;
+    _activeShopSoundtrack = null;
+    if (soundtrack != null) {
+      unawaited(soundtrack.stop());
+    }
   }
 
   void _onGameEvent(GameEvent event) {
@@ -760,8 +780,12 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
       Future<void>.microtask(inventoryController.close);
     }
     if (_shopOpen) {
-      final gate = ref.read(movementGateProvider);
-      Future<void>.microtask(() => gate.resume(this));
+      final shopController = _shopController;
+      final soundtrack = _activeShopSoundtrack;
+      Future<void>.microtask(shopController.close);
+      if (soundtrack != null) {
+        Future<void>.microtask(soundtrack.stop);
+      }
     }
     if (_settingsOpen) {
       final gate = ref.read(movementGateProvider);
@@ -806,6 +830,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     final inventory = ref.watch(inventoryControllerProvider);
     final inventoryOpen = inventory.isOpen;
     _inventoryOpen = inventoryOpen;
+    final shop = ref.watch(shopControllerProvider);
+    final shopOpen = shop.isOpen;
+    _shopOpen = shopOpen;
     final saveStatus = ref.watch(saveControllerProvider);
     final questState = ref.watch(questControllerProvider);
     // Quest steps and the bag are the progress a CONTINUE must not lose, so a
@@ -883,7 +910,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
             ),
           if (!dialogueVisible &&
               !inventoryOpen &&
-              !_shopOpen &&
+              !shopOpen &&
               !_settingsOpen &&
               !_debugQaOpen)
             SafeArea(
@@ -906,7 +933,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
           if (activeInteraction != null &&
               !dialogueVisible &&
               !inventoryOpen &&
-              !_shopOpen &&
+              !shopOpen &&
               !_settingsOpen &&
               !_debugQaOpen)
             SafeArea(
@@ -923,7 +950,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
                 ),
               ),
             ),
-          if (inventoryOpen && !dialogueVisible && !_shopOpen && !_settingsOpen)
+          if (inventoryOpen && !dialogueVisible && !shopOpen && !_settingsOpen)
             InventoryOverlay(
               state: inventory,
               onSelect: _inventoryController.select,
@@ -932,12 +959,19 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
               saveStatus: saveStatus,
             ),
-          if (_shopOpen && !dialogueVisible && !inventoryOpen && !_settingsOpen)
-            TraderShopOverlay(
+          if (shopOpen && !dialogueVisible && !inventoryOpen && !_settingsOpen)
+            ShopOverlay(
+              state: shop,
               coins: inventory.coins,
               stock: stock,
-              onBuy: (ItemDefinition item) =>
-                  _inventoryController.purchase(item),
+              stacks: inventory.stacks,
+              onView: ref.read(shopControllerProvider.notifier).show,
+              onBuy: ref.read(shopControllerProvider.notifier).buy,
+              onSell: ref.read(shopControllerProvider.notifier).sell,
+              onTalk: ref.read(shopControllerProvider.notifier).talk,
+              onAdvanceTalk: ref
+                  .read(shopControllerProvider.notifier)
+                  .advanceTalk,
               onClose: _closeShop,
             ),
           if (_settingsOpen && !dialogueVisible && !inventoryOpen)

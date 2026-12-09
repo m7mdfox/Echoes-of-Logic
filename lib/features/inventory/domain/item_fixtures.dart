@@ -25,6 +25,22 @@ final List<ItemDefinition> fallbackItemDefinitions =
         description: 'Restores 10 Stamina to power logic abilities.',
       ),
       ItemDefinition(
+        id: 'health_potion',
+        name: 'Health Potion',
+        category: ItemCategory.consumable,
+        price: 30,
+        healHp: 25,
+        description: 'A warm red draught that restores 25 HP.',
+      ),
+      ItemDefinition(
+        id: 'energy_potion',
+        name: 'Energy Potion',
+        category: ItemCategory.consumable,
+        price: 24,
+        restoreStamina: 25,
+        description: 'A bright green draught that restores 25 Stamina.',
+      ),
+      ItemDefinition(
         id: 'holographic_map_device',
         name: 'Holographic Map Device',
         category: ItemCategory.keyItem,

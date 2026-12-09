@@ -3,9 +3,21 @@
   "id": "aster_intro",
   "speaker": "Aster",
   "lines": [
-    "Pathmere's roads and signposts all run through one navigation network, and something has corrupted it.",
-    "Most villagers think my methods are too strange, but I can't trace the fault alone.",
-    "If you're willing to help, we can investigate the system together and get the village moving again."
+    {
+      "speaker": "Aster",
+      "expression": "worried",
+      "text": "Pathmere's roads and signposts all run through one navigation network, and something has corrupted it."
+    },
+    {
+      "speaker": "Aster",
+      "expression": "sad",
+      "text": "Most villagers think my methods are too strange, but I can't trace the fault alone."
+    },
+    {
+      "speaker": "Aster",
+      "expression": "thinking",
+      "text": "If you're willing to help, we can investigate the system together and get the village moving again."
+    }
   ],
   "questId": "pathmere_chapter_1",
   "questStepId": "talk_to_aster"

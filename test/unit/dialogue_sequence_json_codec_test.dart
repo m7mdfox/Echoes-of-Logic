@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/data/serialization/dialogue_sequence_json_codec.dart';
+import 'package:echoes_of_logic/features/dialogue/domain/dialogue_emotion.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -40,6 +41,76 @@ void main() {
     expect(sequence.speaker, 'Welcome Sign');
     expect(sequence.lines, hasLength(2));
     expect(sequence.lines.first, 'Welcome to Pathmere.');
+  });
+
+  test('decodes object lines with their own speaker and emotion', () {
+    final json = baseJson()
+      ..['lines'] = <Object?>[
+        <String, Object?>{
+          'speaker': 'Nia',
+          'expression': 'happy',
+          'text': 'Hi!',
+        },
+        'Plain line.',
+      ];
+
+    final sequence = codec.decode(jsonEncode(json));
+
+    expect(sequence.lines, <String>['Hi!', 'Plain line.']);
+    expect(sequence.entries, hasLength(2));
+    expect(sequence.speakerAt(0), 'Nia');
+    expect(sequence.speakerAt(1), 'Welcome Sign');
+    expect(sequence.emotionAt(0), DialogueEmotion.happy);
+    expect(sequence.emotionAt(1), isNull);
+  });
+
+  test('accepts the emotion synonyms used by the art', () {
+    final json = baseJson()
+      ..['lines'] = <Object?>[
+        <String, Object?>{'text': 'Oh no.', 'expression': 'cry'},
+        <String, Object?>{'text': 'What?', 'expression': 'amazed'},
+        <String, Object?>{'text': 'Hm.', 'expression': 'normal'},
+      ];
+    final sequence = codec.decode(jsonEncode(json));
+    expect(sequence.emotionAt(0), DialogueEmotion.sad);
+    expect(sequence.emotionAt(1), DialogueEmotion.surprised);
+    expect(sequence.emotionAt(2), DialogueEmotion.neutral);
+  });
+
+  test('rejects unsupported emotions with the line path', () {
+    expectFailure(
+      source: jsonEncode(
+        baseJson()
+          ..['lines'] = <Object?>[
+            <String, Object?>{'text': 'Hi', 'expression': 'smug'},
+          ],
+      ),
+      code: 'invalid_value',
+      path: r'$.lines[0].expression',
+    );
+  });
+
+  test('rejects blank object line text and unknown line fields', () {
+    expectFailure(
+      source: jsonEncode(
+        baseJson()
+          ..['lines'] = <Object?>[
+            <String, Object?>{'text': '   '},
+          ],
+      ),
+      code: 'invalid_value',
+      path: r'$.lines[0].text',
+    );
+    expectFailure(
+      source: jsonEncode(
+        baseJson()
+          ..['lines'] = <Object?>[
+            <String, Object?>{'text': 'Hi', 'portrait': 'happy'},
+          ],
+      ),
+      code: 'unknown_field',
+      path: r'$.lines[0].portrait',
+    );
   });
 
   test('rejects unknown root fields', () {

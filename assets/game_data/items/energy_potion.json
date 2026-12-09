@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "energy_potion",
+  "name": "Energy Potion",
+  "category": "consumable",
+  "price": 24,
+  "healHp": 0,
+  "restoreStamina": 25,
+  "description": "A bright green draught that restores 25 Stamina."
+}

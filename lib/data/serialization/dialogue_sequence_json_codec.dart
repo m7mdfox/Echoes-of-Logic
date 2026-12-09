@@ -2,9 +2,21 @@ import 'dart:convert';
 
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/data/serialization/json_reader.dart';
+import 'package:echoes_of_logic/features/dialogue/domain/dialogue_emotion.dart';
+import 'package:echoes_of_logic/features/dialogue/domain/dialogue_line.dart';
 import 'package:echoes_of_logic/features/dialogue/domain/dialogue_sequence.dart';
 
 /// Decodes schema version 1 dialogue JSON into a [DialogueSequence].
+///
+/// A line may be a plain string (the root `speaker` says it, plain text) or an
+/// object with `text`, an optional `speaker` and an optional `expression`:
+///
+/// ```json
+/// "lines": [
+///   "A plain line.",
+///   { "speaker": "Nia", "expression": "happy", "text": "Hi!" }
+/// ]
+/// ```
 ///
 /// The codec validates only the JSON shape; semantic rules are enforced by the
 /// domain constructor. Every rejection is a [ContentFailure] whose message
@@ -21,6 +33,12 @@ final class DialogueSequenceJsonCodec {
     'lines',
     'questId',
     'questStepId',
+  ];
+
+  static const List<String> _lineFields = <String>[
+    'text',
+    'speaker',
+    'expression',
   ];
 
   DialogueSequence decode(String source) {
@@ -40,18 +58,17 @@ final class DialogueSequenceJsonCodec {
 
     final id = readJsonString(root, 'id', jsonDocumentRoot);
     final speaker = readJsonString(root, 'speaker', jsonDocumentRoot);
+    if (speaker.trim().isEmpty) {
+      throw ContentFailure(
+        '${jsonChildPath(jsonDocumentRoot, 'speaker')}: must not be empty',
+        code: 'invalid_value',
+      );
+    }
     final values = readJsonList(root, 'lines', jsonDocumentRoot);
-    final lines = <String>[];
+    final lines = <DialogueLine>[];
     for (var index = 0; index < values.length; index++) {
       final path = '$jsonDocumentRoot.lines[$index]';
-      final value = values[index];
-      if (value is! String) {
-        throw ContentFailure('$path: expected a string', code: 'invalid_type');
-      }
-      if (value.trim().isEmpty) {
-        throw ContentFailure('$path: must not be empty', code: 'invalid_value');
-      }
-      lines.add(value);
+      lines.add(_decodeLine(values[index], path));
     }
 
     final questId = _decodeOptionalString(root, 'questId');
@@ -72,7 +89,7 @@ final class DialogueSequenceJsonCodec {
     }
 
     try {
-      return DialogueSequence(
+      return DialogueSequence.script(
         id: id,
         speaker: speaker,
         lines: lines,
@@ -82,6 +99,52 @@ final class DialogueSequenceJsonCodec {
     } on ArgumentError catch (error) {
       throw invalidJsonValue(_definitionPath(error), error);
     }
+  }
+
+  /// Decodes one plain-string or object line.
+  DialogueLine _decodeLine(Object? value, String path) {
+    if (value is String) {
+      if (value.trim().isEmpty) {
+        throw ContentFailure('$path: must not be empty', code: 'invalid_value');
+      }
+      return DialogueLine(text: value);
+    }
+    if (value is! Map<String, Object?>) {
+      throw ContentFailure(
+        '$path: expected a string or a line object',
+        code: 'invalid_type',
+      );
+    }
+    rejectUnknownJsonFields(value, _lineFields, path);
+    final text = readJsonString(value, 'text', path);
+    if (text.trim().isEmpty) {
+      throw ContentFailure(
+        '$path.text: must not be empty',
+        code: 'invalid_value',
+      );
+    }
+    String? lineSpeaker;
+    if (value.containsKey('speaker')) {
+      lineSpeaker = readJsonString(value, 'speaker', path);
+      if (lineSpeaker.trim().isEmpty) {
+        throw ContentFailure(
+          '$path.speaker: must not be empty',
+          code: 'invalid_value',
+        );
+      }
+    }
+    DialogueEmotion? emotion;
+    if (value.containsKey('expression')) {
+      final tag = readJsonString(value, 'expression', path);
+      emotion = DialogueEmotion.tryParse(tag);
+      if (emotion == null) {
+        throw ContentFailure(
+          '$path.expression: unsupported emotion "$tag"',
+          code: 'invalid_value',
+        );
+      }
+    }
+    return DialogueLine(text: text, speaker: lineSpeaker, emotion: emotion);
   }
 
   /// Reads an optional non-blank string, rejecting blank values at their path.

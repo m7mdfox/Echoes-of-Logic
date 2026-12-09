@@ -22,6 +22,7 @@ import '../../game/combat/dodge_arena_game.dart';
 import '../../services/assets/battle_sequence_frames.dart';
 import '../../services/assets/enemy_art.dart';
 import '../../services/audio/battle_soundtrack.dart';
+import '../../services/audio/looping_soundtrack.dart';
 import '../theme/app_theme.dart';
 import '../widgets/attack_telegraph.dart';
 import '../widgets/battle_hud.dart';
@@ -56,7 +57,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     with TickerProviderStateMixin {
   late final GameEventBus _eventBus;
   late final MovementGate _movementGate;
-  late final BattleSoundtrack _soundtrack;
+  late final LoopingSoundtrack _soundtrack;
   late final AnimationController _curtain;
 
   /// Analog dodge input, written by the HUD pad and read by the arena.
@@ -89,7 +90,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _eventBus = GameEventBus();
     _movementGate = ref.read(movementGateProvider);
     _movementGate.pause(this);
-    _soundtrack = ref.read(battleSoundtrackProvider);
+    // Boss encounters use the Final Fantasy VII track; ordinary battles keep
+    // using Ruder Buster. The enemy is already resolved by the time this route
+    // is pushed, so the choice is stable for the whole encounter.
+    final isBoss =
+        ref.read(combatControllerProvider)?.enemy.id == 'pathmere_boss';
+    _soundtrack = ref.read(
+      isBoss ? bossSoundtrackProvider : battleSoundtrackProvider,
+    );
     _moveInput = ValueNotifier<Offset>(Offset.zero);
     _curtain = AnimationController(
       vsync: this,

@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../services/audio/battle_soundtrack.dart';
+import '../../services/audio/boss_soundtrack.dart';
 import '../../services/audio/opening_soundtrack.dart';
+import '../../services/audio/shop_soundtrack.dart';
 import '../router/app_router.dart';
 
 /// Application-level navigation graph.
@@ -33,6 +35,32 @@ final openingSoundtrackProvider = Provider<OpeningSoundtrack>((ref) {
 final battleSoundtrackProvider = Provider<BattleSoundtrack>((ref) {
   final soundtrack = BattleSoundtrack();
   ref.onDispose(() => soundtrack.dispose());
+  return soundtrack;
+});
+
+/// Boss-battle music for boss encounters.
+///
+/// Application-scoped so the track survives battle rebuilds and so a later boss
+/// battle reuses the same backend player instead of stacking a second one. All
+/// aliases below point at this same provider so overrides under any spelling
+/// reach the single boss track.
+final bossSoundtrackProvider = Provider<BossSoundtrack>((ref) {
+  final soundtrack = BossSoundtrack();
+  ref.onDispose(() => soundtrack.dispose());
+  return soundtrack;
+});
+final bossBattleSoundtrackProvider = bossSoundtrackProvider;
+final bossMusicSoundtrackProvider = bossSoundtrackProvider;
+final bossBattleMusicProvider = bossSoundtrackProvider;
+final bossMusicProvider = bossSoundtrackProvider;
+
+/// Shop music for the Pathmere shop.
+///
+/// Application-scoped so the track survives shop rebuilds and so a later visit
+/// reuses the same backend player instead of stacking a second one.
+final shopSoundtrackProvider = Provider<ShopSoundtrack>((ref) {
+  final soundtrack = ShopSoundtrack();
+  ref.onDispose(soundtrack.dispose);
   return soundtrack;
 });
 

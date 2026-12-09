@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers/game_providers.dart';
+import '../domain/dialogue_emotion.dart';
+import '../domain/dialogue_line.dart';
 import '../domain/dialogue_sequence.dart';
 
 /// An open dialogue and its current line.
@@ -13,6 +15,17 @@ final class DialogueSession {
   final int lineIndex;
 
   String get currentLine => sequence.lines[lineIndex];
+
+  /// The authored line being shown, with its speaker and emotion.
+  DialogueLine get currentEntry => sequence.entryAt(lineIndex);
+
+  /// Speaker of the current line, which may differ from line to line.
+  String get currentSpeaker => sequence.speakerAt(lineIndex);
+
+  /// Emotion of the current line: authored when tagged, otherwise read from
+  /// the words so the portrait still reacts to the scene.
+  DialogueEmotion get currentEmotion =>
+      sequence.emotionAt(lineIndex) ?? DialogueEmotion.fromText(currentLine);
 
   bool get isLastLine => lineIndex == sequence.lines.length - 1;
 }

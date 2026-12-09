@@ -6,8 +6,9 @@ import 'package:echoes_of_logic/features/inventory/domain/inventory_stack.dart';
 import 'package:echoes_of_logic/features/inventory/domain/item_definition.dart';
 import 'package:echoes_of_logic/features/inventory/domain/item_fixtures.dart';
 import 'package:echoes_of_logic/ui/overlays/inventory_overlay.dart';
+import 'package:echoes_of_logic/features/shop/application/shop_controller.dart';
 import 'package:echoes_of_logic/ui/overlays/overworld_hud_overlay.dart';
-import 'package:echoes_of_logic/ui/overlays/trader_shop_overlay.dart';
+import 'package:echoes_of_logic/ui/overlays/shop_overlay.dart';
 import 'package:echoes_of_logic/ui/theme/app_theme.dart';
 import 'package:echoes_of_logic/ui/widgets/battle_hud.dart';
 import 'package:echoes_of_logic/ui/widgets/battle_visuals.dart';
@@ -72,7 +73,7 @@ void main() {
     expect(find.textContaining('crayon-drawn map'), findsOneWidget);
   });
 
-  testWidgets('trader purchase deducts exact coins and blocks overspend', (
+  testWidgets('shop purchase deducts exact coins and blocks overspend', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -83,12 +84,18 @@ void main() {
             body: Consumer(
               builder: (context, ref, _) {
                 final inventory = ref.watch(inventoryControllerProvider);
-                return TraderShopOverlay(
+                return ShopOverlay(
+                  state: const ShopState(isOpen: true, view: ShopView.buy),
                   coins: inventory.coins,
                   stock: <ItemDefinition>[fallbackItemById('logic_tonic')!],
+                  stacks: inventory.stacks,
+                  onView: (_) {},
                   onBuy: ref
                       .read(inventoryControllerProvider.notifier)
                       .purchase,
+                  onSell: (_) {},
+                  onTalk: () {},
+                  onAdvanceTalk: () {},
                   onClose: () {},
                 );
               },
@@ -98,16 +105,19 @@ void main() {
       ),
     );
 
-    expect(find.text('30 COINS'), findsOneWidget);
+    String coinsText() =>
+        tester.widget<Text>(find.byKey(const Key('shop-coins'))).data!;
+
+    expect(coinsText(), '30');
     final buy = find.byKey(const Key('shop-buy-logic_tonic'));
 
     await tester.tap(buy);
     await tester.pump();
-    expect(find.text('15 COINS'), findsOneWidget);
+    expect(coinsText(), '15');
 
     await tester.tap(buy);
     await tester.pump();
-    expect(find.text('0 COINS'), findsOneWidget);
+    expect(coinsText(), '0');
     expect(tester.widget<FilledButton>(buy).onPressed, isNull);
   });
 

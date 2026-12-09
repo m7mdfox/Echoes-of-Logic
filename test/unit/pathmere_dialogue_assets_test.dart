@@ -1,4 +1,5 @@
 import 'package:echoes_of_logic/data/repositories/asset_dialogue_repository.dart';
+import 'package:echoes_of_logic/features/dialogue/domain/dialogue_emotion.dart';
 import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,6 +19,11 @@ void main() {
       expect(sequence.lines, hasLength(3));
       expect(sequence.questId, 'pathmere_chapter_1');
       expect(sequence.questStepId, 'talk_to_aster');
+      expect(sequence.entries.map((line) => line.emotion), <DialogueEmotion>[
+        DialogueEmotion.worried,
+        DialogueEmotion.sad,
+        DialogueEmotion.thinking,
+      ]);
     });
 
     test('Nia intro loads with the talk_to_nia quest trigger', () async {
@@ -28,6 +34,24 @@ void main() {
       expect(sequence.lines, hasLength(3));
       expect(sequence.questId, 'pathmere_chapter_1');
       expect(sequence.questStepId, 'talk_to_nia');
+      expect(sequence.entries.map((line) => line.emotion), <DialogueEmotion>[
+        DialogueEmotion.happy,
+        DialogueEmotion.happy,
+        DialogueEmotion.worried,
+      ]);
+    });
+
+    test('Turin portrait emotions drive the boss intro', () async {
+      final sequence = await repository.loadDialogue('axiom_warden_intro');
+
+      expect(sequence.speaker, 'Turin');
+      expect(sequence.entries.map((line) => line.emotion), <DialogueEmotion>[
+        DialogueEmotion.worried,
+        DialogueEmotion.thinking,
+        DialogueEmotion.surprised,
+        DialogueEmotion.angry,
+        DialogueEmotion.neutral,
+      ]);
     });
   });
 }

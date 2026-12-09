@@ -21,6 +21,7 @@ import 'package:echoes_of_logic/game/characters/character_animation_resources.da
 import 'package:echoes_of_logic/game/components/player_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:echoes_of_logic/services/audio/battle_soundtrack.dart';
+import 'package:echoes_of_logic/services/audio/boss_soundtrack.dart';
 import 'package:echoes_of_logic/ui/screens/battle_screen.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
 import 'package:flame/game.dart';
@@ -120,6 +121,9 @@ Future<ProviderContainer> _pumpScreen(WidgetTester tester) async {
       ),
       battleSoundtrackProvider.overrideWithValue(
         BattleSoundtrack(player: RecordingLoopingTrackPlayer()),
+      ),
+      bossSoundtrackProvider.overrideWithValue(
+        BossSoundtrack(player: RecordingLoopingTrackPlayer()),
       ),
       battleSequenceLoaderProvider.overrideWithValue(
         PendingBattleSequenceLoader(),

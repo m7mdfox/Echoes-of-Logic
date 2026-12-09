@@ -3,10 +3,30 @@
   "id": "axiom_warden_intro",
   "speaker": "Turin",
   "lines": [
-    "Wait. Feel that? The western transit node is pouring Corruption into the road.",
-    "The network is not shut down. Something down there is still running, but it is executing twisted instructions.",
-    "Listen to the signal: \"ERROR // ROUTE_INTEGRITY_COMPROMISED — INTRUDER DETECTED AT WEST NODE.\"",
-    "That is the Axiom Warden. It thinks we are the fault in its route.",
-    "Its core can be stabilized. Analyze it, steady it, or reason with it. Fight only if you must."
+    {
+      "speaker": "Turin",
+      "expression": "worried",
+      "text": "Wait. Feel that? The western transit node is pouring Corruption into the road."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "thinking",
+      "text": "The network is not shut down. Something down there is still running, but it is executing twisted instructions."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "surprised",
+      "text": "Listen to the signal: \"ERROR // ROUTE_INTEGRITY_COMPROMISED — INTRUDER DETECTED AT WEST NODE.\""
+    },
+    {
+      "speaker": "Turin",
+      "expression": "angry",
+      "text": "That is the Axiom Warden. It thinks we are the fault in its route."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "Its core can be stabilized. Analyze it, steady it, or reason with it. Fight only if you must."
+    }
   ]
 }

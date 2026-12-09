@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "health_potion",
+  "name": "Health Potion",
+  "category": "consumable",
+  "price": 30,
+  "healHp": 25,
+  "restoreStamina": 0,
+  "description": "A warm red draught that restores 25 HP."
+}

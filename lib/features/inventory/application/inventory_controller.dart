@@ -191,6 +191,40 @@ final class InventoryController extends Notifier<InventoryState> {
     return true;
   }
 
+  /// Sells one unit of [item] for [price] coins.
+  ///
+  /// Returns `false` and changes nothing when the player does not carry the
+  /// item. Selling the last unit removes the stack, and a selection that no
+  /// longer exists moves to the first remaining stack.
+  bool sell(InventoryItem item, {required int price}) {
+    if (price < 0) {
+      throw ArgumentError.value(price, 'price', 'must not be negative');
+    }
+    final index = state.stacks.indexWhere((stack) => stack.item.id == item.id);
+    if (index == -1) {
+      return false;
+    }
+    final remaining = List<InventoryStack>.of(state.stacks);
+    final reduced = remaining[index].withoutOne();
+    if (reduced == null) {
+      remaining.removeAt(index);
+    } else {
+      remaining[index] = reduced;
+    }
+    final stillCarried = remaining.any((stack) => stack.item.id == item.id);
+    final selection = state.selectedItemId;
+    final nextSelection = selection == item.id && !stillCarried
+        ? (remaining.isEmpty ? null : remaining.first.item.id)
+        : selection;
+    state = state.copyWith(
+      stacks: remaining,
+      coins: state.coins + price,
+      selectedItemId: nextSelection,
+      clearSelection: nextSelection == null,
+    );
+    return true;
+  }
+
   /// Selects the stack with [itemId], or clears the selection when `null`.
   ///
   /// Unknown identities are ignored so the panel cannot select an absent stack.

@@ -3,9 +3,21 @@
   "id": "nia_intro",
   "speaker": "Nia",
   "lines": [
-    "Hi! You must be the newcomer Turin brought to Pathmere.",
-    "I live with Aster and help keep his workshop organised. Someone has to find the tools he misplaces!",
-    "Aster has been working so hard on the village network. Please help him fix it."
+    {
+      "speaker": "Nia",
+      "expression": "happy",
+      "text": "Hi! You must be the newcomer Turin brought to Pathmere."
+    },
+    {
+      "speaker": "Nia",
+      "expression": "happy",
+      "text": "I live with Aster and help keep his workshop organised. Someone has to find the tools he misplaces!"
+    },
+    {
+      "speaker": "Nia",
+      "expression": "worried",
+      "text": "Aster has been working so hard on the village network. Please help him fix it."
+    }
   ],
   "questId": "pathmere_chapter_1",
   "questStepId": "talk_to_nia"

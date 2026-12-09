@@ -26,6 +26,8 @@ void main() {
       for (final name in <String>[
         'logic_tonic',
         'stamina_cell',
+        'health_potion',
+        'energy_potion',
         'holographic_map_device',
         'nias_handmade_map',
       ]) {
@@ -38,6 +40,8 @@ void main() {
       expect(ids, <String>[
         'logic_tonic',
         'stamina_cell',
+        'health_potion',
+        'energy_potion',
         'holographic_map_device',
         'nias_handmade_map',
       ]);
@@ -47,6 +51,8 @@ void main() {
       for (final path in <String>[
         'logic_tonic',
         'stamina_cell',
+        'health_potion',
+        'energy_potion',
         'holographic_map_device',
         'nias_handmade_map',
       ]) {
