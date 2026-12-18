@@ -57,6 +57,7 @@ final class WorldDefinitionJsonCodec {
     'targetEntryPoint',
     'targetFacing',
     'itemId',
+    'puzzleId',
   ];
   static const List<String> _zoneEntryPointFields = <String>['x', 'y'];
   static const List<String> _interactionBoundsFields = <String>[
@@ -225,18 +226,20 @@ final class WorldDefinitionJsonCodec {
           map.containsKey('targetEntryPoint') ||
           map.containsKey('targetFacing');
       final hasPickup = map.containsKey('itemId');
+      final hasPuzzle = map.containsKey('puzzleId');
       final destinationCount = [
         hasDialogue,
         hasTarget,
         hasPickup,
+        hasPuzzle,
       ].where((value) => value).length;
       if (destinationCount != 1) {
         throw ContentFailure(
           destinationCount == 0
-              ? '$itemPath: must declare either "dialogueId" or '
-                    '"targetRegionId"'
+              ? '$itemPath: must declare either "dialogueId", '
+                    '"targetRegionId", "itemId" or "puzzleId"'
               : '$itemPath: must declare exactly one of "dialogueId", '
-                    '"targetRegionId" or "itemId"',
+                    '"targetRegionId", "itemId" or "puzzleId"',
           code: destinationCount == 0
               ? 'missing_zone_target'
               : 'ambiguous_zone_target',
@@ -244,6 +247,17 @@ final class WorldDefinitionJsonCodec {
       }
 
       try {
+        if (hasPuzzle) {
+          zones.add(
+            WorldInteractionZone.puzzle(
+              id: id,
+              bounds: bounds,
+              puzzleId: readJsonString(map, 'puzzleId', itemPath),
+              promptLabel: promptLabel,
+            ),
+          );
+          continue;
+        }
         if (hasPickup) {
           zones.add(
             WorldInteractionZone.pickup(
@@ -477,6 +491,8 @@ final class WorldDefinitionJsonCodec {
         'promptLabel' => '$itemPath.promptLabel',
         'targetRegionId' => '$itemPath.targetRegionId',
         'targetEntryPoint' => '$itemPath.targetEntryPoint',
+        'itemId' => '$itemPath.itemId',
+        'puzzleId' => '$itemPath.puzzleId',
         _ => itemPath,
       };
 

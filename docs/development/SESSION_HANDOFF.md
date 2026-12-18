@@ -1,7 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-09 (Phase 15 — Full Chapter 1 Loop, Status Effects, Shop
-& SRS ASRs)
+Last updated: 2026-12-18 (Phase 17 — Chapter 1 Complete & Circuit Puzzles)
 
 - Branch: `main`.
 - Phase 13 commit: `d56143b4f4252b7b499c406fbcdd41125eece2d3` — extensible
@@ -12,13 +11,51 @@ Last updated: 2026-12-09 (Phase 15 — Full Chapter 1 Loop, Status Effects, Shop
 - Phase 15 commit: `409dc43d968e8d383e489ef36064a1ede4157a55` — attack
   telegraph, Mercy tutorial, Settings overlay, local save backup, and debug QA
   overlay.
-- Working tree: clean after the Phase 15 implementation commit. This
-  documentation sync is the next commit.
+- Working tree: contains the uncommitted Phase 16A–17B changes; nothing was
+  committed or pushed.
 - Origin: local `main` is ahead of `origin/main`; nothing was pushed.
-- Validation baseline: 734 Flutter tests and 17 backend tests pass; format and
-  analyze are clean; `flutter build apk --debug` succeeds.
+- Validation baseline: `dart format lib test` reports 334 files (0 changed),
+  `flutter analyze` reports `No issues found!`, and `flutter test` reports 844
+  passing tests. The 17 backend tests are unchanged.
 - Live cloud save archive: `echoes-of-logic-bucket` in `eu-north-1`, verified
   through the local backend. Android emulator host routing is `10.0.2.2:8080`.
+
+## Phase 16A–17B handoff
+
+### Phase 16A–16C — circuit puzzle system
+
+- `lib/features/puzzles/domain/` defines the pure-Dart grid circuit model:
+  `Direction`, `CircuitPieceType`, `PlacedPiece`, `CircuitCell`,
+  `CircuitEvaluation`, the breadth-first `CircuitEvaluator` and
+  `PuzzleDefinition`. Pieces rotate, obstacles block cells, inventory is limited,
+  and the routed signal must equal the target signal.
+- `PuzzleDefinitionJsonCodec` reads schema v2 content and
+  `AssetPuzzleRepository` loads `assets/game_data/puzzles/` — now populated with
+  `pathmere_navigation_station.json`, a 7x4 grid. `solvedPuzzleIds` persists
+  through the save layer.
+- `PuzzleController` owns piece selection, placement, rotation, removal, reset,
+  submit and solved ids. `PuzzleOverlay` renders the board via `CircuitBoard`
+  and `CircuitPieceIcon`.
+- `WorldInteractionZone.puzzle(...)` and `InteractionAvailable.puzzleId`
+  connect a walk-up zone to the overlay. `pathmere_village_2` adds the
+  `navigation_station_console` zone.
+- Save schema version 6 adds `party_json` and `solved_puzzles_json` in Drift,
+  and `SaveEnvelopeCodec` carries `solvedPuzzleIds` in cloud saves.
+- `pathmere_chapter_1` has five steps: `read_welcome_sign`, `talk_to_aster`,
+  `talk_to_nia`, `defeat_axiom_warden` and `repair_navigation_station`. Solving
+  the console and closing the overlay opens `nias_promise.json`
+  (`hear_nias_promise`), completing Chapter 1.
+
+### Phase 17B — analyzer and test cleanup
+
+- Fixed all 8 analyzer diagnostics: removed unused imports in `BattleScreen` and
+  `GameScreen`, used super parameters in the five audio soundtracks, and sorted
+  imports in `inventory_and_trader_test.dart`.
+- Fixed 9 failing tests: updated two stale interaction-zone expectations for the
+  new puzzle/pickup zones, and disposed `ProviderContainer` inline in six widget
+  tests so pending autosave timers never outlive the test body.
+- Validation after the fixes: `dart format lib test` 334 files (0 changed),
+  `flutter analyze` 0 issues, `flutter test` 844 passed.
 
 ## Phase 13–15 handoff
 
@@ -1142,22 +1179,18 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-07, Phase 8A.1)
+## Test baseline (verified 2026-12-18, Phase 17B)
 
 | Command | Output |
 | --- | --- |
-| `flutter pub get` | dependency resolution succeeded, exit 0 |
-| `dart format --output=none --set-exit-if-changed lib test` | `Formatted 218 files (0 changed)`, exit 0 |
+| `dart format lib test` | `Formatted 334 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `+551: All tests passed!`, exit 0 |
-| `flutter build apk --debug` | `Built build/app/outputs/flutter-apk/app-debug.apk`, exit 0 |
+| `flutter test` | `844 passed`, 0 failures, exit 0 |
 
-The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 -> 482 -> 512 across
-Phases 3C.2, 4A.1, 4B.1, 5A.1, 6A.1, 6B.1a, 6B.1b and 7A.1; the phase
-sections below record which tests each phase added.
-`app_boot_test.dart` also asserts `AppConstants.phaseLabel` since 4C.1, and it
-overrides `saveRepositoryProvider` so the home screen's save probe never touches
-real SQLite.
+The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 -> 482 -> 512 -> 551 ->
+734 -> 844 across Phases 3C.2, 4A.1, 4B.1, 5A.1, 6A.1, 6B.1a, 6B.1b, 7A.1,
+8A.1, 15 and 17B; the phase sections below record which tests each phase added.
+`app_boot_test.dart` covers the opening sequence and main menu.
 
 Drift tests use `SaveDatabase(NativeDatabase.memory())`; no file is written and
 no platform channel is involved, so they run in `flutter test` without extra

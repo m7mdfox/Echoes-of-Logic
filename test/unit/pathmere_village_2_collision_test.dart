@@ -305,6 +305,7 @@ void main() {
         const WorldPoint(x: -700, y: 0), // far end of the road
         const WorldPoint(x: -90, y: -100), // Aster's talk zone
         const WorldPoint(x: 90, y: -100), // Nia's talk zone
+        const WorldPoint(x: -40, y: -136), // navigation station console
       ]) {
         expect(
           reachable(target),
@@ -322,17 +323,45 @@ void main() {
     });
   });
 
+  group('navigation station console', () {
+    test('is a reachable puzzle zone clear of solids and enemies', () {
+      final zone = definition.interactionZones.singleWhere(
+        (candidate) => candidate.id == 'navigation_station_console',
+      );
+      expect(zone.isPuzzle, isTrue);
+      expect(zone.puzzleId, 'pathmere_navigation_station');
+      expect(zone.promptLabel, 'Repair');
+
+      for (final solid in definition.solidAreas) {
+        final overlaps =
+            zone.bounds.left < solid.right &&
+            zone.bounds.right > solid.left &&
+            zone.bounds.top < solid.bottom &&
+            zone.bounds.bottom > solid.top;
+        expect(
+          overlaps,
+          isFalse,
+          reason: 'console overlaps ${solid.left},${solid.top}',
+        );
+      }
+
+      final centerX = (zone.bounds.left + zone.bounds.right) / 2;
+      final centerY = (zone.bounds.top + zone.bounds.bottom) / 2;
+      expect(bodyIsFree(centerX, centerY), isTrue);
+    });
+  });
+
   group('Aster and Nia', () {
     test('their talk zones overlap no solid', () {
       expect(
         definition.interactionZones
-            .where((zone) => !zone.isPickup)
+            .where((zone) => zone.dialogueId != null)
             .map((zone) => zone.id),
         <String>['aster_talk', 'nia_talk'],
       );
 
       for (final zone in definition.interactionZones.where(
-        (zone) => !zone.isPickup,
+        (zone) => zone.dialogueId != null,
       )) {
         for (final solid in definition.solidAreas) {
           final overlaps =

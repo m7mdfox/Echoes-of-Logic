@@ -206,6 +206,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+    container.dispose();
   });
 
   testWidgets('the welcome sign still opens its dialogue', (tester) async {
@@ -228,5 +229,6 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+    container.dispose();
   });
 }

@@ -5,8 +5,8 @@ import 'package:echoes_of_logic/features/inventory/application/inventory_control
 import 'package:echoes_of_logic/features/inventory/domain/inventory_stack.dart';
 import 'package:echoes_of_logic/features/inventory/domain/item_definition.dart';
 import 'package:echoes_of_logic/features/inventory/domain/item_fixtures.dart';
-import 'package:echoes_of_logic/ui/overlays/inventory_overlay.dart';
 import 'package:echoes_of_logic/features/shop/application/shop_controller.dart';
+import 'package:echoes_of_logic/ui/overlays/inventory_overlay.dart';
 import 'package:echoes_of_logic/ui/overlays/overworld_hud_overlay.dart';
 import 'package:echoes_of_logic/ui/overlays/shop_overlay.dart';
 import 'package:echoes_of_logic/ui/theme/app_theme.dart';

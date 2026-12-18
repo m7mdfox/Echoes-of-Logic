@@ -63,6 +63,7 @@ CREATE TABLE $saveSlotsTable (
   coins INTEGER NOT NULL DEFAULT 30,
   collected_pickups_json TEXT NOT NULL DEFAULT '[]',
   party_json TEXT NOT NULL DEFAULT '[]',
+  solved_puzzles_json TEXT NOT NULL DEFAULT '[]',
   schema_version INTEGER NOT NULL,
   updated_at_utc INTEGER NOT NULL
 )
@@ -139,16 +140,39 @@ CREATE TABLE IF NOT EXISTS $offlineSyncQueueTable (
         );
       }
       if (from < 6) {
-        // Revision 6 adds the recruited party. Legacy rows keep their progress
-        // and start with an empty party beyond the protagonist.
-        await migrator.database.customStatement(
-          'ALTER TABLE $saveSlotsTable ADD COLUMN party_json TEXT '
-          'NOT NULL DEFAULT \'[]\'',
-        );
-        await migrator.database.customStatement(
-          'UPDATE $saveSlotsTable SET schema_version = 6, party_json = \'[]\'',
-        );
+        // Revision 6 adds the recruited party and solved puzzles.
+        await transaction(() async {
+          await customStatement(
+            'ALTER TABLE $saveSlotsTable ADD COLUMN party_json TEXT '
+            'NOT NULL DEFAULT \'[]\'',
+          );
+          await _addSolvedPuzzlesColumn();
+          await customStatement(
+            'UPDATE $saveSlotsTable SET schema_version = 6',
+          );
+        });
       }
     },
+    beforeOpen: (details) async {
+      if (details.versionBefore == 6) {
+        // Earlier v6 databases already have party_json. Add the new column
+        // without resetting any existing progress.
+        await transaction(() async {
+          final columns = await customSelect(
+            'PRAGMA table_info($saveSlotsTable)',
+          ).get();
+          if (!columns.any(
+            (column) => column.read<String>('name') == 'solved_puzzles_json',
+          )) {
+            await _addSolvedPuzzlesColumn();
+          }
+        });
+      }
+    },
+  );
+
+  Future<void> _addSolvedPuzzlesColumn() => customStatement(
+    'ALTER TABLE $saveSlotsTable ADD COLUMN solved_puzzles_json TEXT '
+    'NOT NULL DEFAULT \'[]\'',
   );
 }

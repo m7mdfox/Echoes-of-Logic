@@ -11,7 +11,8 @@ import 'world_point.dart';
 /// - a dialogue zone opens a dialogue sequence ([dialogueId]); or
 /// - a scene zone changes world ([targetRegionId] and [targetEntryPoint]), for
 ///   example a shop door or an interior exit mat; or
-/// - a pickup zone collects an item ([itemId]).
+/// - a pickup zone collects an item ([itemId]); or
+/// - a puzzle zone opens a puzzle ([puzzleId]).
 ///
 /// The type is pure Dart and carries no rendering or engine dependency.
 final class WorldInteractionZone {
@@ -27,6 +28,7 @@ final class WorldInteractionZone {
        targetRegionId = null,
        targetEntryPoint = null,
        itemId = null,
+       puzzleId = null,
        facing = WorldNpcFacing.down {
     _validateIdentity(this.id, promptLabel);
     if (this.dialogueId!.isEmpty) {
@@ -49,7 +51,8 @@ final class WorldInteractionZone {
        dialogueId = null,
        promptLabel = promptLabel.trim(),
        targetRegionId = targetRegionId.trim(),
-       itemId = null {
+       itemId = null,
+       puzzleId = null {
     _validateIdentity(this.id, promptLabel);
     if (this.targetRegionId!.isEmpty) {
       throw ArgumentError.value(
@@ -80,10 +83,31 @@ final class WorldInteractionZone {
        targetRegionId = null,
        targetEntryPoint = null,
        itemId = itemId.trim(),
+       puzzleId = null,
        facing = WorldNpcFacing.down {
     _validateIdentity(this.id, promptLabel);
     if (this.itemId!.isEmpty) {
       throw ArgumentError.value(itemId, 'itemId', 'must not be empty');
+    }
+  }
+
+  /// Creates a zone that opens the puzzle [puzzleId] when activated.
+  WorldInteractionZone.puzzle({
+    required String id,
+    required this.bounds,
+    required String puzzleId,
+    required String promptLabel,
+  }) : id = id.trim(),
+       dialogueId = null,
+       promptLabel = promptLabel.trim(),
+       targetRegionId = null,
+       targetEntryPoint = null,
+       itemId = null,
+       puzzleId = puzzleId.trim(),
+       facing = WorldNpcFacing.down {
+    _validateIdentity(this.id, promptLabel);
+    if (this.puzzleId!.isEmpty) {
+      throw ArgumentError.value(puzzleId, 'puzzleId', 'must not be empty');
     }
   }
 
@@ -127,6 +151,9 @@ final class WorldInteractionZone {
   /// Item collected by a pickup zone, or `null` for other zone kinds.
   final String? itemId;
 
+  /// Puzzle opened by a puzzle zone, or `null` for other zone kinds.
+  final String? puzzleId;
+
   /// Direction the player faces after arriving in [targetRegionId].
   ///
   /// Only meaningful for scene zones; other zones keep the default.
@@ -137,6 +164,9 @@ final class WorldInteractionZone {
 
   /// Whether activating this zone collects an item.
   bool get isPickup => itemId != null;
+
+  /// Whether activating this zone opens a puzzle.
+  bool get isPuzzle => puzzleId != null;
 
   /// Whether [point] lies inside or on the edge of this zone.
   bool contains(WorldPoint point) => bounds.contains(point);

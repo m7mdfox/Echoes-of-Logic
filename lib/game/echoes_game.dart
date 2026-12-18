@@ -344,6 +344,7 @@ class EchoesGame extends FlameGame {
           targetRegionId: current.targetRegionId,
           promptLabel: current.promptLabel,
           itemId: current.itemId,
+          puzzleId: current.puzzleId,
         ),
       );
     } else if (previous != null) {

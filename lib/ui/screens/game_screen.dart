@@ -25,7 +25,7 @@ import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_point.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../features/inventory/domain/inventory_stack.dart';
-import '../../features/inventory/domain/item_definition.dart';
+import '../../features/puzzles/application/puzzle_controller.dart';
 import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_progress.dart';
@@ -41,11 +41,18 @@ import '../overlays/debug_qa_overlay.dart';
 import '../overlays/dialogue_overlay.dart';
 import '../overlays/inventory_overlay.dart';
 import '../overlays/overworld_hud_overlay.dart';
+import '../overlays/puzzle_overlay.dart';
 import '../overlays/settings_overlay.dart';
 import '../overlays/shop_overlay.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
+
+const _chapterOneQuestId = 'pathmere_chapter_1';
+const _navigationStationId = 'pathmere_navigation_station';
+const _repairStationStepId = 'repair_navigation_station';
+const _niasPromiseStepId = 'hear_nias_promise';
+const _niasPromiseDialogueId = 'nias_promise';
 
 /// Hosts the Flame engine inside Flutter and owns the screen-level lifecycle.
 ///
@@ -132,6 +139,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
   bool _dialogueOpen = false;
   late final InventoryController _inventoryController;
   bool _inventoryOpen = false;
+  late final PuzzleController _puzzleController;
+  bool _puzzleOpen = false;
+  bool _navigationStationJustSolved = false;
   late final ShopController _shopController;
   bool _shopOpen = false;
 
@@ -163,6 +173,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     _dialogueController = ref.read(dialogueControllerProvider.notifier);
     _inventoryController = ref.read(inventoryControllerProvider.notifier);
     _shopController = ref.read(shopControllerProvider.notifier);
+    _puzzleController = ref.read(puzzleControllerProvider.notifier);
     _positionTracker = ref.read(playerPositionProvider.notifier);
     _questController = ref.read(questControllerProvider.notifier);
     final restore = ref.read(pendingRestoreProvider);
@@ -174,12 +185,16 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
       // Provider writes during initState are illegal, so seed the mirror and
       // clear the one-shot snapshot after this build completes.
       Future<void>.microtask(() {
+        if (!mounted) {
+          return;
+        }
         ref
             .read(defeatedEnemyPlacementIdsProvider.notifier)
             .replaceAll(restore.defeatedEnemyIds);
         ref
             .read(collectedPickupIdsProvider.notifier)
             .replaceAll(restore.collectedPickupIds);
+        _puzzleController.replaceSolvedIds(restore.solvedPuzzleIds.toSet());
         ref
             .read(guardianRecruitedProvider.notifier)
             .setRecruited(
@@ -396,17 +411,76 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     final restore = _pendingRestore;
     final restored = <QuestProgress>[];
     if (restore != null) {
+      final repairIndex = definitions
+          .where((quest) => quest.id == _chapterOneQuestId)
+          .firstOrNull
+          ?.steps
+          .indexWhere((step) => step.id == _repairStationStepId);
       for (final entry in restore.quests) {
+        final status = QuestStatus.values.byName(entry.status);
+        // Older Chapter 1 saves ended at the Warden, just before the repair.
+        final resumeAtRepair =
+            entry.questId == _chapterOneQuestId &&
+            status == QuestStatus.completed &&
+            repairIndex != null &&
+            repairIndex > 0 &&
+            entry.stepIndex == repairIndex - 1;
         restored.add(
           QuestProgress(
             questId: entry.questId,
-            status: QuestStatus.values.byName(entry.status),
-            stepIndex: entry.stepIndex,
+            status: resumeAtRepair ? QuestStatus.active : status,
+            stepIndex: resumeAtRepair ? repairIndex : entry.stepIndex,
           ),
         );
       }
     }
     _questController.initialize(definitions, restoredProgress: restored);
+    _recordNavigationRepair();
+  }
+
+  void _recordNavigationRepair() {
+    if (ref
+        .read(puzzleControllerProvider)
+        .solvedPuzzleIds
+        .contains(_navigationStationId)) {
+      _questController.recordObjective(
+        _chapterOneQuestId,
+        _repairStationStepId,
+      );
+    }
+  }
+
+  void _onPuzzleChanged(PuzzleState? previous, PuzzleState next) {
+    if (!next.isOpen) {
+      _navigationStationJustSolved = false;
+    } else if (next.activePuzzle?.id == _navigationStationId &&
+        next.submitAttempted &&
+        next.isCurrentPuzzleSolved &&
+        previous?.solvedPuzzleIds.contains(_navigationStationId) == false) {
+      _navigationStationJustSolved = true;
+      _recordNavigationRepair();
+      _autosave();
+    }
+  }
+
+  bool get _niasPromiseIsCurrent {
+    final quests = ref.read(questControllerProvider);
+    final progress = quests.progressFor(_chapterOneQuestId);
+    return progress != null &&
+        progress.status == QuestStatus.active &&
+        quests.definitions.any(
+          (quest) =>
+              quest.id == _chapterOneQuestId &&
+              quest.steps[progress.stepIndex].id == _niasPromiseStepId,
+        );
+  }
+
+  void _closePuzzle() {
+    final openPromise = _navigationStationJustSolved && _niasPromiseIsCurrent;
+    _puzzleController.close();
+    if (openPromise) {
+      unawaited(_dialogueController.open(_niasPromiseDialogueId));
+    }
   }
 
   /// Restores the saved bag, keeping only items the catalog can resolve.
@@ -489,6 +563,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
           .send(ActivateInteractionZone(triggerId: interaction.triggerId));
       return;
     }
+    if (interaction.isPuzzle) {
+      unawaited(_puzzleController.open(interaction.puzzleId!));
+      return;
+    }
     final dialogueId = interaction.dialogueId;
     if (dialogueId == null) {
       return;
@@ -498,7 +576,13 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
       // [_advanceDialogue].
       _guardianDialoguePending = true;
     }
-    ref.read(dialogueControllerProvider.notifier).open(dialogueId);
+    unawaited(
+      _dialogueController.open(
+        dialogueId == 'nia_intro' && _niasPromiseIsCurrent
+            ? _niasPromiseDialogueId
+            : dialogueId,
+      ),
+    );
   }
 
   void _awardKeyItem(String itemId) {
@@ -534,6 +618,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
         _settingsOpen ||
         _shopOpen ||
         _inventoryOpen ||
+        _puzzleOpen ||
         _dialogueOpen) {
       return KeyEventResult.ignored;
     }
@@ -743,9 +828,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
           .read(defeatedEnemyPlacementIdsProvider.notifier)
           .add(event.placementId);
       if (isBoss) {
-        ref
-            .read(questControllerProvider.notifier)
-            .recordObjective('pathmere_chapter_1', 'defeat_axiom_warden');
+        _questController.recordObjective(
+          _chapterOneQuestId,
+          'defeat_axiom_warden',
+        );
+        _recordNavigationRepair();
       }
       // A finished battle removed (or spared) the enemy for good.
       _autosave();
@@ -778,6 +865,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     if (_inventoryOpen) {
       final inventoryController = _inventoryController;
       Future<void>.microtask(inventoryController.close);
+    }
+    if (_puzzleOpen) {
+      final puzzleController = _puzzleController;
+      Future<void>.microtask(puzzleController.close);
     }
     if (_shopOpen) {
       final shopController = _shopController;
@@ -830,6 +921,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     final inventory = ref.watch(inventoryControllerProvider);
     final inventoryOpen = inventory.isOpen;
     _inventoryOpen = inventoryOpen;
+    final puzzle = ref.watch(puzzleControllerProvider);
+    ref.listen<PuzzleState>(puzzleControllerProvider, _onPuzzleChanged);
+    final puzzleOpen = puzzle.isOpen;
+    _puzzleOpen = puzzleOpen;
     final shop = ref.watch(shopControllerProvider);
     final shopOpen = shop.isOpen;
     _shopOpen = shopOpen;
@@ -911,6 +1006,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
           if (!dialogueVisible &&
               !inventoryOpen &&
               !shopOpen &&
+              !puzzleOpen &&
               !_settingsOpen &&
               !_debugQaOpen)
             SafeArea(
@@ -934,6 +1030,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               !dialogueVisible &&
               !inventoryOpen &&
               !shopOpen &&
+              !puzzleOpen &&
               !_settingsOpen &&
               !_debugQaOpen)
             SafeArea(
@@ -950,7 +1047,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
                 ),
               ),
             ),
-          if (inventoryOpen && !dialogueVisible && !shopOpen && !_settingsOpen)
+          if (inventoryOpen &&
+              !dialogueVisible &&
+              !shopOpen &&
+              !puzzleOpen &&
+              !_settingsOpen)
             InventoryOverlay(
               state: inventory,
               onSelect: _inventoryController.select,
@@ -959,7 +1060,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
               saveStatus: saveStatus,
             ),
-          if (shopOpen && !dialogueVisible && !inventoryOpen && !_settingsOpen)
+          if (shopOpen &&
+              !dialogueVisible &&
+              !inventoryOpen &&
+              !puzzleOpen &&
+              !_settingsOpen)
             ShopOverlay(
               state: shop,
               coins: inventory.coins,
@@ -974,8 +1079,22 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
                   .advanceTalk,
               onClose: _closeShop,
             ),
-          if (_settingsOpen && !dialogueVisible && !inventoryOpen)
+          if (_settingsOpen &&
+              !dialogueVisible &&
+              !inventoryOpen &&
+              !puzzleOpen)
             SettingsOverlay(onClose: _closeSettings),
+          if (puzzleOpen &&
+              !dialogueVisible &&
+              !inventoryOpen &&
+              !shopOpen &&
+              !_settingsOpen)
+            PuzzleOverlay(
+              state: puzzle,
+              onSubmit: _puzzleController.submit,
+              onReset: _puzzleController.resetInputs,
+              onClose: _closePuzzle,
+            ),
           if (kDebugMode && _debugQaOpen)
             DebugQaOverlay(
               invincible: invincible,

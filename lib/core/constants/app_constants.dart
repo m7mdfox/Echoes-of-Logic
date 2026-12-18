@@ -8,7 +8,7 @@ abstract final class AppConstants {
   /// Documentation copy: no gameplay logic branches on this value. Update it
   /// with the handoff entry when a phase changes what the repository ships.
   static const String phaseLabel =
-      'Phase 15 — Full Chapter 1 Loop, Status Effects, Shop & SRS ASRs';
+      'Phase 17 · Chapter 1 Complete & Circuit Puzzles';
 
   /// Region the game starts in when no save is being continued.
   ///

@@ -21,7 +21,6 @@ import '../../game/characters/character_animation_resources.dart';
 import '../../game/combat/dodge_arena_game.dart';
 import '../../services/assets/battle_sequence_frames.dart';
 import '../../services/assets/enemy_art.dart';
-import '../../services/audio/battle_soundtrack.dart';
 import '../../services/audio/looping_soundtrack.dart';
 import '../theme/app_theme.dart';
 import '../widgets/attack_telegraph.dart';

@@ -136,5 +136,8 @@ void main() {
         .whereType<SetPlayerMovementEnabled>()
         .toList();
     expect(resumeCommands.last.enabled, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    container.dispose();
   });
 }

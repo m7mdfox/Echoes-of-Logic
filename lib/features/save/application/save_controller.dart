@@ -291,6 +291,12 @@ final class SaveController extends Notifier<SaveStatus> {
           ..sort();
     final collectedPickupIds =
         ref.read(collectedPickupIdsProvider).toList(growable: false)..sort();
+    final solvedPuzzleIds =
+        ref
+            .read(puzzleControllerProvider)
+            .solvedPuzzleIds
+            .toList(growable: false)
+          ..sort();
     final snapshot = GameSaveSnapshot(
       schemaVersion: AppConstants.saveSchemaVersion,
       slotId: AppConstants.primarySaveSlot,
@@ -307,6 +313,7 @@ final class SaveController extends Notifier<SaveStatus> {
       defeatedEnemyIds: defeatedEnemyIds,
       coins: inventory.coins,
       collectedPickupIds: collectedPickupIds,
+      solvedPuzzleIds: solvedPuzzleIds,
       partyMemberIds: <String>[
         if (ref.read(guardianRecruitedProvider))
           GameSaveSnapshot.guardianMemberId,
@@ -393,6 +400,7 @@ final class SaveController extends Notifier<SaveStatus> {
     ref.read(questControllerProvider.notifier).reset();
     ref.read(defeatedEnemyPlacementIdsProvider.notifier).clear();
     ref.read(collectedPickupIdsProvider.notifier).clear();
+    ref.read(puzzleControllerProvider.notifier).resetAll();
     ref.read(guardianRecruitedProvider.notifier).setRecruited(false);
     ref.read(inventoryControllerProvider.notifier).reset();
     try {
@@ -422,6 +430,7 @@ final class SaveController extends Notifier<SaveStatus> {
         _sameList(a.quests, b.quests) &&
         _sameList(a.defeatedEnemyIds, b.defeatedEnemyIds) &&
         _sameList(a.collectedPickupIds, b.collectedPickupIds) &&
+        _sameList(a.solvedPuzzleIds, b.solvedPuzzleIds) &&
         _sameList(a.partyMemberIds, b.partyMemberIds);
   }
 

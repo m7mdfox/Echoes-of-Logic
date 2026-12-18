@@ -12,14 +12,16 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 15
+This document describes the architecture as implemented through Phase 17B
 (Axiom Warden boss, status effects, JSON enemy/ability/item catalogs, overworld
 pickups, inventory and battle consumables, Pathmere Trader shop, Chapter 1 key
 items, attack telegraph, Mercy tutorial, Settings overlay, local save backup,
-and debug QA overlay, plus the Phase 10 online stack: Online Hub, Drift sync
-queue, SHA-256 checksummed save envelopes, PEGI-7 moderation, pure-Dart shelf
-backend, and AWS VPC blueprint). Sections that are still planned say so
-explicitly.
+and debug QA overlay, plus the grid-based circuit puzzle at the Central
+Navigation Station, the completed five-step `pathmere_chapter_1` arc ending in
+`nias_promise.json`, saved puzzle progress, and the Phase 10 online stack:
+Online Hub, Drift sync queue, SHA-256 checksummed save envelopes, PEGI-7
+moderation, pure-Dart shelf backend, and AWS VPC blueprint). Sections that are
+still planned say so explicitly.
 
 ## Layers
 
@@ -80,15 +82,17 @@ persistence: repository implementations under `repositories/`
 (`AssetWorldDefinitionRepository`, `AssetCharacterAnimationRepository`,
 `AssetCharacterImageRepository`, `AssetDialogueRepository`,
 `AssetQuestRepository`, `AssetEnemyRepository`, `AssetAbilityRepository`,
-`AssetItemRepository`, `DriftSaveRepository`); schema-v1 content codecs and JSON
-reading helpers under `serialization/` (`WorldDefinitionJsonCodec`,
-`CharacterAnimationManifestJsonCodec`, `DialogueSequenceJsonCodec`,
-`QuestDefinitionJsonCodec`, `EnemyDefinitionJsonCodec`,
-`CombatAbilityJsonCodec`, `ItemJsonCodec`); `AssetByteSource` and
-`ImageDecoder` under `services/`; and the hand-written Drift `SaveDatabase` with
-its single `save_slots` table under `database/`. Save schema version 5 adds
-`quests_json`, `defeated_enemies_json`, `coins`, `collected_pickups_json` and
-the `offline_sync_queue` table through ordered `onUpgrade` migrations from v1.
+`AssetItemRepository`, `AssetPuzzleRepository`, `DriftSaveRepository`); content
+codecs and JSON reading helpers under `serialization/`
+(`WorldDefinitionJsonCodec`, `CharacterAnimationManifestJsonCodec`,
+`DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec`,
+`EnemyDefinitionJsonCodec`, `CombatAbilityJsonCodec`, `ItemJsonCodec` and
+`PuzzleDefinitionJsonCodec`, schema v2 for circuit puzzles); `AssetByteSource`
+and `ImageDecoder` under `services/`; and the hand-written Drift `SaveDatabase`
+with its single `save_slots` table under `database/`. Save schema version 6
+adds `quests_json`, `defeated_enemies_json`, `coins`, `collected_pickups_json`,
+`party_json` and `solved_puzzles_json`, plus the `offline_sync_queue` table,
+through ordered `onUpgrade` migrations from v1.
 `DriftSaveRepository` writes the prior valid row to `slot_1_previous` before a
 replacement and falls back to it when the primary row fails integrity decoding.
 Persistence DTOs (`models/`) and `datasources/` stay reserved, because a save row
@@ -114,9 +118,9 @@ The engine publishes immutable events to `GameEventBus` (`lib/core/events/`),
 provided by `gameEventBusProvider`. `EchoesGame` emits `GameReady` when
 `onLoad` completes and `GameLoadFailed` on setup failure;
 `InteractionAvailable` and `InteractionUnavailable` report walk-up trigger
-changes carrying only the trigger id, dialogue id (or scene target), and prompt
-label, so the UI can tell a dialogue prompt from a door without knowing engine
-state. `PlayerPositionChanged` reports the player's world position once on load,
+changes carrying only the trigger id, dialogue id, scene target, item id, puzzle
+id (`puzzleId`/`isPuzzle`), and prompt label, so the UI can tell a dialogue
+prompt from a door, pickup or puzzle without knowing engine state. `PlayerPositionChanged` reports the player's world position once on load,
 at most every 0.25 s while moving at least one world unit, and immediately when
 movement pauses; the screen mirrors it into `playerPositionProvider` so a save
 takes the same position the simulation used. `EchoesGame` also accepts an
@@ -185,8 +189,9 @@ cannot resume movement that an open inventory still holds.
 `GameWidget` is hosted by `GameScreen`. Flutter widgets are layered above the
 game as overlays in `lib/ui/overlays/`: `OverworldHudOverlay` (region/objective
 pill, inventory and settings buttons), `DialogueOverlay`, `InventoryOverlay`,
-`TraderShopOverlay`, `SettingsOverlay` and the `kDebugMode`-only
-`DebugQaOverlay`. The HUD receives `OverworldHudOverlay.activeObjectiveLabel`
+`TraderShopOverlay`, `PuzzleOverlay` (with `CircuitBoard` and
+`CircuitPieceIcon` for the circuit puzzle), `SettingsOverlay` and the
+`kDebugMode`-only `DebugQaOverlay`. The HUD receives `OverworldHudOverlay.activeObjectiveLabel`
 from `QuestController`, which takes precedence over the authored world objective
 while a quest is active. `BattleScreen` composes `AttackTelegraph` before the
 dodge arena and `MercyTutorialCard` on the first encounter. Overlays read
@@ -205,8 +210,9 @@ application state and report intent; they do not own simulation state.
 | `quests` | `domain`, `application` | `QuestDefinition`, steps, progress, repository contract, `QuestController` |
 | `inventory` | `domain`, `application` | Items, `ItemDefinition`, stacks, HP/Stamina effects, `ItemCatalog`, `InventoryController` with coins and purchases |
 | `combat` | `domain`, `application` | `IStatusEffect`, `CombatEngine`, `DodgeSimulation`, combat stats/state/actions, JSON enemy/ability catalogs, `encounterForEnemyId` registry, `CombatController` |
+| `puzzles` | `domain`, `application` | Grid circuit routing (`Direction`, `CircuitPieceType`, `PlacedPiece`, `CircuitCell`, `CircuitEvaluation`, `CircuitEvaluator`, `PuzzleDefinition`), `PuzzleRepository`, `PuzzleController` |
 | `settings` | `application` | `SettingsController`: dialogue font scale and Interact/Inventory/Pause key bindings |
-| `save` | `domain`, `application` | `GameSaveSnapshot` (coins, pickups, defeated enemies), `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController`, `slot_1_previous` fallback |
+| `save` | `domain`, `application` | `GameSaveSnapshot` (coins, pickups, defeated enemies, solved puzzles), `SaveItemEntry`, `SaveQuestEntry`, `SaveRepository`, `SaveController`, `slot_1_previous` fallback |
 | `online` | `domain`, `data`, `application` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
 
 Each feature exposes only its domain contracts and presentation providers.
@@ -234,12 +240,13 @@ Both then share the `SceneFade` out/in, the black-frame `LoadedScene` swap, the
 fades back in), NPC respawn, interaction-tracker rebuild and the `RegionChanged`
 emission.
 
-Interaction zones are a union: `WorldInteractionZone` keeps its dialogue form and
-`WorldInteractionZone.scene(...)` adds a scene target. The schema-v1 codec
-accepts `dialogueId` **or** `targetRegionId` + `targetEntryPoint` +
-`targetFacing`, rejects both (`ambiguous_zone_target`) or neither
-(`missing_zone_target`), and needs no schema bump because every field is optional.
-Zones stay pure Dart and remain non-colliding geometry.
+Interaction zones are a union: `WorldInteractionZone` keeps its dialogue form
+and adds `.scene(...)`, `.pickup(...)` and `.puzzle(...)` targets, the last
+carrying a `puzzleId` that `GameScreen` opens through `PuzzleController`. The
+world codec accepts `dialogueId`, `targetRegionId` + `targetEntryPoint` +
+`targetFacing`, `itemId` or `puzzleId`, rejects invalid or missing targets, and
+needs no schema bump because every field is optional. Zones stay pure Dart and
+remain non-colliding geometry.
 
 `pathmereRegionAssetPaths` (`lib/data/repositories/`
 `asset_world_definition_repository.dart`) is the single region catalog. It
@@ -299,9 +306,9 @@ save slot ships today.
 
 - `SaveDatabase` (`lib/data/database/save_database.dart`) is a hand-written
   Drift database with one save table, `save_slots`: `slot_id` (primary key),
-  `region_id`, `player_x`, `player_y`, `items_json`, `quests_json`,
-  `defeated_enemies_json`, `coins`, `collected_pickups_json`, `schema_version`
-  and `updated_at_utc`. Production
+  `region_id`, `player_x`, `player_y`, `items_json`,   `quests_json`, `defeated_enemies_json`, `coins`, `collected_pickups_json`,
+  `party_json`, `solved_puzzles_json`, `schema_version` and
+  `updated_at_utc`. Production
   opens it lazily over
   `getApplicationDocumentsDirectory()`; tests inject
   `NativeDatabase.memory()`. No code generation, DAOs or DTOs exist.
@@ -311,14 +318,16 @@ save slot ships today.
   `save_version_mismatch`, `save_corrupt`).
 - `GameSaveSnapshot`, `SaveItemEntry` and `SaveQuestEntry` are pure domain values
   validated on construction. `AppConstants.primarySaveSlot` names the single
-  slot and `AppConstants.saveSchemaVersion = 5` is written into every row and
+  slot and `AppConstants.saveSchemaVersion = 6` is written into every row and
   compared on load. `GameSaveSnapshot.defeatedEnemyIds` stores sorted resolved
-  overworld placement ids, `coins` stores the current balance, and
-  `collectedPickupIds` stores collected pickup ids; all default for legacy
-  payloads and are copied by `copyWith`. `SaveDatabase.onUpgrade` adds
-  `quests_json` to v1 databases, creates the `offline_sync_queue` table, adds
-  `defeated_enemies_json` with a `'[]'` default, and adds `coins` and
-  `collected_pickups_json` at schema 5. `DriftSaveRepository.save` writes the
+  overworld placement ids, `coins` stores the current balance,
+  `collectedPickupIds` stores collected pickup ids, `partyMemberIds` stores the
+  recruited party and `solvedPuzzleIds` stores solved puzzle ids; all default
+  for legacy payloads and are copied by `copyWith`. `SaveDatabase.onUpgrade`
+  adds `quests_json` to v1 databases, creates the `offline_sync_queue` table,
+  adds `defeated_enemies_json` with a `'[]'` default, adds `coins` and
+  `collected_pickups_json` at schema 5, and adds `party_json` and
+  `solved_puzzles_json` at schema 6. `DriftSaveRepository.save` writes the
   previous valid row to `slot_1_previous` before replacing the primary row, and
   `load` falls back to that row when the primary fails integrity decoding.
 - `SaveController` builds a snapshot from the loaded world, the mirrored
@@ -339,7 +348,7 @@ save slot ships today.
 **Planned (not implemented)**
 
 1. Multi-slot selection UI and slots beyond `primary`.
-2. World flags and puzzle progress persistence.
+2. World flags beyond the saved puzzle ids.
 3. A synchronisation service in `lib/services/synchronization/` with change
    tracking/outbox records and connectivity checks from
    `lib/services/connectivity/`. Sync failures must never block gameplay, and
@@ -465,8 +474,35 @@ The Chapter 1 boss flow remains complete and durable.
   `773005956465` remains subject to an organization SCP that denies
   `s3:CreateBucket`; the existing bucket is usable.
 
-Remaining Chapter 1 story work is the Central Navigation Station logic puzzle in
-`Village_2`.
+## Phase 16–17B milestone
+
+Chapter 1 is complete and durable. Phases 16A–17B added the following:
+
+- **Circuit puzzle module** — `lib/features/puzzles/domain/` holds pure-Dart
+  grid circuit types: `Direction`, `CircuitPieceType`, `PlacedPiece`,
+  `CircuitCell`, `CircuitEvaluation`, `CircuitEvaluator` (breadth-first signal
+  routing) and `PuzzleDefinition`. Pieces rotate, obstacles block cells, the
+  player has limited piece inventory, and evaluation matches the routed signal
+  to the target signal. `PuzzleDefinitionJsonCodec` reads schema v2 content and
+  `AssetPuzzleRepository` loads `assets/game_data/puzzles/` (now populated with
+  `pathmere_navigation_station.json`, a 7x4 grid).
+- **Controller and overlay** — `PuzzleController` owns selection, placement,
+  rotation, removal, reset, submit and solved ids. `PuzzleOverlay` renders the
+  board through `CircuitBoard` and `CircuitPieceIcon`. `GameScreen` opens the
+  overlay from a `.puzzle(...)` interaction zone; `pathmere_village_2` places
+  the `navigation_station_console` zone on the Central Navigation Station.
+- **Quest arc** — `pathmere_chapter_1` now has five steps:
+  `read_welcome_sign`, `talk_to_aster`, `talk_to_nia`, `defeat_axiom_warden`
+  and `repair_navigation_station`. Solving the console advances the quest, and
+  closing the overlay opens `assets/game_data/dialogues/nias_promise.json`
+  (`hear_nias_promise`), which completes the chapter.
+- **Persistence** — save schema version 6 adds `solved_puzzles_json` (and
+  `party_json`) in Drift, `GameSaveSnapshot.solvedPuzzleIds` carries the ids,
+  and `SaveEnvelopeCodec` includes `solvedPuzzleIds` for cloud backups. A
+  restored save keeps solved consoles solved and does not replay the ending.
+- **Phase 17B cleanup** — fixed all 8 remaining analyzer diagnostics (unused
+  imports, super parameters, import ordering) and 9 stale or timer-leaking
+  tests so the full suite passes with no issues.
 
 ## Online architecture (Phase 10)
 

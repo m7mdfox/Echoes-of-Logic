@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
+import 'package:echoes_of_logic/core/crypto/save_envelope.dart';
 import 'package:echoes_of_logic/core/errors/app_failure.dart';
 import 'package:echoes_of_logic/data/database/save_database.dart';
 import 'package:echoes_of_logic/data/repositories/drift_offline_sync_repository.dart';
@@ -114,6 +117,39 @@ void main() {
     expect(repository.slots['primary']!.regionId, 'pathmere_village_2');
     expect(repository.slots['primary']!.playerX, 720);
   });
+
+  test(
+    'saveNow stores sorted solved puzzle ids and new game clears them',
+    () async {
+      container.read(playerPositionProvider.notifier).record(1, 2);
+      container.read(puzzleControllerProvider.notifier).replaceSolvedIds({
+        'routing',
+        'navigation',
+      });
+      final saveController = container.read(saveControllerProvider.notifier);
+
+      await saveController.saveNow();
+
+      final saved = repository.slots['primary']!;
+      expect(saved.solvedPuzzleIds, ['navigation', 'routing']);
+      final queued = (await syncRepository.listPending()).single;
+      final envelope = SaveEnvelope.fromJson(
+        jsonDecode(queued.payloadJson) as Map<String, dynamic>,
+      );
+      expect(
+        SaveEnvelopeCodec.decodeAndVerify(
+          envelope,
+          key: SaveEnvelopeCodec.defaultEncryptionKey,
+        ).solvedPuzzleIds,
+        saved.solvedPuzzleIds,
+      );
+
+      await saveController.startNewGame();
+
+      expect(container.read(puzzleControllerProvider).solvedPuzzleIds, isEmpty);
+      expect(repository.slots, isEmpty);
+    },
+  );
 
   test('startNewGame forgets the live region', () async {
     container

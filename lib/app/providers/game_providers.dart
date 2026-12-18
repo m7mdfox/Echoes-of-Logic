@@ -8,6 +8,7 @@ import '../../data/database/save_database.dart';
 import '../../data/repositories/asset_ability_repository.dart';
 import '../../data/repositories/asset_dialogue_repository.dart';
 import '../../data/repositories/asset_enemy_repository.dart';
+import '../../data/repositories/asset_puzzle_repository.dart';
 import '../../data/repositories/asset_quest_repository.dart';
 import '../../data/repositories/asset_world_definition_repository.dart';
 import '../../data/repositories/drift_offline_sync_repository.dart';
@@ -27,6 +28,9 @@ import '../../features/online/application/community_hub_controller.dart';
 import '../../features/online/data/http_online_repository.dart';
 import '../../features/online/domain/auth_session.dart';
 import '../../features/online/domain/online_repository.dart';
+import '../../features/puzzles/application/puzzle_controller.dart';
+import '../../features/puzzles/domain/puzzle_definition.dart';
+import '../../features/puzzles/domain/puzzle_repository.dart';
 import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_repository.dart';
@@ -179,6 +183,24 @@ final questDefinitionsProvider = FutureProvider<List<QuestDefinition>>(
   (ref) => ref.watch(questRepositoryProvider).loadQuests(),
   retry: (retryCount, error) => null,
 );
+
+/// Loads authored puzzle definitions from bundled JSON assets.
+final puzzleRepositoryProvider = Provider<PuzzleRepository>(
+  (ref) => AssetPuzzleRepository(textSource: const RootBundleAssetTextSource()),
+);
+
+/// The authored puzzle content available in the initial region.
+///
+/// Automatic retries are disabled because bundled content failures are
+/// deterministic.
+final puzzleDefinitionsProvider = FutureProvider<List<PuzzleDefinition>>(
+  (ref) => ref.watch(puzzleRepositoryProvider).loadPuzzles(),
+  retry: (retryCount, error) => null,
+);
+
+/// Owns the active puzzle session and its solved puzzle ids.
+final puzzleControllerProvider =
+    NotifierProvider<PuzzleController, PuzzleState>(PuzzleController.new);
 
 /// Owns the running game's quest progress.
 ///

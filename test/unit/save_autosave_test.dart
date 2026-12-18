@@ -54,6 +54,19 @@ void main() {
     expect(container.read(saveControllerProvider).phase, SavePhase.saved);
   });
 
+  test('autosave writes when solved puzzle ids are the only change', () async {
+    record(1, 2);
+    await save().requestAutosave(delay: Duration.zero);
+
+    container.read(puzzleControllerProvider.notifier).replaceSolvedIds({
+      'navigation',
+    });
+    await save().requestAutosave(delay: Duration.zero);
+
+    expect(repository.saveCalls, 2);
+    expect(repository.slots['primary']!.solvedPuzzleIds, ['navigation']);
+  });
+
   test('autosave skips a write when nothing changed', () async {
     record(1, 2);
     await save().requestAutosave(delay: Duration.zero);

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('pathmere character intro dialogues', () {
+  group('Pathmere dialogues', () {
     final repository = AssetDialogueRepository(
       textSource: const RootBundleAssetTextSource(),
     );
@@ -52,6 +52,18 @@ void main() {
         DialogueEmotion.angry,
         DialogueEmotion.neutral,
       ]);
+    });
+
+    test("Nia's Promise loads with the Chapter 1 ending trigger", () async {
+      final sequence = await repository.loadDialogue('nias_promise');
+
+      expect(sequence.id, 'nias_promise');
+      expect(sequence.speaker, 'Nia');
+      expect(sequence.questId, 'pathmere_chapter_1');
+      expect(sequence.questStepId, 'hear_nias_promise');
+      expect(sequence.lines.join(' '), contains('Holographic Map Device'));
+      expect(sequence.lines.last, contains('the capital'));
+      expect(sequence.lines.last, contains('Rithm'));
     });
   });
 }

@@ -52,6 +52,18 @@ void main() {
     'targetFacing': 'up',
   };
 
+  Map<String, Object?> puzzleZoneJson() => <String, Object?>{
+    'id': 'navigation_station_console',
+    'bounds': <String, Object?>{
+      'left': -56,
+      'top': -150,
+      'width': 34,
+      'height': 28,
+    },
+    'puzzleId': 'pathmere_navigation_station',
+    'promptLabel': 'Repair',
+  };
+
   ContentFailure decodeFailure(String source) {
     try {
       codec.decode(source);
@@ -255,6 +267,85 @@ void main() {
       source: jsonEncode(json),
       code: 'invalid_value',
       path: r'$.interactionZones',
+    );
+  });
+
+  test('parses puzzle zones with a puzzleId destination', () {
+    final definition = codec.decode(
+      jsonEncode(baseJson(interactionZones: <Object?>[puzzleZoneJson()])),
+    );
+
+    final zone = definition.interactionZones.single;
+    expect(zone.id, 'navigation_station_console');
+    expect(zone.isPuzzle, isTrue);
+    expect(zone.puzzleId, 'pathmere_navigation_station');
+    expect(zone.promptLabel, 'Repair');
+    expect(zone.dialogueId, isNull);
+    expect(zone.targetRegionId, isNull);
+    expect(zone.isSceneTransition, isFalse);
+    expect(zone.isPickup, isFalse);
+  });
+
+  test('WorldInteractionZone.puzzle validates its puzzle id', () {
+    final zone = WorldInteractionZone.puzzle(
+      id: 'console',
+      bounds: WorldBounds.centered(width: 30, height: 20),
+      puzzleId: 'pathmere_navigation_station',
+      promptLabel: 'Repair',
+    );
+    expect(zone.isPuzzle, isTrue);
+    expect(zone.puzzleId, 'pathmere_navigation_station');
+    expect(zone.isPickup, isFalse);
+    expect(zone.isSceneTransition, isFalse);
+
+    expect(
+      () => WorldInteractionZone.puzzle(
+        id: 'console',
+        bounds: WorldBounds.centered(width: 30, height: 20),
+        puzzleId: '   ',
+        promptLabel: 'Repair',
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('rejects a puzzle zone combined with any other destination', () {
+    for (final key in <String>['dialogueId', 'itemId']) {
+      final json = baseJson(interactionZones: <Object?>[puzzleZoneJson()]);
+      final zone =
+          (json['interactionZones']! as List<Object?>)[0]!
+              as Map<String, Object?>;
+      zone[key] = key == 'itemId' ? 'stamina_cell' : 'welcome_dialogue';
+      expectFailure(
+        source: jsonEncode(json),
+        code: 'ambiguous_zone_target',
+        path: r'$.interactionZones[0]',
+      );
+    }
+
+    final sceneJson = baseJson(interactionZones: <Object?>[puzzleZoneJson()]);
+    final sceneZone =
+        (sceneJson['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    sceneZone['targetRegionId'] = 'pathmere_bakery';
+    sceneZone['targetEntryPoint'] = <String, Object?>{'x': 0, 'y': 60};
+    expectFailure(
+      source: jsonEncode(sceneJson),
+      code: 'ambiguous_zone_target',
+      path: r'$.interactionZones[0]',
+    );
+  });
+
+  test('reports a blank puzzle id with its path', () {
+    final json = baseJson(interactionZones: <Object?>[puzzleZoneJson()]);
+    final zone =
+        (json['interactionZones']! as List<Object?>)[0]!
+            as Map<String, Object?>;
+    zone['puzzleId'] = '   ';
+    expectFailure(
+      source: jsonEncode(json),
+      code: 'invalid_value',
+      path: r'$.interactionZones[0].puzzleId',
     );
   });
 
