@@ -12,7 +12,7 @@ for:
 - replaceable infrastructure (storage, audio, future networking);
 - feature modules that can grow independently without circular imports.
 
-This document describes the architecture as implemented through Phase 17B
+This document describes the architecture as implemented through Phase 18B
 (Axiom Warden boss, status effects, JSON enemy/ability/item catalogs, overworld
 pickups, inventory and battle consumables, Pathmere Trader shop, Chapter 1 key
 items, attack telegraph, Mercy tutorial, Settings overlay, local save backup,
@@ -503,6 +503,47 @@ Chapter 1 is complete and durable. Phases 16A–17B added the following:
 - **Phase 17B cleanup** — fixed all 8 remaining analyzer diagnostics (unused
   imports, super parameters, import ordering) and 9 stale or timer-leaking
   tests so the full suite passes with no issues.
+
+## Phase 18A–18B milestone
+
+Phases 18A–18B turn the single circuit puzzle into the 3-stage Central
+Navigation Station calibration.
+
+- **Station trigger and live state** — `pathmere_village_2.json` places the
+  `navigation_station_console` interaction zone at `(0, -236)`, between Aster
+  `(-110, -150)` and Nia `(110, -150)` in the station courtyard. The zone maps to
+  puzzle id `pathmere_navigation_station`. `EchoesGame._spawnPuzzleStation()`
+  creates one `PuzzleStationComponent`
+  (`lib/game/components/puzzle_station_component.dart`) at the zone centre.
+  It renders a procedural signal light that pulses amber-red in the corrupted
+  state and switches to a slower cyan-green pulse in the repaired state.
+  `EchoesGame` accepts `initialSolvedPuzzleIds` so a restored save shows the
+  repaired state at once; `MarkPuzzleSolved(navigationStationId)` marks the
+  station repaired in the live session. Nothing is stored in the component.
+- **Three-stage sequence** — `navigationStationPuzzleIds`
+  (`lib/features/puzzles/domain/navigation_station_sequence.dart`) defines the
+  order: `pathmere_navigation_station` (`pathmere_navigation_station.json`),
+  `pathmere_navigation_relay_2` (`pathmere_navigation_relay_2.json`) and
+  `pathmere_navigation_core_3` (`pathmere_navigation_core_3.json`). A walk-up to
+  `navigation_station_console` calls `PuzzleController.openNavigationStation()`,
+  which opens the first unsolved stage (or the core for inspection when all
+  three are solved).
+- **Overlay UX** — `PuzzleOverlay` shows stage progress in the header as
+  `STAGE n/3` with a checkmark/circle list per circuit. After a valid submit of
+  a stage that is not the last, the submit button becomes `NEXT PUZZLE`, which
+  opens the next stage through `openNextNavigationPuzzle()`. When all three
+  stages are solved, the overlay shows the `STATION REPAIRED` inspection state.
+- **Persistence** — `GameScreen._onPuzzleChanged` calls
+  `SaveController.flushAutosave()` as each stage passes, so each solved puzzle
+  id is written at once to Drift schema v6 `solved_puzzles_json` through
+  `GameSaveSnapshot.solvedPuzzleIds`. A restore seeds `PuzzleController` and
+  `EchoesGame.initialSolvedPuzzleIds`, so solved stages stay solved and the
+  station stays repaired.
+- **Quest and ending gate** — the `repair_navigation_station` quest step is
+  recorded only when `isNavigationStationRepaired` is true for all three
+  solved ids. `nias_promise.json` opens only after all three stages pass and
+  the overlay closes; a restored save that already completed the repair does
+  not replay the ending.
 
 ## Online architecture (Phase 10)
 

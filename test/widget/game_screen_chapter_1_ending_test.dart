@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
+import 'package:echoes_of_logic/core/commands/game_command.dart';
 import 'package:echoes_of_logic/core/constants/app_constants.dart';
 import 'package:echoes_of_logic/core/events/game_event.dart';
 import 'package:echoes_of_logic/data/repositories/asset_dialogue_repository.dart';
@@ -11,7 +12,7 @@ import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
-import 'package:echoes_of_logic/features/puzzles/domain/circuit_piece_type.dart';
+import 'package:echoes_of_logic/features/puzzles/domain/navigation_station_sequence.dart';
 import 'package:echoes_of_logic/features/quests/domain/quest_status.dart';
 import 'package:echoes_of_logic/features/save/application/save_controller.dart';
 import 'package:echoes_of_logic/features/save/domain/game_save_snapshot.dart';
@@ -27,9 +28,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/character_animation_test_support.dart';
 import '../support/fake_save_repository.dart';
+import '../support/navigation_station_solutions.dart';
 
-const _station = 'pathmere_navigation_station';
 const _chapter = 'pathmere_chapter_1';
+const _repairObjective = 'Repair the Central Navigation Station';
 const _promiseObjective = 'Speak with Nia about leaving Pathmere';
 
 class _FileAssetTextSource implements AssetTextSource {
@@ -64,7 +66,7 @@ Future<ProviderContainer> _continueChapter(
           interactionZones: [
             WorldInteractionZone.puzzle(
               id: 'navigation_station_console',
-              puzzleId: _station,
+              puzzleId: navigationStationId,
               promptLabel: 'Repair',
               bounds: WorldBounds(
                 left: -17,
@@ -89,6 +91,9 @@ Future<ProviderContainer> _continueChapter(
         AssetDialogueRepository(textSource: textSource),
       ),
       saveRepositoryProvider.overrideWithValue(saves),
+      offlineSyncRepositoryProvider.overrideWith(
+        (ref) => throw StateError('Cloud sync unavailable in this test'),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -130,7 +135,7 @@ Future<void> _openStation(
       .emit(
         const InteractionAvailable(
           triggerId: 'navigation_station_console',
-          puzzleId: _station,
+          puzzleId: navigationStationId,
           promptLabel: 'Repair station',
         ),
       );
@@ -162,7 +167,7 @@ Future<void> _unmount(WidgetTester tester, ProviderContainer container) async {
 
 void main() {
   testWidgets(
-    'solving the station advances the quest and closing opens the ending',
+    'each circuit saves immediately and only the final circuit repairs the station',
     (tester) async {
       final container = await _continueChapter(
         tester,
@@ -174,44 +179,73 @@ void main() {
       );
       expect(
         container.read(questControllerProvider).activeObjectiveLabel,
-        'Repair the Central Navigation Station',
+        _repairObjective,
       );
       final station = _stationComponent(tester);
       expect(station.isRepaired, isFalse);
+      final repairCommands = <MarkPuzzleSolved>[];
+      final subscription = container
+          .read(gameCommandBusProvider)
+          .commands
+          .listen((command) {
+            if (command is MarkPuzzleSolved) {
+              repairCommands.add(command);
+            }
+          });
+      addTearDown(subscription.cancel);
       await _openStation(tester, container);
 
       final puzzle = container.read(puzzleControllerProvider.notifier);
-      const pieces = [
-        (CircuitPieceType.corner, 1, 1, 2),
-        (CircuitPieceType.corner, 2, 1, 0),
-        (CircuitPieceType.corner, 2, 3, 3),
-        (CircuitPieceType.corner, 0, 3, 1),
-        (CircuitPieceType.corner, 0, 5, 2),
-        (CircuitPieceType.corner, 2, 5, 0),
-        (CircuitPieceType.corner, 2, 6, 3),
-        (CircuitPieceType.straight, 2, 2, 1),
-        (CircuitPieceType.straight, 0, 4, 1),
-      ];
-      for (final (type, row, col, rotation) in pieces) {
-        puzzle.selectPieceType(type);
-        for (var tap = 0; tap <= rotation; tap++) {
-          puzzle.tapCell(row, col);
+      final repository = container.read(saveRepositoryProvider);
+      for (var index = 0; index < navigationStationPuzzleIds.length; index++) {
+        final stage = index + 1;
+        final isFinal = stage == navigationStationPuzzleIds.length;
+        expect(find.textContaining('STAGE $stage/3'), findsOneWidget);
+        for (final (type, row, col, rotation)
+            in navigationStationSolutions[index]) {
+          puzzle.selectPieceType(type);
+          for (var tap = 0; tap <= rotation; tap++) {
+            puzzle.tapCell(row, col);
+          }
+        }
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('puzzle-submit-button')));
+        await tester.pump();
+
+        final saved = await repository.load(AppConstants.primarySaveSlot);
+        expect(
+          saved!.solvedPuzzleIds,
+          unorderedEquals(navigationStationPuzzleIds.take(stage)),
+        );
+        expect(_stationComponent(tester), same(station));
+        expect(station.isRepaired, isFinal);
+        expect(
+          repairCommands.map((command) => command.puzzleId),
+          isFinal ? [navigationStationId] : isEmpty,
+        );
+        expect(
+          container.read(questControllerProvider).activeObjectiveLabel,
+          isFinal ? _promiseObjective : _repairObjective,
+        );
+        expect(
+          saved.quests
+              .singleWhere((quest) => quest.questId == _chapter)
+              .stepIndex,
+          isFinal ? 5 : 4,
+        );
+        expect(find.byKey(const Key('dialogue-overlay')), findsNothing);
+        expect(
+          find.text('STATION REPAIRED'),
+          isFinal ? findsOneWidget : findsNothing,
+        );
+
+        if (!isFinal) {
+          await tester.tap(find.byKey(const Key('puzzle-next-button')));
+          await tester.pump();
+          expect(find.byKey(const Key('puzzle-overlay')), findsOneWidget);
+          expect(container.read(movementGateProvider).isPaused, isTrue);
         }
       }
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('puzzle-submit-button')));
-      await tester.pump();
-
-      expect(container.read(puzzleControllerProvider).solvedPuzzleIds, {
-        _station,
-      });
-      expect(_stationComponent(tester), same(station));
-      expect(station.isRepaired, isTrue);
-      expect(
-        container.read(questControllerProvider).activeObjectiveLabel,
-        _promiseObjective,
-      );
-      expect(find.byKey(const Key('dialogue-overlay')), findsNothing);
 
       await _closeStation(tester);
       final dialogue = container.read(dialogueControllerProvider).value!;
@@ -247,7 +281,7 @@ void main() {
           status: 'completed',
           stepIndex: 3,
         ),
-        solvedPuzzleIds: [_station],
+        solvedPuzzleIds: navigationStationPuzzleIds,
       );
 
       expect(
@@ -258,6 +292,7 @@ void main() {
       expect(_stationComponent(tester).isRepaired, isTrue);
       await _openStation(tester, container);
       expect(find.text('STATION REPAIRED'), findsOneWidget);
+      expect(find.textContaining('STAGE 3/3'), findsOneWidget);
       await _closeStation(tester);
       expect(find.byKey(const Key('dialogue-overlay')), findsNothing);
 
@@ -280,4 +315,30 @@ void main() {
       await _unmount(tester, container);
     },
   );
+
+  testWidgets('a partially repaired save resumes at the next circuit', (
+    tester,
+  ) async {
+    final container = await _continueChapter(
+      tester,
+      progress: SaveQuestEntry(
+        questId: _chapter,
+        status: 'active',
+        stepIndex: 4,
+      ),
+      solvedPuzzleIds: const [navigationStationId],
+    );
+
+    expect(_stationComponent(tester).isRepaired, isFalse);
+    await _openStation(tester, container);
+    expect(find.textContaining('STAGE 2/3'), findsOneWidget);
+    expect(find.text('STATION REPAIRED'), findsNothing);
+    await _closeStation(tester);
+    expect(find.byKey(const Key('dialogue-overlay')), findsNothing);
+    expect(
+      container.read(questControllerProvider).activeObjectiveLabel,
+      _repairObjective,
+    );
+    await _unmount(tester, container);
+  });
 }

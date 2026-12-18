@@ -5,13 +5,12 @@ import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
+import 'package:echoes_of_logic/features/puzzles/domain/navigation_station_sequence.dart';
 import 'package:echoes_of_logic/game/components/puzzle_station_component.dart';
 import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-const _puzzleId = 'pathmere_navigation_station';
 
 void main() {
   for (final restored in [false, true]) {
@@ -34,7 +33,7 @@ void main() {
             interactionZones: [
               WorldInteractionZone.puzzle(
                 id: 'navigation_station_console',
-                puzzleId: _puzzleId,
+                puzzleId: navigationStationId,
                 promptLabel: 'Repair',
                 bounds: WorldBounds(
                   left: -17,
@@ -45,7 +44,9 @@ void main() {
               ),
             ],
           ),
-          initialSolvedPuzzleIds: [if (restored) _puzzleId],
+          initialSolvedPuzzleIds: restored
+              ? navigationStationPuzzleIds
+              : navigationStationPuzzleIds.take(2),
         );
         await tester.pumpWidget(
           MaterialApp(home: GameWidget<EchoesGame>(game: game)),
@@ -64,7 +65,7 @@ void main() {
           commands.send(const MarkPuzzleSolved('another_puzzle'));
           await tester.pump();
           expect(station.isRepaired, isFalse);
-          commands.send(const MarkPuzzleSolved(_puzzleId));
+          commands.send(const MarkPuzzleSolved(navigationStationId));
           await tester.pump();
           expect(stations.single, same(station));
           expect(station.isRepaired, isTrue);

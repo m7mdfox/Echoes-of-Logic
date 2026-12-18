@@ -44,7 +44,9 @@ echoes_of_logic/
 │       │   └── nias_handmade_map.json
 │       ├── quests/
 │       └── puzzles/
-│           └── pathmere_navigation_station.json
+│           ├── pathmere_navigation_station.json
+│           ├── pathmere_navigation_relay_2.json
+│           └── pathmere_navigation_core_3.json
 ├── lib/
 │   ├── main.dart
 │   ├── app/{app.dart,loaders,providers,router}/
@@ -54,7 +56,7 @@ echoes_of_logic/
 │   │   ├── combat/domain/combat_act_definition.dart
 │   │   └── combat/domain/status_effect.dart
 │   ├── features/puzzles/{domain,application}/
-│   │   ├── domain/{direction,circuit_piece_type,placed_piece,circuit_cell,circuit_evaluation,circuit_evaluator,puzzle_definition,puzzle_repository}.dart
+│   │   ├── domain/{direction,circuit_piece_type,placed_piece,circuit_cell,circuit_evaluation,circuit_evaluator,navigation_station_sequence,puzzle_definition,puzzle_repository}.dart
 │   │   └── application/puzzle_controller.dart
 │   ├── features/{abilities,navigation_map,progression}/ (reserved)
 │   ├── data/{database,repositories,serialization,services}/
@@ -121,7 +123,7 @@ assets/
 | `game_data/abilities/` | JSON combat ability definitions |
 | `game_data/dialogues/` | Dialogue sequences (welcome sign, `aster_intro`, `nia_intro`, `axiom_warden_intro`, `nias_promise`) |
 | `game_data/quests/` | Quest definitions (`pathmere_chapter_1`, five steps) |
-| `game_data/puzzles/` | Circuit puzzle definitions (`pathmere_navigation_station.json`, schema v2) |
+| `game_data/puzzles/` | Circuit puzzle definitions (`pathmere_navigation_station.json`, `pathmere_navigation_relay_2.json`, `pathmere_navigation_core_3.json`, schema v2) |
 
 Register a new asset folder in `pubspec.yaml` when its first real files land, and
 keep `game_data` JSON schema-validated by its codecs
@@ -191,7 +193,9 @@ Everything owned by the Flame engine.
   `CharacterAnimationResourcesLoader` contract and
   `FlameCharacterAnimationAdapter`.
 - `components/` — `PlayerComponent`, `TurinComponent`, `NpcComponent`,
-  `OverworldEnemyComponent` and `ItemPickupComponent`.
+  `OverworldEnemyComponent`, `ItemPickupComponent` and
+  `PuzzleStationComponent` (the Central Navigation Station signal light with
+  live corrupted/repaired states).
 - `world/` — world bounds/geometry adapters, solid obstacles, the
   `MapImageLoader` contract and the temporary placeholder backdrop and grid.
 - `camera/` — `CameraBoundsBehavior` and its clamp.
@@ -228,7 +232,7 @@ Populated roots:
 | `settings` | `SettingsController` (dialogue font scale and key bindings) |
 | `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository`, `SaveController` and `slot_1_previous` fallback |
 | `online` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
-| `puzzles` | Grid circuit routing: `Direction`, `CircuitPieceType`, `PlacedPiece`, `CircuitCell`, `CircuitEvaluation`, `CircuitEvaluator`, `PuzzleDefinition`, `PuzzleRepository`, `PuzzleController` |
+| `puzzles` | Grid circuit routing: `Direction`, `CircuitPieceType`, `PlacedPiece`, `CircuitCell`, `CircuitEvaluation`, `CircuitEvaluator`, `PuzzleDefinition`, `navigationStationPuzzleIds`, `PuzzleRepository`, `PuzzleController` |
 
 Still reserved (`.gitkeep` only): `navigation_map`, `progression`.
 Combat status effects live in `combat/domain/status_effect.dart`; enemy and
@@ -302,9 +306,9 @@ Flutter presentation shared by features.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 844 Flutter tests across 334 formatted Dart files, plus 17
+The suite runs 851 Flutter tests across 338 formatted Dart files, plus 17
 backend tests including `backend/test/s3_sigv4_test.dart`, all passing
-(Phase 17B). Drift tests open `SaveDatabase` on
+(Phase 18B). Drift tests open `SaveDatabase` on
 `NativeDatabase.memory()`, so no file or platform channel is needed. SRS
 coverage includes the attack telegraph, first-battle Mercy tutorial, settings
 font scale and keybind remapping, `slot_1_previous` fallback recovery, and the

@@ -17,6 +17,7 @@ import '../features/exploration/domain/world_definition.dart';
 import '../features/exploration/domain/world_interaction_zone.dart';
 import '../features/exploration/domain/world_npc_facing.dart';
 import '../features/exploration/domain/world_point.dart';
+import '../features/puzzles/domain/navigation_station_sequence.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
@@ -79,6 +80,9 @@ class EchoesGame extends FlameGame {
        ),
        _worldMapImage = worldMapImage,
        _initialPlayerPosition = initialPlayerPosition,
+       _navigationStationRepaired = isNavigationStationRepaired(
+         initialSolvedPuzzleIds,
+       ),
        _sceneLoader = sceneLoader,
        _sceneLinks = List<SceneEdgeLink>.unmodifiable(sceneLinks) {
     _configureGeometry(_worldDefinition);
@@ -87,9 +91,6 @@ class EchoesGame extends FlameGame {
     );
     _collectedPickupIds.addAll(
       initialCollectedPickupIds.where((id) => id.trim().isNotEmpty),
-    );
-    _solvedPuzzleIds.addAll(
-      initialSolvedPuzzleIds.where((id) => id.trim().isNotEmpty),
     );
     _rebuildInteractionTracker();
   }
@@ -137,7 +138,7 @@ class EchoesGame extends FlameGame {
   final List<NpcComponent> _npcs = <NpcComponent>[];
   final List<OverworldEnemyComponent> _enemies = <OverworldEnemyComponent>[];
   final List<ItemPickupComponent> _pickups = <ItemPickupComponent>[];
-  final Set<String> _solvedPuzzleIds = <String>{};
+  bool _navigationStationRepaired;
   PuzzleStationComponent? _puzzleStation;
 
   /// Pickup ids collected in this session or restored from a save.
@@ -624,15 +625,15 @@ class EchoesGame extends FlameGame {
     final station = PuzzleStationComponent(
       puzzleId: puzzleId,
       position: Vector2(center.x, center.y),
-      isRepaired: _solvedPuzzleIds.contains(puzzleId),
+      isRepaired: _navigationStationRepaired,
     );
     _puzzleStation = station;
     world.add(station);
   }
 
   void _markPuzzleSolved(String puzzleId) {
-    if (_solvedPuzzleIds.add(puzzleId) &&
-        _puzzleStation?.puzzleId == puzzleId) {
+    if (puzzleId == navigationStationId) {
+      _navigationStationRepaired = true;
       _puzzleStation?.markRepaired();
     }
   }

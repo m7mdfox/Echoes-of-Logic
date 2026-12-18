@@ -2,6 +2,7 @@ import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/features/puzzles/domain/circuit_cell.dart';
 import 'package:echoes_of_logic/features/puzzles/domain/circuit_piece_type.dart';
 import 'package:echoes_of_logic/features/puzzles/domain/direction.dart';
+import 'package:echoes_of_logic/features/puzzles/domain/navigation_station_sequence.dart';
 import 'package:echoes_of_logic/features/puzzles/domain/placed_piece.dart';
 import 'package:echoes_of_logic/features/puzzles/domain/puzzle_definition.dart';
 import 'package:echoes_of_logic/features/puzzles/domain/puzzle_repository.dart';
@@ -26,31 +27,32 @@ class _ThrowingPuzzleRepository implements PuzzleRepository {
   Future<List<PuzzleDefinition>> loadPuzzles() async => throw error;
 }
 
-PuzzleDefinition _linePuzzle({Map<CircuitPieceType, int>? inventory}) =>
-    PuzzleDefinition(
-      id: 'test_puzzle',
-      title: 'Test Puzzle',
-      description: 'Repair the relay network',
-      rows: 1,
-      cols: 3,
-      inventory:
-          inventory ??
-          const <CircuitPieceType, int>{CircuitPieceType.straight: 1},
-      cells: <CircuitCell>[
-        CircuitCell.source(
-          row: 0,
-          col: 0,
-          exits: const <Direction>[Direction.east],
-          baseSignal: 2,
-        ),
-        CircuitCell.target(
-          row: 0,
-          col: 2,
-          entries: const <Direction>[Direction.west],
-          targetSignal: 2,
-        ),
-      ],
-    );
+PuzzleDefinition _linePuzzle({
+  String id = 'test_puzzle',
+  Map<CircuitPieceType, int>? inventory,
+}) => PuzzleDefinition(
+  id: id,
+  title: 'Test Puzzle',
+  description: 'Repair the relay network',
+  rows: 1,
+  cols: 3,
+  inventory:
+      inventory ?? const <CircuitPieceType, int>{CircuitPieceType.straight: 1},
+  cells: <CircuitCell>[
+    CircuitCell.source(
+      row: 0,
+      col: 0,
+      exits: const <Direction>[Direction.east],
+      baseSignal: 2,
+    ),
+    CircuitCell.target(
+      row: 0,
+      col: 2,
+      entries: const <Direction>[Direction.west],
+      targetSignal: 2,
+    ),
+  ],
+);
 
 PuzzleDefinition _stockPuzzle() => PuzzleDefinition(
   id: 'stock_puzzle',
@@ -128,6 +130,57 @@ void main() {
     expect(state.errorMessage, contains('missing'));
     expect(container.read(movementGateProvider).isPaused, isFalse);
   });
+
+  test(
+    'station progresses in order and reopens at the first unsolved stage',
+    () async {
+      final container = createContainer(
+        puzzles: [
+          for (final id in navigationStationPuzzleIds) _linePuzzle(id: id),
+        ],
+      );
+      final controller = container.read(puzzleControllerProvider.notifier);
+      final gate = container.read(movementGateProvider);
+      await controller.openNavigationStation();
+      await controller.openNextNavigationPuzzle();
+      expect(
+        container.read(puzzleControllerProvider).navigationStationStage,
+        1,
+      );
+
+      for (var stage = 1; stage <= navigationStationPuzzleIds.length; stage++) {
+        final before = container.read(puzzleControllerProvider);
+        expect(before.navigationStationStage, stage);
+        expect(before.placedPieces, isEmpty);
+        expect(before.isOpen, isTrue);
+        expect(gate.isPaused, isTrue);
+        controller.tapCell(0, 1);
+        controller.rotateSelected();
+        controller.submit();
+
+        final after = container.read(puzzleControllerProvider);
+        final allSolved = stage == navigationStationPuzzleIds.length;
+        expect(
+          after.solvedPuzzleIds,
+          navigationStationPuzzleIds.take(stage).toSet(),
+        );
+        expect(after.navigationStationAllSolved, allSolved);
+        expect(after.canAdvanceNavigationStation, !allSolved);
+        if (stage == 1) {
+          controller.close();
+          await controller.openNavigationStation();
+        } else {
+          await controller.openNextNavigationPuzzle();
+        }
+      }
+
+      controller.close();
+      await controller.openNavigationStation();
+      final repaired = container.read(puzzleControllerProvider);
+      expect(repaired.activePuzzle?.id, navigationStationPuzzleIds.last);
+      expect(repaired.navigationStationAllSolved, isTrue);
+    },
+  );
 
   test('failed content load reports an error and stays closed', () async {
     final container = createContainer(loadError: StateError('no asset'));

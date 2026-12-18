@@ -5,6 +5,7 @@ import '../../app/providers/game_providers.dart';
 import '../../features/puzzles/application/puzzle_controller.dart';
 import '../../features/puzzles/domain/circuit_evaluation.dart';
 import '../../features/puzzles/domain/circuit_piece_type.dart';
+import '../../features/puzzles/domain/navigation_station_sequence.dart';
 import '../../features/puzzles/domain/puzzle_definition.dart';
 import '../../features/settings/application/settings_controller.dart';
 import '../theme/app_theme.dart';
@@ -116,30 +117,54 @@ class PuzzleOverlay extends ConsumerWidget {
     PuzzleController controller,
     double fontScale,
   ) {
+    final stage = state.navigationStationStage;
+    final progress = [
+      for (final id in navigationStationPuzzleIds)
+        state.solvedPuzzleIds.contains(id) ? '✓' : '○',
+    ].join(' ');
+    final header = GamePanelHeader(
+      title: puzzle.title.toUpperCase(),
+      trailing: stage == null
+          ? '${puzzle.rows} × ${puzzle.cols}'
+          : 'STAGE $stage/${navigationStationPuzzleIds.length}  $progress',
+      titleKey: const Key('puzzle-title'),
+    );
+    if (stage != null && state.navigationStationAllSolved) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          Expanded(
+            child: Center(
+              child: Text(
+                'STATION REPAIRED',
+                key: const Key('puzzle-repaired-status'),
+                style: PixelText.of(
+                  size: 14 * fontScale,
+                  color: _energizedColor,
+                ),
+              ),
+            ),
+          ),
+          Align(alignment: Alignment.centerRight, child: _closeButton()),
+        ],
+      );
+    }
     final evaluation = state.evaluation ?? puzzle.evaluate(state.placedPieces);
     final selectedPiece = state.selectedPiece;
-    final stationRepaired =
-        puzzle.id == 'pathmere_navigation_station' &&
-        state.isCurrentPuzzleSolved;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        GamePanelHeader(
-          title: puzzle.title.toUpperCase(),
-          trailing: '${puzzle.rows} × ${puzzle.cols}',
-          titleKey: const Key('puzzle-title'),
-        ),
+        header,
         const SizedBox(height: 4),
         Text(
-          stationRepaired ? 'STATION REPAIRED' : puzzle.description,
-          key: stationRepaired
-              ? const Key('puzzle-repaired-status')
-              : const Key('puzzle-description'),
+          puzzle.description,
+          key: const Key('puzzle-description'),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: PixelText.of(
             size: 10 * fontScale,
-            color: stationRepaired ? _energizedColor : AppColors.parchment,
+            color: AppColors.parchment,
             letterSpacing: 0.3,
             height: 1.4,
           ),
@@ -366,21 +391,31 @@ class PuzzleOverlay extends ConsumerWidget {
           child: const Text('RESET CIRCUIT'),
         ),
         const Spacer(),
-        FilledButton(
-          key: const Key('puzzle-submit-button'),
-          onPressed: onSubmit,
-          style: _compactButtonStyle(),
-          child: const Text('TEST CIRCUIT'),
-        ),
+        if (state.canAdvanceNavigationStation)
+          FilledButton(
+            key: const Key('puzzle-next-button'),
+            onPressed: controller.openNextNavigationPuzzle,
+            style: _compactButtonStyle(),
+            child: const Text('NEXT PUZZLE'),
+          )
+        else
+          FilledButton(
+            key: const Key('puzzle-submit-button'),
+            onPressed: onSubmit,
+            style: _compactButtonStyle(),
+            child: const Text('TEST CIRCUIT'),
+          ),
         const SizedBox(width: 6),
-        TextButton(
-          key: const Key('puzzle-close-button'),
-          onPressed: onClose,
-          child: const Text('CLOSE'),
-        ),
+        _closeButton(),
       ],
     );
   }
+
+  Widget _closeButton() => TextButton(
+    key: const Key('puzzle-close-button'),
+    onPressed: onClose,
+    child: const Text('CLOSE'),
+  );
 
   ButtonStyle _compactButtonStyle() {
     return FilledButton.styleFrom(

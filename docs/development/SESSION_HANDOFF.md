@@ -1,6 +1,6 @@
 # Session Handoff
 
-Last updated: 2026-12-18 (Phase 17 — Chapter 1 Complete & Circuit Puzzles)
+Last updated: 2026-12-18 (Phase 18 — Multi-Stage Navigation Station)
 
 - Branch: `main`.
 - Phase 13 commit: `d56143b4f4252b7b499c406fbcdd41125eece2d3` — extensible
@@ -11,14 +11,40 @@ Last updated: 2026-12-18 (Phase 17 — Chapter 1 Complete & Circuit Puzzles)
 - Phase 15 commit: `409dc43d968e8d383e489ef36064a1ede4157a55` — attack
   telegraph, Mercy tutorial, Settings overlay, local save backup, and debug QA
   overlay.
-- Working tree: contains the uncommitted Phase 16A–17B changes; nothing was
+- Working tree: contains the uncommitted Phase 16A–18B changes; nothing was
   committed or pushed.
 - Origin: local `main` is ahead of `origin/main`; nothing was pushed.
-- Validation baseline: `dart format lib test` reports 334 files (0 changed),
-  `flutter analyze` reports `No issues found!`, and `flutter test` reports 844
+- Validation baseline: `dart format lib test` reports 338 files (0 changed),
+  `flutter analyze` reports `No issues found!`, and `flutter test` reports 851
   passing tests. The 17 backend tests are unchanged.
 - Live cloud save archive: `echoes-of-logic-bucket` in `eu-north-1`, verified
   through the local backend. Android emulator host routing is `10.0.2.2:8080`.
+
+## Phase 18A–18B handoff
+
+- **Trigger relocation** — `pathmere_village_2.json` places the
+  `navigation_station_console` interaction zone at `(0, -236)`, between Aster
+  and Nia in the Central Navigation Station courtyard. The zone maps to
+  `pathmere_navigation_station` with the prompt `Repair`.
+- **`PuzzleStationComponent`** — `lib/game/components/puzzle_station_component.dart`
+  draws a procedural signal light at the zone centre. It pulses amber-red in
+  the corrupted state and changes to a slower cyan-green pulse after
+  `MarkPuzzleSolved(navigationStationId)`. `EchoesGame(initialSolvedPuzzleIds:)`
+  seeds the repaired state on restore, so the light matches saved progress.
+- **3-stage sequence** — `navigationStationPuzzleIds` orders
+  `pathmere_navigation_station`, `pathmere_navigation_relay_2` and
+  `pathmere_navigation_core_3`. `PuzzleController.openNavigationStation()`
+  opens the first unsolved circuit, or the completed core for inspection.
+- **Overlay UX** — `PuzzleOverlay` shows `STAGE n/3` with a per-stage
+  progress list. After a stage passes, the submit action becomes `NEXT PUZZLE`.
+  When all three stages are solved, the overlay shows `STATION REPAIRED`.
+- **Immediate save per stage** — `GameScreen` calls `flushAutosave()` when each
+  stage passes, writing the solved puzzle id to Drift schema v6
+  `solved_puzzles_json` at once. Restored saves keep each solved stage solved.
+- **Ending gate** — `repair_navigation_station` advances only when all three
+  circuits are solved, and closing the overlay then opens
+  `nias_promise.json`. A restored save that already repaired the station does
+  not replay the ending.
 
 ## Phase 16A–17B handoff
 
@@ -1179,17 +1205,18 @@ runtime. Character manifests are `assets/game_data/characters/{protagonist,turin
 - Keep features modular and avoid circular dependencies.
 - Follow `docs/development/development_guidelines.md` for naming and file layout.
 
-## Test baseline (verified 2026-12-18, Phase 17B)
+## Test baseline (verified 2026-12-18, Phase 18B)
 
 | Command | Output |
 | --- | --- |
-| `dart format lib test` | `Formatted 334 files (0 changed)`, exit 0 |
+| `dart format lib test` | `Formatted 338 files (0 changed)`, exit 0 |
 | `flutter analyze` | `No issues found!`, exit 0 |
-| `flutter test` | `844 passed`, 0 failures, exit 0 |
+| `flutter test` | `851 passed`, 0 failures, exit 0 |
 
 The count grew 288 -> 332 -> 373 -> 412 -> 455 -> 478 -> 482 -> 512 -> 551 ->
-734 -> 844 across Phases 3C.2, 4A.1, 4B.1, 5A.1, 6A.1, 6B.1a, 6B.1b, 7A.1,
-8A.1, 15 and 17B; the phase sections below record which tests each phase added.
+734 -> 844 -> 851 across Phases 3C.2, 4A.1, 4B.1, 5A.1, 6A.1, 6B.1a, 6B.1b,
+7A.1, 8A.1, 15, 17B and 18B; the phase sections below record which tests each
+phase added.
 `app_boot_test.dart` covers the opening sequence and main menu.
 
 Drift tests use `SaveDatabase(NativeDatabase.memory())`; no file is written and

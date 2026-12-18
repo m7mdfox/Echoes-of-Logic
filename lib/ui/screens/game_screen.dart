@@ -26,6 +26,7 @@ import '../../features/exploration/domain/world_point.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../features/inventory/domain/inventory_stack.dart';
 import '../../features/puzzles/application/puzzle_controller.dart';
+import '../../features/puzzles/domain/navigation_station_sequence.dart';
 import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_progress.dart';
@@ -49,7 +50,6 @@ import '../theme/app_theme.dart';
 enum _EngineLifecycle { starting, ready, failed }
 
 const _chapterOneQuestId = 'pathmere_chapter_1';
-const _navigationStationId = 'pathmere_navigation_station';
 const _repairStationStepId = 'repair_navigation_station';
 const _niasPromiseStepId = 'hear_nias_promise';
 const _niasPromiseDialogueId = 'nias_promise';
@@ -442,10 +442,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
   }
 
   void _recordNavigationRepair() {
-    if (ref
-        .read(puzzleControllerProvider)
-        .solvedPuzzleIds
-        .contains(_navigationStationId)) {
+    if (ref.read(puzzleControllerProvider).navigationStationAllSolved) {
       _questController.recordObjective(
         _chapterOneQuestId,
         _repairStationStepId,
@@ -454,18 +451,21 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
   }
 
   void _onPuzzleChanged(PuzzleState? previous, PuzzleState next) {
+    final puzzleId = next.activePuzzle?.id;
     if (!next.isOpen) {
       _navigationStationJustSolved = false;
-    } else if (next.activePuzzle?.id == _navigationStationId &&
+    } else if (next.navigationStationStage != null &&
         next.submitAttempted &&
         next.isCurrentPuzzleSolved &&
-        previous?.solvedPuzzleIds.contains(_navigationStationId) == false) {
-      _navigationStationJustSolved = true;
-      ref
-          .read(gameCommandBusProvider)
-          .send(const MarkPuzzleSolved(_navigationStationId));
-      _recordNavigationRepair();
-      _autosave();
+        previous?.solvedPuzzleIds.contains(puzzleId) == false) {
+      if (next.navigationStationAllSolved) {
+        _navigationStationJustSolved = true;
+        ref
+            .read(gameCommandBusProvider)
+            .send(const MarkPuzzleSolved(navigationStationId));
+        _recordNavigationRepair();
+      }
+      unawaited(ref.read(saveControllerProvider.notifier).flushAutosave());
     }
   }
 
@@ -474,6 +474,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     final progress = quests.progressFor(_chapterOneQuestId);
     return progress != null &&
         progress.status == QuestStatus.active &&
+        ref.read(puzzleControllerProvider).navigationStationAllSolved &&
         quests.definitions.any(
           (quest) =>
               quest.id == _chapterOneQuestId &&
@@ -570,7 +571,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
       return;
     }
     if (interaction.isPuzzle) {
-      unawaited(_puzzleController.open(interaction.puzzleId!));
+      unawaited(
+        interaction.triggerId == 'navigation_station_console'
+            ? _puzzleController.openNavigationStation()
+            : _puzzleController.open(interaction.puzzleId!),
+      );
       return;
     }
     final dialogueId = interaction.dialogueId;

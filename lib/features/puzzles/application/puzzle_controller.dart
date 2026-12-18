@@ -5,6 +5,7 @@ import '../../../core/commands/movement_gate.dart';
 import '../../../core/errors/app_failure.dart';
 import '../domain/circuit_evaluation.dart';
 import '../domain/circuit_piece_type.dart';
+import '../domain/navigation_station_sequence.dart';
 import '../domain/placed_piece.dart';
 import '../domain/puzzle_definition.dart';
 
@@ -91,6 +92,23 @@ final class PuzzleState {
     return puzzle != null && solvedPuzzleIds.contains(puzzle.id);
   }
 
+  /// One-based stage of the active station circuit, or null for other puzzles.
+  int? get navigationStationStage {
+    final index = navigationStationPuzzleIds.indexWhere(
+      (id) => id == activePuzzle?.id,
+    );
+    return index < 0 ? null : index + 1;
+  }
+
+  bool get navigationStationAllSolved =>
+      isNavigationStationRepaired(solvedPuzzleIds);
+
+  bool get canAdvanceNavigationStation =>
+      isOpen &&
+      navigationStationStage != null &&
+      isCurrentPuzzleSolved &&
+      !navigationStationAllSolved;
+
   PuzzleState copyWith({
     PuzzleDefinition? activePuzzle,
     bool clearActivePuzzle = false,
@@ -142,23 +160,27 @@ final class PuzzleController extends Notifier<PuzzleState> {
   @override
   PuzzleState build() => PuzzleState();
 
+  /// Opens the first unfinished circuit, or the completed core for inspection.
+  Future<void> openNavigationStation() => open(
+    navigationStationPuzzleIds.firstWhere(
+      (id) => !state.solvedPuzzleIds.contains(id),
+      orElse: () => navigationStationPuzzleIds.last,
+    ),
+  );
+
+  Future<void> openNextNavigationPuzzle() async {
+    if (state.canAdvanceNavigationStation) {
+      await openNavigationStation();
+    }
+  }
+
   /// Loads [puzzleId], pauses player movement and opens the puzzle.
   ///
   /// A failed load or an unknown id leaves movement enabled and exposes
   /// [PuzzleState.errorMessage].
   Future<void> open(String puzzleId) async {
     final requestId = ++_openRequestId;
-    if (state.isOpen) {
-      _gate.resume(this);
-      state = state.copyWith(
-        isOpen: false,
-        clearActivePuzzle: true,
-        clearEvaluation: true,
-        clearSelectedCell: true,
-        clearErrorMessage: true,
-      );
-    }
-
+    // Keep the existing overlay and its movement pause during a stage swap.
     final List<PuzzleDefinition> definitions;
     try {
       definitions = await ref.read(puzzleDefinitionsProvider.future);
@@ -166,11 +188,8 @@ final class PuzzleController extends Notifier<PuzzleState> {
       if (requestId != _openRequestId) {
         return;
       }
-      state = PuzzleState(
-        solvedPuzzleIds: state.solvedPuzzleIds,
-        errorMessage: error is AppFailure
-            ? error.message
-            : 'Puzzle content failed to load.',
+      _failOpen(
+        error is AppFailure ? error.message : 'Puzzle content failed to load.',
       );
       return;
     }
@@ -186,10 +205,7 @@ final class PuzzleController extends Notifier<PuzzleState> {
       }
     }
     if (puzzle == null) {
-      state = PuzzleState(
-        solvedPuzzleIds: state.solvedPuzzleIds,
-        errorMessage: 'Unknown puzzle "$puzzleId".',
-      );
+      _failOpen('Unknown puzzle "$puzzleId".');
       return;
     }
 
@@ -201,6 +217,16 @@ final class PuzzleController extends Notifier<PuzzleState> {
       solvedPuzzleIds: state.solvedPuzzleIds,
       evaluation: puzzle.evaluate(const <CircuitCoordinate, PlacedPiece>{}),
       isOpen: true,
+    );
+  }
+
+  void _failOpen(String message) {
+    if (state.isOpen) {
+      _gate.resume(this);
+    }
+    state = PuzzleState(
+      solvedPuzzleIds: state.solvedPuzzleIds,
+      errorMessage: message,
     );
   }
 

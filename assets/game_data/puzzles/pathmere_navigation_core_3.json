@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "puzzles": [
+    {
+      "id": "pathmere_navigation_core_3",
+      "title": "Pathmere Navigation Core",
+      "description": "Calibrate the core with a cross junction. Trace the route to the target and balance its boosts against its drains.",
+      "grid": {"rows": 5, "cols": 8},
+      "inventory": [
+        {"type": "straight", "quantity": 3},
+        {"type": "corner", "quantity": 6},
+        {"type": "cross", "quantity": 1}
+      ],
+      "cells": [
+        {"row": 4, "col": 0, "type": "source", "sides": ["east"], "baseSignal": 2},
+        {"row": 4, "col": 7, "type": "target", "sides": ["north"], "targetSignal": 4},
+        {"row": 3, "col": 1, "type": "fixedPiece", "sides": ["north", "south"], "signalDelta": 4},
+        {"row": 1, "col": 3, "type": "fixedPiece", "sides": ["north", "south"], "signalDelta": -3},
+        {"row": 1, "col": 5, "type": "fixedPiece", "sides": ["north", "south"], "signalDelta": 2},
+        {"row": 3, "col": 7, "type": "fixedPiece", "sides": ["north", "south"], "signalDelta": -1},
+        {"row": 2, "col": 4, "type": "fixedPiece", "sides": ["east", "west"], "signalDelta": -2},
+        {"row": 3, "col": 3, "type": "fixedPiece", "sides": ["north", "south"], "signalDelta": -4},
+        {"row": 0, "col": 0, "type": "obstacle"},
+        {"row": 0, "col": 2, "type": "obstacle"},
+        {"row": 0, "col": 6, "type": "obstacle"},
+        {"row": 1, "col": 1, "type": "obstacle"},
+        {"row": 1, "col": 4, "type": "obstacle"},
+        {"row": 1, "col": 6, "type": "obstacle"},
+        {"row": 2, "col": 0, "type": "obstacle"},
+        {"row": 3, "col": 2, "type": "obstacle"},
+        {"row": 3, "col": 4, "type": "obstacle"},
+        {"row": 3, "col": 6, "type": "obstacle"},
+        {"row": 4, "col": 3, "type": "obstacle"},
+        {"row": 4, "col": 5, "type": "obstacle"}
+      ]
+    }
+  ]
+}
