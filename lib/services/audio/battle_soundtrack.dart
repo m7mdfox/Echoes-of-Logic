@@ -7,8 +7,8 @@ export 'looping_soundtrack.dart'
 ///
 /// The lifecycle lives in [LoopingSoundtrack]; this type only names the track.
 class BattleSoundtrack extends LoopingSoundtrack {
-  BattleSoundtrack({LoopingTrackPlayer? player})
-    : super(trackSource: assetSource, player: player);
+  BattleSoundtrack({super.player})
+    : super(trackSource: assetSource);
 
   /// [AssetSource] paths are relative to the `assets/` directory.
   static const String assetSource = 'audio/music/Ruder Buster.mp3';

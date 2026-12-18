@@ -5,8 +5,8 @@ import 'looping_soundtrack.dart';
 /// The lifecycle lives in [LoopingSoundtrack]: one start per visit, no overlap,
 /// and a stop when the player leaves the shop.
 class ShopSoundtrack extends LoopingSoundtrack {
-  ShopSoundtrack({LoopingTrackPlayer? player})
-    : super(trackSource: assetSource, player: player);
+  ShopSoundtrack({super.player})
+    : super(trackSource: assetSource);
 
   /// [AssetSource] paths are relative to the `assets/` directory.
   static const String assetSource =

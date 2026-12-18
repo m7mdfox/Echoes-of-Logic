@@ -25,7 +25,6 @@ import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_point.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../features/inventory/domain/inventory_stack.dart';
-import '../../features/inventory/domain/item_definition.dart';
 import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_progress.dart';

@@ -6,8 +6,8 @@ import 'looping_soundtrack.dart';
 /// and a stop when the player leaves the battle. Normal enemy battles keep using
 /// [BattleSoundtrack] (Ruder Buster); this track is reserved for boss battles.
 class BossSoundtrack extends LoopingSoundtrack {
-  BossSoundtrack({LoopingTrackPlayer? player})
-    : super(trackSource: assetSource, player: player);
+  BossSoundtrack({super.player})
+    : super(trackSource: assetSource);
 
   /// [AssetSource] paths are relative to the `assets/` directory.
   static const String assetSource =
