@@ -9,14 +9,18 @@ import 'package:echoes_of_logic/data/repositories/asset_quest_repository.dart';
 import 'package:echoes_of_logic/features/dialogue/application/dialogue_controller.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:echoes_of_logic/features/puzzles/domain/circuit_piece_type.dart';
 import 'package:echoes_of_logic/features/quests/domain/quest_status.dart';
 import 'package:echoes_of_logic/features/save/application/save_controller.dart';
 import 'package:echoes_of_logic/features/save/domain/game_save_snapshot.dart';
 import 'package:echoes_of_logic/features/save/domain/save_quest_entry.dart';
+import 'package:echoes_of_logic/game/components/puzzle_station_component.dart';
+import 'package:echoes_of_logic/game/echoes_game.dart';
 import 'package:echoes_of_logic/services/assets/asset_text_source.dart';
 import 'package:echoes_of_logic/ui/screens/game_screen.dart';
+import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +61,19 @@ Future<ProviderContainer> _continueChapter(
           id: regionId,
           bounds: WorldBounds.centered(width: 1200, height: 900),
           spawnPoint: const WorldPoint(x: 0, y: 0),
+          interactionZones: [
+            WorldInteractionZone.puzzle(
+              id: 'navigation_station_console',
+              puzzleId: _station,
+              promptLabel: 'Repair',
+              bounds: WorldBounds(
+                left: -17,
+                top: -250,
+                right: 17,
+                bottom: -222,
+              ),
+            ),
+          ],
         ),
       ),
       characterAnimationResourcesLoaderProvider.overrideWithValue(
@@ -129,6 +146,14 @@ Future<void> _closeStation(WidgetTester tester) async {
   expect(find.byKey(const Key('puzzle-overlay')), findsNothing);
 }
 
+PuzzleStationComponent _stationComponent(WidgetTester tester) => tester
+    .widget<GameWidget<EchoesGame>>(find.byType(GameWidget<EchoesGame>))
+    .game!
+    .world
+    .children
+    .whereType<PuzzleStationComponent>()
+    .single;
+
 Future<void> _unmount(WidgetTester tester, ProviderContainer container) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
@@ -151,6 +176,8 @@ void main() {
         container.read(questControllerProvider).activeObjectiveLabel,
         'Repair the Central Navigation Station',
       );
+      final station = _stationComponent(tester);
+      expect(station.isRepaired, isFalse);
       await _openStation(tester, container);
 
       final puzzle = container.read(puzzleControllerProvider.notifier);
@@ -178,6 +205,8 @@ void main() {
       expect(container.read(puzzleControllerProvider).solvedPuzzleIds, {
         _station,
       });
+      expect(_stationComponent(tester), same(station));
+      expect(station.isRepaired, isTrue);
       expect(
         container.read(questControllerProvider).activeObjectiveLabel,
         _promiseObjective,
@@ -226,7 +255,9 @@ void main() {
         _promiseObjective,
       );
       expect(find.byKey(const Key('dialogue-overlay')), findsNothing);
+      expect(_stationComponent(tester).isRepaired, isTrue);
       await _openStation(tester, container);
+      expect(find.text('STATION REPAIRED'), findsOneWidget);
       await _closeStation(tester);
       expect(find.byKey(const Key('dialogue-overlay')), findsNothing);
 

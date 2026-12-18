@@ -354,6 +354,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               restore?.defeatedEnemyIds ?? const <String>[],
           initialCollectedPickupIds:
               restore?.collectedPickupIds ?? const <String>[],
+          initialSolvedPuzzleIds:
+              restore?.solvedPuzzleIds ??
+              ref.read(puzzleControllerProvider).solvedPuzzleIds,
           sceneLoader: ref.read(sceneLoaderProvider),
           sceneLinks: pathmereSceneLinks,
         );
@@ -458,6 +461,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
         next.isCurrentPuzzleSolved &&
         previous?.solvedPuzzleIds.contains(_navigationStationId) == false) {
       _navigationStationJustSolved = true;
+      ref
+          .read(gameCommandBusProvider)
+          .send(const MarkPuzzleSolved(_navigationStationId));
       _recordNavigationRepair();
       _autosave();
     }

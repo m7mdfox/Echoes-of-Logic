@@ -304,8 +304,8 @@
     {
       "id": "navigation_station_console",
       "bounds": {
-        "left": -56,
-        "top": -150,
+        "left": -17,
+        "top": -250,
         "width": 34,
         "height": 28
       },

@@ -118,6 +118,9 @@ class PuzzleOverlay extends ConsumerWidget {
   ) {
     final evaluation = state.evaluation ?? puzzle.evaluate(state.placedPieces);
     final selectedPiece = state.selectedPiece;
+    final stationRepaired =
+        puzzle.id == 'pathmere_navigation_station' &&
+        state.isCurrentPuzzleSolved;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -128,13 +131,15 @@ class PuzzleOverlay extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          puzzle.description,
-          key: const Key('puzzle-description'),
+          stationRepaired ? 'STATION REPAIRED' : puzzle.description,
+          key: stationRepaired
+              ? const Key('puzzle-repaired-status')
+              : const Key('puzzle-description'),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: PixelText.of(
             size: 10 * fontScale,
-            color: AppColors.parchment,
+            color: stationRepaired ? _energizedColor : AppColors.parchment,
             letterSpacing: 0.3,
             height: 1.4,
           ),

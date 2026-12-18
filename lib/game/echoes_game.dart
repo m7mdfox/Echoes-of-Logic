@@ -25,6 +25,7 @@ import 'components/item_pickup_component.dart';
 import 'components/npc_component.dart';
 import 'components/overworld_enemy_component.dart';
 import 'components/player_component.dart';
+import 'components/puzzle_station_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
 import 'interaction/interaction_proximity_tracker.dart';
@@ -65,6 +66,7 @@ class EchoesGame extends FlameGame {
     WorldPoint? initialPlayerPosition,
     Iterable<String> initialDefeatedEnemyIds = const <String>[],
     Iterable<String> initialCollectedPickupIds = const <String>[],
+    Iterable<String> initialSolvedPuzzleIds = const <String>[],
   }) : _eventBus = eventBus,
        _commandBus = commandBus,
        _playerMovement = playerMovement,
@@ -85,6 +87,9 @@ class EchoesGame extends FlameGame {
     );
     _collectedPickupIds.addAll(
       initialCollectedPickupIds.where((id) => id.trim().isNotEmpty),
+    );
+    _solvedPuzzleIds.addAll(
+      initialSolvedPuzzleIds.where((id) => id.trim().isNotEmpty),
     );
     _rebuildInteractionTracker();
   }
@@ -132,6 +137,8 @@ class EchoesGame extends FlameGame {
   final List<NpcComponent> _npcs = <NpcComponent>[];
   final List<OverworldEnemyComponent> _enemies = <OverworldEnemyComponent>[];
   final List<ItemPickupComponent> _pickups = <ItemPickupComponent>[];
+  final Set<String> _solvedPuzzleIds = <String>{};
+  PuzzleStationComponent? _puzzleStation;
 
   /// Pickup ids collected in this session or restored from a save.
   final Set<String> _collectedPickupIds = <String>{};
@@ -269,6 +276,7 @@ class EchoesGame extends FlameGame {
       _spawnNpcs();
       await _spawnEnemies();
       _spawnPickups();
+      _spawnPuzzleStation();
 
       camera.viewfinder.zoom = _cameraZoom;
       camera.follow(player, snap: true);
@@ -480,6 +488,7 @@ class EchoesGame extends FlameGame {
     _spawnNpcs();
     unawaited(_spawnEnemies());
     _spawnPickups();
+    _spawnPuzzleStation();
     _attachCameraClamp();
 
     // The player and companion components are reused, so animations and input
@@ -598,6 +607,33 @@ class EchoesGame extends FlameGame {
       );
       _pickups.add(pickup);
       world.add(pickup);
+    }
+  }
+
+  void _spawnPuzzleStation() {
+    _puzzleStation?.removeFromParent();
+    _puzzleStation = null;
+    final zone = _worldDefinition.interactionZones
+        .where((zone) => zone.id == 'navigation_station_console')
+        .firstOrNull;
+    final puzzleId = zone?.puzzleId;
+    if (zone == null || puzzleId == null) {
+      return;
+    }
+    final center = zone.bounds.center;
+    final station = PuzzleStationComponent(
+      puzzleId: puzzleId,
+      position: Vector2(center.x, center.y),
+      isRepaired: _solvedPuzzleIds.contains(puzzleId),
+    );
+    _puzzleStation = station;
+    world.add(station);
+  }
+
+  void _markPuzzleSolved(String puzzleId) {
+    if (_solvedPuzzleIds.add(puzzleId) &&
+        _puzzleStation?.puzzleId == puzzleId) {
+      _puzzleStation?.markRepaired();
     }
   }
 
@@ -858,6 +894,10 @@ class EchoesGame extends FlameGame {
     }
     if (command is CollectItemPickup) {
       _collectPickup(command.pickupId);
+      return;
+    }
+    if (command is MarkPuzzleSolved) {
+      _markPuzzleSolved(command.puzzleId);
       return;
     }
     if (command is ResolveOverworldEnemy) {
