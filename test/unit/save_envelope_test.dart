@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   GameSaveSnapshot snapshot() => GameSaveSnapshot(
-    schemaVersion: 4,
+    schemaVersion: 6,
     slotId: 'primary',
     regionId: 'pathmere_village_1',
     playerX: 12.5,
@@ -20,6 +20,7 @@ void main() {
       SaveQuestEntry(questId: 'q1', status: 'completed', stepIndex: 1),
     ],
     defeatedEnemyIds: const <String>['village_2_far_left_boss'],
+    solvedPuzzleIds: const <String>['pathmere_navigation_station', 'routing'],
     updatedAtUtc: DateTime.utc(2026, 12, 7, 12, 0),
   );
 
@@ -29,37 +30,41 @@ void main() {
     expect(decoded, snapshot());
   });
 
-  test('legacy payload without defeatedEnemyIds decodes to an empty list', () {
-    const key = 'secret';
-    final payload = <String, dynamic>{
-      'schemaVersion': 4,
-      'slotId': 'primary',
-      'regionId': 'pathmere_village_1',
-      'playerX': 1.0,
-      'playerY': 2.0,
-      'updatedAtUtc': DateTime.utc(2026, 12, 7, 12).toIso8601String(),
-      'inventoryItems': <dynamic>[],
-      'quests': <dynamic>[],
-    };
-    final keyBytes = utf8.encode(key);
-    final plainBytes = utf8.encode(jsonEncode(payload));
-    final cipherBytes = List<int>.generate(
-      plainBytes.length,
-      (index) => plainBytes[index] ^ keyBytes[index % keyBytes.length],
-    );
-    final encoded = base64Encode(cipherBytes);
-    final envelope = SaveEnvelope(
-      slotId: 'primary',
-      regionId: 'pathmere_village_1',
-      schemaVersion: 4,
-      updatedAtUtc: DateTime.utc(2026, 12, 7, 12),
-      encryptedPayload: encoded,
-      checksumSha256: sha256.convert(utf8.encode(encoded)).toString(),
-    );
+  test(
+    'legacy payload defaults missing defeated enemies and puzzles to empty',
+    () {
+      const key = 'secret';
+      final payload = <String, dynamic>{
+        'schemaVersion': 4,
+        'slotId': 'primary',
+        'regionId': 'pathmere_village_1',
+        'playerX': 1.0,
+        'playerY': 2.0,
+        'updatedAtUtc': DateTime.utc(2026, 12, 7, 12).toIso8601String(),
+        'inventoryItems': <dynamic>[],
+        'quests': <dynamic>[],
+      };
+      final keyBytes = utf8.encode(key);
+      final plainBytes = utf8.encode(jsonEncode(payload));
+      final cipherBytes = List<int>.generate(
+        plainBytes.length,
+        (index) => plainBytes[index] ^ keyBytes[index % keyBytes.length],
+      );
+      final encoded = base64Encode(cipherBytes);
+      final envelope = SaveEnvelope(
+        slotId: 'primary',
+        regionId: 'pathmere_village_1',
+        schemaVersion: 4,
+        updatedAtUtc: DateTime.utc(2026, 12, 7, 12),
+        encryptedPayload: encoded,
+        checksumSha256: sha256.convert(utf8.encode(encoded)).toString(),
+      );
 
-    final decoded = SaveEnvelopeCodec.decodeAndVerify(envelope, key: key);
-    expect(decoded.defeatedEnemyIds, isEmpty);
-  });
+      final decoded = SaveEnvelopeCodec.decodeAndVerify(envelope, key: key);
+      expect(decoded.defeatedEnemyIds, isEmpty);
+      expect(decoded.solvedPuzzleIds, isEmpty);
+    },
+  );
 
   test('checksum is deterministic', () {
     final a = SaveEnvelopeCodec.encode(snapshot(), key: 'secret');

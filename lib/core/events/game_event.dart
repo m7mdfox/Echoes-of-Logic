@@ -33,6 +33,7 @@ final class InteractionAvailable extends GameEvent {
     this.dialogueId,
     this.targetRegionId,
     this.itemId,
+    this.puzzleId,
   });
 
   final String triggerId;
@@ -46,6 +47,9 @@ final class InteractionAvailable extends GameEvent {
   /// Item collected by a pickup zone, or `null` for other zone kinds.
   final String? itemId;
 
+  /// Puzzle opened by a puzzle zone, or `null` for other zone kinds.
+  final String? puzzleId;
+
   final String promptLabel;
 
   /// Whether activating the zone changes the active world.
@@ -53,6 +57,9 @@ final class InteractionAvailable extends GameEvent {
 
   /// Whether activating the zone collects an item.
   bool get isItemPickup => itemId != null;
+
+  /// Whether activating the zone opens a puzzle.
+  bool get isPuzzle => puzzleId != null;
 }
 
 /// The player left the interaction zone identified by [triggerId].

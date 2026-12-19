@@ -3,6 +3,7 @@ import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/core/commands/game_command.dart';
 import 'package:echoes_of_logic/core/commands/game_command_bus.dart';
 import 'package:echoes_of_logic/core/constants/app_routes.dart';
+import 'package:echoes_of_logic/core/events/game_event.dart';
 import 'package:echoes_of_logic/core/events/game_event_bus.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
@@ -33,7 +34,7 @@ class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
 }
 
 void main() {
-  testWidgets('debug battle button pauses and resumes movement', (
+  testWidgets('overworld encounter pauses and resumes movement', (
     tester,
   ) async {
     final definition = WorldDefinition(
@@ -116,8 +117,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
 
-    expect(find.byKey(const Key('debug-battle-button')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('debug-battle-button')));
+    expect(find.text('TEST BATTLE'), findsNothing);
+    expect(find.text('QA DEBUG'), findsNothing);
+    expect(find.byKey(const Key('debug-battle-button')), findsNothing);
+    expect(find.byKey(const Key('debug-qa-button')), findsNothing);
+    expect(find.text('ENGINE READY'), findsOneWidget);
+    expect(find.byKey(const Key('overworld-hud')), findsOneWidget);
+    expect(find.byKey(const Key('hud-inventory-button')), findsOneWidget);
+    expect(find.byKey(const Key('hud-settings-button')), findsOneWidget);
+
+    eventBus.emit(
+      const EnemyEncounterTriggered(
+        placementId: 'node',
+        enemyId: 'watercooler',
+      ),
+    );
     await tester.pump();
     await tester.pump();
 
@@ -136,5 +150,8 @@ void main() {
         .whereType<SetPlayerMovementEnabled>()
         .toList();
     expect(resumeCommands.last.enabled, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    container.dispose();
   });
 }

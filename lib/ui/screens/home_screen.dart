@@ -96,7 +96,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (!mounted) {
       return;
     }
-    context.go(AppRoutes.game);
+    context.go(
+      ref.read(openingCutsceneCompletedProvider)
+          ? AppRoutes.game
+          : AppRoutes.openingCutscene,
+    );
   }
 
   Future<void> _handleContinue() async {

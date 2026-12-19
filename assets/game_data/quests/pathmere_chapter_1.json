@@ -20,6 +20,14 @@
         {
           "id": "defeat_axiom_warden",
           "objective": "Stabilize or defeat the Axiom Warden at West Pathmere"
+        },
+        {
+          "id": "repair_navigation_station",
+          "objective": "Repair the Central Navigation Station"
+        },
+        {
+          "id": "hear_nias_promise",
+          "objective": "Speak with Nia about leaving Pathmere"
         }
       ]
     }

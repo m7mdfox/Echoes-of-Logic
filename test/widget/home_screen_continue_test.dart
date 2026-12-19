@@ -1,3 +1,4 @@
+import 'package:echoes_of_logic/app/providers/app_providers.dart';
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/core/constants/app_routes.dart';
 import 'package:echoes_of_logic/ui/screens/home_screen.dart';
@@ -18,6 +19,11 @@ void main() {
         GoRoute(
           path: AppRoutes.home,
           builder: (context, state) => const HomeScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.openingCutscene,
+          builder: (context, state) =>
+              const Scaffold(body: Text('OPENING CUTSCENE ROUTE')),
         ),
         GoRoute(
           path: AppRoutes.game,
@@ -49,7 +55,7 @@ void main() {
     expect(find.text('NEW GAME'), findsOneWidget);
   });
 
-  testWidgets('START GAME opens the game', (tester) async {
+  testWidgets('NEW GAME opens the opening cutscene first', (tester) async {
     final setup = harness(FakeSaveRepository());
 
     await tester.pumpWidget(setup.widget);
@@ -58,6 +64,23 @@ void main() {
     await tester.tap(find.text('NEW GAME'));
     await tester.pumpAndSettle();
 
+    expect(find.text('OPENING CUTSCENE ROUTE'), findsOneWidget);
+    expect(find.text('GAME ROUTE'), findsNothing);
+  });
+
+  testWidgets('NEW GAME skips the cutscene after it already ran', (
+    tester,
+  ) async {
+    final setup = harness(FakeSaveRepository());
+    setup.container.read(openingCutsceneCompletedProvider.notifier).complete();
+
+    await tester.pumpWidget(setup.widget);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('NEW GAME'));
+    await tester.pumpAndSettle();
+
     expect(find.text('GAME ROUTE'), findsOneWidget);
+    expect(find.text('OPENING CUTSCENE ROUTE'), findsNothing);
   });
 }

@@ -78,3 +78,19 @@ class OpeningSequenceCompleted extends Notifier<bool> {
 
   void complete() => state = true;
 }
+
+/// Whether the opening Pathmere cutscene has already run in this app session.
+///
+/// It prevents a new game or route rebuild from replaying the cutscene
+/// unexpectedly. A restored save skips it by starting directly at the game.
+final openingCutsceneCompletedProvider =
+    NotifierProvider<OpeningCutsceneCompleted, bool>(
+      OpeningCutsceneCompleted.new,
+    );
+
+class OpeningCutsceneCompleted extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void complete() => state = true;
+}

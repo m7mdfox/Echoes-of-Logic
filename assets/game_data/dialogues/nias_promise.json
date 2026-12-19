@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "nias_promise",
+  "speaker": "Nia",
+  "lines": [
+    {
+      "speaker": "Nia",
+      "expression": "happy",
+      "text": "Look at the road lights! You fixed the Central Navigation Station. The whole village is connected again."
+    },
+    {
+      "speaker": "Nia",
+      "expression": "happy",
+      "text": "And the Holographic Map Device is stable! See that line? It goes all the way to the capital."
+    },
+    {
+      "speaker": "Nia",
+      "expression": "worried",
+      "text": "I wish I could come with you. But Aster and I need to keep the station running. I promise we'll keep the road lit until you and Rithm come home."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "We'll follow the lights to the capital and rescue Rithm. Ready? Let's go."
+    }
+  ],
+  "questId": "pathmere_chapter_1",
+  "questStepId": "hear_nias_promise"
+}

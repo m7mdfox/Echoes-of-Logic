@@ -18,10 +18,10 @@ void main() {
       definition = codec.decode(source).single;
     });
 
-    test('uses the approved strings and four sequential steps', () {
+    test('uses the approved strings and six sequential steps', () {
       expect(definition.id, 'pathmere_chapter_1');
       expect(definition.displayName, 'Pathmere');
-      expect(definition.steps, hasLength(4));
+      expect(definition.steps, hasLength(6));
 
       expect(definition.steps[0].id, 'read_welcome_sign');
       expect(definition.steps[0].objective, 'Explore the village');
@@ -33,6 +33,16 @@ void main() {
       expect(
         definition.steps[3].objective,
         'Stabilize or defeat the Axiom Warden at West Pathmere',
+      );
+      expect(definition.steps[4].id, 'repair_navigation_station');
+      expect(
+        definition.steps[4].objective,
+        'Repair the Central Navigation Station',
+      );
+      expect(definition.steps[5].id, 'hear_nias_promise');
+      expect(
+        definition.steps[5].objective,
+        'Speak with Nia about leaving Pathmere',
       );
     });
   });

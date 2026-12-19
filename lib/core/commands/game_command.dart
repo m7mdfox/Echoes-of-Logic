@@ -59,6 +59,13 @@ final class CollectItemPickup extends GameCommand {
   String toString() => 'CollectItemPickup($pickupId)';
 }
 
+/// Updates the overworld marker for a solved puzzle.
+final class MarkPuzzleSolved extends GameCommand {
+  const MarkPuzzleSolved(this.puzzleId);
+
+  final String puzzleId;
+}
+
 /// Resolves the overworld enemy identified by [placementId] after a battle.
 ///
 /// A [defeated] enemy stays gone for the active session, so it is removed from

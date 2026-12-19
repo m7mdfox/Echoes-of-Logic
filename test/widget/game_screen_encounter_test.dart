@@ -188,5 +188,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(find.byType(BattleScreen), findsNothing);
+    container.dispose();
   });
 }

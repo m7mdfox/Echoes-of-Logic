@@ -1,5 +1,6 @@
 import 'package:echoes_of_logic/app/providers/game_providers.dart';
 import 'package:echoes_of_logic/core/commands/game_command_bus.dart';
+import 'package:echoes_of_logic/core/constants/app_constants.dart';
 import 'package:echoes_of_logic/core/events/game_event.dart';
 import 'package:echoes_of_logic/core/events/game_event_bus.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_bounds.dart';
@@ -35,7 +36,9 @@ class _StubWorldDefinitionRepository implements WorldDefinitionRepository {
 }
 
 void main() {
-  testWidgets('restores the saved position and inventory once', (tester) async {
+  testWidgets('Continue restores position, inventory and puzzles once', (
+    tester,
+  ) async {
     final definition = WorldDefinition(
       id: 'pathmere_probe',
       bounds: WorldBounds.centered(width: 1200, height: 900),
@@ -60,6 +63,7 @@ void main() {
       name: 'Healing Herb',
       description: 'A bitter leaf that closes small wounds.',
     );
+    final repository = FakeSaveRepository();
     final container = ProviderContainer(
       overrides: [
         worldDefinitionRepositoryProvider.overrideWithValue(
@@ -70,7 +74,7 @@ void main() {
         ),
         gameEventBusProvider.overrideWithValue(eventBus),
         gameCommandBusProvider.overrideWithValue(commandBus),
-        saveRepositoryProvider.overrideWithValue(FakeSaveRepository()),
+        saveRepositoryProvider.overrideWithValue(repository),
         itemCatalogProvider.overrideWithValue(ItemCatalog.of([herb])),
         questDefinitionsProvider.overrideWith(
           (ref) async => <QuestDefinition>[
@@ -91,29 +95,35 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    container
-        .read(pendingRestoreProvider.notifier)
-        .set(
-          GameSaveSnapshot(
-            schemaVersion: 2,
-            slotId: 'primary',
-            regionId: 'pathmere_probe',
-            playerX: 300,
-            playerY: -50,
-            inventoryItems: <SaveItemEntry>[
-              SaveItemEntry(itemId: 'herb', quantity: 2),
-              SaveItemEntry(itemId: 'not-authored', quantity: 1),
-            ],
-            quests: <SaveQuestEntry>[
-              SaveQuestEntry(
-                questId: 'pathmere_chapter_1',
-                status: 'completed',
-                stepIndex: 0,
-              ),
-            ],
-            updatedAtUtc: DateTime.utc(2026, 12, 5),
+    await repository.save(
+      GameSaveSnapshot(
+        schemaVersion: AppConstants.saveSchemaVersion,
+        slotId: AppConstants.primarySaveSlot,
+        regionId: 'pathmere_probe',
+        playerX: 300,
+        playerY: -50,
+        inventoryItems: <SaveItemEntry>[
+          SaveItemEntry(itemId: 'herb', quantity: 2),
+          SaveItemEntry(itemId: 'not-authored', quantity: 1),
+        ],
+        quests: <SaveQuestEntry>[
+          SaveQuestEntry(
+            questId: 'pathmere_chapter_1',
+            status: 'completed',
+            stepIndex: 0,
           ),
-        );
+        ],
+        solvedPuzzleIds: ['pathmere_navigation_station', 'routing'],
+        updatedAtUtc: DateTime.utc(2026, 12, 5),
+      ),
+    );
+    container.read(puzzleControllerProvider.notifier).replaceSolvedIds({
+      'stale',
+    });
+    expect(
+      await container.read(saveControllerProvider.notifier).prepareContinue(),
+      isTrue,
+    );
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -136,6 +146,10 @@ void main() {
     expect(positions.last.x, closeTo(300, 1e-4));
     expect(positions.last.y, closeTo(-50, 1e-4));
     expect(container.read(pendingRestoreProvider), isNull);
+    expect(container.read(puzzleControllerProvider).solvedPuzzleIds, {
+      'pathmere_navigation_station',
+      'routing',
+    });
     expect(
       container
           .read(questControllerProvider)
@@ -147,5 +161,6 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+    container.dispose();
   });
 }

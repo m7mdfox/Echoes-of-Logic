@@ -481,7 +481,7 @@ void main() {
     test('authors talk zones below the feet, clear of every solid', () {
       expect(
         definition.interactionZones
-            .where((zone) => !zone.isPickup)
+            .where((zone) => zone.dialogueId != null)
             .map((zone) => zone.id),
         <String>['aster_talk', 'nia_talk'],
       );
@@ -496,7 +496,7 @@ void main() {
           );
 
       final talkZones = definition.interactionZones
-          .where((zone) => !zone.isPickup)
+          .where((zone) => zone.dialogueId != null)
           .toList();
       final aster = talkZones.first;
       expect(aster.dialogueId, 'aster_intro');

@@ -26,6 +26,7 @@ final class GameSaveSnapshot {
     this.coins = 30,
     Iterable<String> collectedPickupIds = const <String>[],
     Iterable<String> partyMemberIds = const <String>[],
+    Iterable<String> solvedPuzzleIds = const <String>[],
   }) : inventoryItems = List<SaveItemEntry>.unmodifiable(inventoryItems),
        quests = List<SaveQuestEntry>.unmodifiable(quests),
        defeatedEnemyIds = List<String>.unmodifiable(
@@ -36,6 +37,9 @@ final class GameSaveSnapshot {
        ),
        partyMemberIds = List<String>.unmodifiable(
          partyMemberIds.map((id) => id.trim()),
+       ),
+       solvedPuzzleIds = List<String>.unmodifiable(
+         solvedPuzzleIds.map((id) => id.trim()),
        ) {
     if (coins < 0) {
       throw ArgumentError.value(coins, 'coins', 'must not be negative');
@@ -133,6 +137,23 @@ final class GameSaveSnapshot {
         );
       }
     }
+    final seenPuzzleIds = <String>{};
+    for (final puzzleId in this.solvedPuzzleIds) {
+      if (puzzleId.isEmpty) {
+        throw ArgumentError.value(
+          puzzleId,
+          'solvedPuzzleIds',
+          'must not contain empty ids',
+        );
+      }
+      if (!seenPuzzleIds.add(puzzleId)) {
+        throw ArgumentError.value(
+          puzzleId,
+          'solvedPuzzleIds',
+          'must not contain duplicate ids',
+        );
+      }
+    }
   }
 
   /// Shape version of the persisted data; compared against the current app
@@ -174,6 +195,9 @@ final class GameSaveSnapshot {
   /// party and in the battle.
   final List<String> partyMemberIds;
 
+  /// Puzzle ids already solved; unmodifiable and unique.
+  final List<String> solvedPuzzleIds;
+
   /// Returns a copy with the given fields replaced.
   GameSaveSnapshot copyWith({
     int? schemaVersion,
@@ -188,6 +212,7 @@ final class GameSaveSnapshot {
     int? coins,
     Iterable<String>? collectedPickupIds,
     Iterable<String>? partyMemberIds,
+    Iterable<String>? solvedPuzzleIds,
   }) {
     return GameSaveSnapshot(
       schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -202,6 +227,7 @@ final class GameSaveSnapshot {
       coins: coins ?? this.coins,
       collectedPickupIds: collectedPickupIds ?? this.collectedPickupIds,
       partyMemberIds: partyMemberIds ?? this.partyMemberIds,
+      solvedPuzzleIds: solvedPuzzleIds ?? this.solvedPuzzleIds,
     );
   }
 
@@ -219,7 +245,8 @@ final class GameSaveSnapshot {
         other.defeatedEnemyIds.length != defeatedEnemyIds.length ||
         other.coins != coins ||
         other.collectedPickupIds.length != collectedPickupIds.length ||
-        other.partyMemberIds.length != partyMemberIds.length) {
+        other.partyMemberIds.length != partyMemberIds.length ||
+        other.solvedPuzzleIds.length != solvedPuzzleIds.length) {
       return false;
     }
     for (var index = 0; index < inventoryItems.length; index++) {
@@ -247,6 +274,11 @@ final class GameSaveSnapshot {
         return false;
       }
     }
+    for (var index = 0; index < solvedPuzzleIds.length; index++) {
+      if (other.solvedPuzzleIds[index] != solvedPuzzleIds[index]) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -264,6 +296,7 @@ final class GameSaveSnapshot {
     coins,
     Object.hashAll(collectedPickupIds),
     Object.hashAll(partyMemberIds),
+    Object.hashAll(solvedPuzzleIds),
   );
 
   @override
@@ -272,5 +305,6 @@ final class GameSaveSnapshot {
       '${inventoryItems.length} items, ${quests.length} quests, '
       '${defeatedEnemyIds.length} defeated enemies, $coins coins, '
       '${collectedPickupIds.length} pickups, '
-      '${partyMemberIds.length} party members)';
+      '${partyMemberIds.length} party members, '
+      '${solvedPuzzleIds.length} solved puzzles)';
 }

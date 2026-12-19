@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 2,
+  "puzzles": [
+    {
+      "id": "pathmere_navigation_station",
+      "title": "Pathmere Navigation Station",
+      "description": "The village navigation network is corrupted. Place and rotate cable pieces to link the power source to the target socket and match the target signal. Green nodes boost the signal; red nodes drain it.",
+      "grid": {
+        "rows": 4,
+        "cols": 7
+      },
+      "inventory": [
+        {
+          "type": "straight",
+          "quantity": 2
+        },
+        {
+          "type": "corner",
+          "quantity": 7
+        }
+      ],
+      "cells": [
+        {
+          "row": 1,
+          "col": 0,
+          "type": "source",
+          "sides": ["east"],
+          "baseSignal": 2
+        },
+        {
+          "row": 1,
+          "col": 6,
+          "type": "target",
+          "sides": ["south"],
+          "targetSignal": 4
+        },
+        {
+          "row": 1,
+          "col": 3,
+          "type": "fixedPiece",
+          "sides": ["north", "south"],
+          "signalDelta": 3
+        },
+        {
+          "row": 1,
+          "col": 5,
+          "type": "fixedPiece",
+          "sides": ["north", "south"],
+          "signalDelta": -1
+        },
+        {
+          "row": 0,
+          "col": 2,
+          "type": "obstacle"
+        },
+        {
+          "row": 1,
+          "col": 2,
+          "type": "obstacle"
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "type": "obstacle"
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "type": "obstacle"
+        },
+        {
+          "row": 3,
+          "col": 2,
+          "type": "obstacle"
+        },
+        {
+          "row": 3,
+          "col": 4,
+          "type": "obstacle"
+        }
+      ]
+    }
+  ]
+}

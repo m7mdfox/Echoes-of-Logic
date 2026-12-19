@@ -302,6 +302,17 @@
       "promptLabel": "Talk"
     },
     {
+      "id": "navigation_station_console",
+      "bounds": {
+        "left": -17,
+        "top": -250,
+        "width": 34,
+        "height": 28
+      },
+      "puzzleId": "pathmere_navigation_station",
+      "promptLabel": "Repair"
+    },
+    {
       "id": "village_2_stamina_cell",
       "bounds": {
         "left": 680,

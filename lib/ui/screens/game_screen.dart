@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +9,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/loaders/asset_scene_loader.dart';
 import '../../app/providers/app_providers.dart';
-import '../../app/providers/debug_providers.dart';
 import '../../app/providers/game_providers.dart';
 import '../../core/commands/game_command.dart';
 import '../../core/constants/app_routes.dart';
@@ -25,6 +23,8 @@ import '../../features/exploration/domain/world_definition.dart';
 import '../../features/exploration/domain/world_point.dart';
 import '../../features/inventory/application/inventory_controller.dart';
 import '../../features/inventory/domain/inventory_stack.dart';
+import '../../features/puzzles/application/puzzle_controller.dart';
+import '../../features/puzzles/domain/navigation_station_sequence.dart';
 import '../../features/quests/application/quest_controller.dart';
 import '../../features/quests/domain/quest_definition.dart';
 import '../../features/quests/domain/quest_progress.dart';
@@ -36,15 +36,20 @@ import '../../features/shop/application/shop_controller.dart';
 import '../../game/characters/character_animation_resources.dart';
 import '../../game/echoes_game.dart';
 import '../../services/audio/shop_soundtrack.dart';
-import '../overlays/debug_qa_overlay.dart';
 import '../overlays/dialogue_overlay.dart';
 import '../overlays/inventory_overlay.dart';
 import '../overlays/overworld_hud_overlay.dart';
+import '../overlays/puzzle_overlay.dart';
 import '../overlays/settings_overlay.dart';
 import '../overlays/shop_overlay.dart';
 import '../theme/app_theme.dart';
 
 enum _EngineLifecycle { starting, ready, failed }
+
+const _chapterOneQuestId = 'pathmere_chapter_1';
+const _repairStationStepId = 'repair_navigation_station';
+const _niasPromiseStepId = 'hear_nias_promise';
+const _niasPromiseDialogueId = 'nias_promise';
 
 /// Hosts the Flame engine inside Flutter and owns the screen-level lifecycle.
 ///
@@ -131,6 +136,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
   bool _dialogueOpen = false;
   late final InventoryController _inventoryController;
   bool _inventoryOpen = false;
+  late final PuzzleController _puzzleController;
+  bool _puzzleOpen = false;
+  bool _navigationStationJustSolved = false;
   late final ShopController _shopController;
   bool _shopOpen = false;
 
@@ -138,8 +146,6 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
   /// stop it without reading a provider after unmount.
   ShopSoundtrack? _activeShopSoundtrack;
   bool _settingsOpen = false;
-  bool _debugQaOpen = false;
-  String? _debugQaMessage;
   final FocusNode _shortcutFocus = FocusNode(debugLabel: 'overworld-shortcuts');
   late final PlayerPositionTracker _positionTracker;
   late final QuestController _questController;
@@ -162,6 +168,7 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     _dialogueController = ref.read(dialogueControllerProvider.notifier);
     _inventoryController = ref.read(inventoryControllerProvider.notifier);
     _shopController = ref.read(shopControllerProvider.notifier);
+    _puzzleController = ref.read(puzzleControllerProvider.notifier);
     _positionTracker = ref.read(playerPositionProvider.notifier);
     _questController = ref.read(questControllerProvider.notifier);
     final restore = ref.read(pendingRestoreProvider);
@@ -173,12 +180,16 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
       // Provider writes during initState are illegal, so seed the mirror and
       // clear the one-shot snapshot after this build completes.
       Future<void>.microtask(() {
+        if (!mounted) {
+          return;
+        }
         ref
             .read(defeatedEnemyPlacementIdsProvider.notifier)
             .replaceAll(restore.defeatedEnemyIds);
         ref
             .read(collectedPickupIdsProvider.notifier)
             .replaceAll(restore.collectedPickupIds);
+        _puzzleController.replaceSolvedIds(restore.solvedPuzzleIds.toSet());
         ref
             .read(guardianRecruitedProvider.notifier)
             .setRecruited(
@@ -338,6 +349,9 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               restore?.defeatedEnemyIds ?? const <String>[],
           initialCollectedPickupIds:
               restore?.collectedPickupIds ?? const <String>[],
+          initialSolvedPuzzleIds:
+              restore?.solvedPuzzleIds ??
+              ref.read(puzzleControllerProvider).solvedPuzzleIds,
           sceneLoader: ref.read(sceneLoaderProvider),
           sceneLinks: pathmereSceneLinks,
         );
@@ -395,17 +409,80 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     final restore = _pendingRestore;
     final restored = <QuestProgress>[];
     if (restore != null) {
+      final repairIndex = definitions
+          .where((quest) => quest.id == _chapterOneQuestId)
+          .firstOrNull
+          ?.steps
+          .indexWhere((step) => step.id == _repairStationStepId);
       for (final entry in restore.quests) {
+        final status = QuestStatus.values.byName(entry.status);
+        // Older Chapter 1 saves ended at the Warden, just before the repair.
+        final resumeAtRepair =
+            entry.questId == _chapterOneQuestId &&
+            status == QuestStatus.completed &&
+            repairIndex != null &&
+            repairIndex > 0 &&
+            entry.stepIndex == repairIndex - 1;
         restored.add(
           QuestProgress(
             questId: entry.questId,
-            status: QuestStatus.values.byName(entry.status),
-            stepIndex: entry.stepIndex,
+            status: resumeAtRepair ? QuestStatus.active : status,
+            stepIndex: resumeAtRepair ? repairIndex : entry.stepIndex,
           ),
         );
       }
     }
     _questController.initialize(definitions, restoredProgress: restored);
+    _recordNavigationRepair();
+  }
+
+  void _recordNavigationRepair() {
+    if (ref.read(puzzleControllerProvider).navigationStationAllSolved) {
+      _questController.recordObjective(
+        _chapterOneQuestId,
+        _repairStationStepId,
+      );
+    }
+  }
+
+  void _onPuzzleChanged(PuzzleState? previous, PuzzleState next) {
+    final puzzleId = next.activePuzzle?.id;
+    if (!next.isOpen) {
+      _navigationStationJustSolved = false;
+    } else if (next.navigationStationStage != null &&
+        next.submitAttempted &&
+        next.isCurrentPuzzleSolved &&
+        previous?.solvedPuzzleIds.contains(puzzleId) == false) {
+      if (next.navigationStationAllSolved) {
+        _navigationStationJustSolved = true;
+        ref
+            .read(gameCommandBusProvider)
+            .send(const MarkPuzzleSolved(navigationStationId));
+        _recordNavigationRepair();
+      }
+      unawaited(ref.read(saveControllerProvider.notifier).flushAutosave());
+    }
+  }
+
+  bool get _niasPromiseIsCurrent {
+    final quests = ref.read(questControllerProvider);
+    final progress = quests.progressFor(_chapterOneQuestId);
+    return progress != null &&
+        progress.status == QuestStatus.active &&
+        ref.read(puzzleControllerProvider).navigationStationAllSolved &&
+        quests.definitions.any(
+          (quest) =>
+              quest.id == _chapterOneQuestId &&
+              quest.steps[progress.stepIndex].id == _niasPromiseStepId,
+        );
+  }
+
+  void _closePuzzle() {
+    final openPromise = _navigationStationJustSolved && _niasPromiseIsCurrent;
+    _puzzleController.close();
+    if (openPromise) {
+      unawaited(_dialogueController.open(_niasPromiseDialogueId));
+    }
   }
 
   /// Restores the saved bag, keeping only items the catalog can resolve.
@@ -488,6 +565,14 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
           .send(ActivateInteractionZone(triggerId: interaction.triggerId));
       return;
     }
+    if (interaction.isPuzzle) {
+      unawaited(
+        interaction.triggerId == 'navigation_station_console'
+            ? _puzzleController.openNavigationStation()
+            : _puzzleController.open(interaction.puzzleId!),
+      );
+      return;
+    }
     final dialogueId = interaction.dialogueId;
     if (dialogueId == null) {
       return;
@@ -497,7 +582,13 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
       // [_advanceDialogue].
       _guardianDialoguePending = true;
     }
-    ref.read(dialogueControllerProvider.notifier).open(dialogueId);
+    unawaited(
+      _dialogueController.open(
+        dialogueId == 'nia_intro' && _niasPromiseIsCurrent
+            ? _niasPromiseDialogueId
+            : dialogueId,
+      ),
+    );
   }
 
   void _awardKeyItem(String itemId) {
@@ -529,10 +620,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
 
   KeyEventResult _onShortcut(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent ||
-        _debugQaOpen ||
         _settingsOpen ||
         _shopOpen ||
         _inventoryOpen ||
+        _puzzleOpen ||
         _dialogueOpen) {
       return KeyEventResult.ignored;
     }
@@ -555,54 +646,6 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
-  }
-
-  void _runDebugCommand(String raw) {
-    final parts = raw.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty || parts.first.isEmpty) {
-      return;
-    }
-    final command = parts.first;
-    final argument = parts.length > 1 ? parts[1] : '';
-    if (command == '/give') {
-      final item = ref.read(itemCatalogProvider).itemFor(argument);
-      if (item == null) {
-        setState(() => _debugQaMessage = 'Unknown item: $argument');
-        return;
-      }
-      _inventoryController.add(item);
-      setState(() => _debugQaMessage = 'Gave ${item.name}.');
-      return;
-    }
-    if (command == '/encounter') {
-      final content = _combatContent;
-      final started = ref
-          .read(combatControllerProvider.notifier)
-          .startEncounterById(
-            argument,
-            guardianRecruited: ref.read(guardianRecruitedProvider),
-            enemy: content?.enemyById(argument),
-            skills: content?.skillsWithBasicStrike(pathmereBasicStrike),
-          );
-      if (!started) {
-        setState(() => _debugQaMessage = 'Unknown enemy: $argument');
-        return;
-      }
-      setState(() => _debugQaOpen = false);
-      unawaited(context.push(AppRoutes.battle));
-      return;
-    }
-    setState(
-      () => _debugQaMessage = 'Commands: /give <itemId>, /encounter <enemyId>',
-    );
-  }
-
-  void _debugWarp(String regionId) {
-    final target = regionId == 'asters_house'
-        ? 'pathmere_aster_house'
-        : regionId;
-    ref.read(initialRegionIdProvider.notifier).warp(target);
-    setState(() => _debugQaOpen = false);
   }
 
   /// Opens the Pathmere shop and starts its music.
@@ -742,9 +785,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
           .read(defeatedEnemyPlacementIdsProvider.notifier)
           .add(event.placementId);
       if (isBoss) {
-        ref
-            .read(questControllerProvider.notifier)
-            .recordObjective('pathmere_chapter_1', 'defeat_axiom_warden');
+        _questController.recordObjective(
+          _chapterOneQuestId,
+          'defeat_axiom_warden',
+        );
+        _recordNavigationRepair();
       }
       // A finished battle removed (or spared) the enemy for good.
       _autosave();
@@ -777,6 +822,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     if (_inventoryOpen) {
       final inventoryController = _inventoryController;
       Future<void>.microtask(inventoryController.close);
+    }
+    if (_puzzleOpen) {
+      final puzzleController = _puzzleController;
+      Future<void>.microtask(puzzleController.close);
     }
     if (_shopOpen) {
       final shopController = _shopController;
@@ -829,6 +878,10 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
     final inventory = ref.watch(inventoryControllerProvider);
     final inventoryOpen = inventory.isOpen;
     _inventoryOpen = inventoryOpen;
+    final puzzle = ref.watch(puzzleControllerProvider);
+    ref.listen<PuzzleState>(puzzleControllerProvider, _onPuzzleChanged);
+    final puzzleOpen = puzzle.isOpen;
+    _puzzleOpen = puzzleOpen;
     final shop = ref.watch(shopControllerProvider);
     final shopOpen = shop.isOpen;
     _shopOpen = shopOpen;
@@ -847,7 +900,6 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
         .where((item) => item.price > 0)
         .toList(growable: false);
     final activeInteraction = _activeInteraction;
-    final invincible = ref.watch(debugInvincibilityProvider);
     return Focus(
       focusNode: _shortcutFocus,
       autofocus: true,
@@ -873,45 +925,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               ),
             ),
           ),
-          if (kDebugMode)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 64, left: 12),
-                  child: Row(
-                    children: <Widget>[
-                      OutlinedButton(
-                        key: const Key('debug-battle-button'),
-                        onPressed: () {
-                          ref
-                              .read(combatControllerProvider.notifier)
-                              .startDebugEncounter(
-                                guardianRecruited: ref.read(
-                                  guardianRecruitedProvider,
-                                ),
-                              );
-                          context.push(AppRoutes.battle);
-                        },
-                        child: const Text('TEST BATTLE'),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        key: const Key('debug-qa-button'),
-                        onPressed: () =>
-                            setState(() => _debugQaOpen = !_debugQaOpen),
-                        child: const Text('QA DEBUG'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           if (!dialogueVisible &&
               !inventoryOpen &&
               !shopOpen &&
-              !_settingsOpen &&
-              !_debugQaOpen)
+              !puzzleOpen &&
+              !_settingsOpen)
             SafeArea(
               child: Align(
                 alignment: Alignment.topRight,
@@ -933,8 +951,8 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               !dialogueVisible &&
               !inventoryOpen &&
               !shopOpen &&
-              !_settingsOpen &&
-              !_debugQaOpen)
+              !puzzleOpen &&
+              !_settingsOpen)
             SafeArea(
               child: Align(
                 alignment: Alignment.bottomRight,
@@ -949,7 +967,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
                 ),
               ),
             ),
-          if (inventoryOpen && !dialogueVisible && !shopOpen && !_settingsOpen)
+          if (inventoryOpen &&
+              !dialogueVisible &&
+              !shopOpen &&
+              !puzzleOpen &&
+              !_settingsOpen)
             InventoryOverlay(
               state: inventory,
               onSelect: _inventoryController.select,
@@ -958,7 +980,11 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
               onSave: () => ref.read(saveControllerProvider.notifier).saveNow(),
               saveStatus: saveStatus,
             ),
-          if (shopOpen && !dialogueVisible && !inventoryOpen && !_settingsOpen)
+          if (shopOpen &&
+              !dialogueVisible &&
+              !inventoryOpen &&
+              !puzzleOpen &&
+              !_settingsOpen)
             ShopOverlay(
               state: shop,
               coins: inventory.coins,
@@ -973,18 +999,21 @@ class _WorldGameViewState extends ConsumerState<_WorldGameView>
                   .advanceTalk,
               onClose: _closeShop,
             ),
-          if (_settingsOpen && !dialogueVisible && !inventoryOpen)
+          if (_settingsOpen &&
+              !dialogueVisible &&
+              !inventoryOpen &&
+              !puzzleOpen)
             SettingsOverlay(onClose: _closeSettings),
-          if (kDebugMode && _debugQaOpen)
-            DebugQaOverlay(
-              invincible: invincible,
-              message: _debugQaMessage,
-              onToggleInvincible: (enabled) => ref
-                  .read(debugInvincibilityProvider.notifier)
-                  .setEnabled(enabled),
-              onRun: _runDebugCommand,
-              onWarp: _debugWarp,
-              onClose: () => setState(() => _debugQaOpen = false),
+          if (puzzleOpen &&
+              !dialogueVisible &&
+              !inventoryOpen &&
+              !shopOpen &&
+              !_settingsOpen)
+            PuzzleOverlay(
+              state: puzzle,
+              onSubmit: _puzzleController.submit,
+              onReset: _puzzleController.resetInputs,
+              onClose: _closePuzzle,
             ),
           if (dialogueVisible)
             DialogueOverlay(

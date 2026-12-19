@@ -33,6 +33,7 @@ echoes_of_logic/
 │       ├── characters/
 │       ├── dialogues/
 │       │   ├── axiom_warden_intro.json
+│       │   ├── nias_promise.json
 │       │   └── pathmere_trader_intro.json
 │       ├── enemies/
 │       ├── abilities/
@@ -42,16 +43,22 @@ echoes_of_logic/
 │       │   ├── holographic_map_device.json
 │       │   └── nias_handmade_map.json
 │       ├── quests/
-│       └── puzzles/                       (reserved)
+│       └── puzzles/
+│           ├── pathmere_navigation_station.json
+│           ├── pathmere_navigation_relay_2.json
+│           └── pathmere_navigation_core_3.json
 ├── lib/
 │   ├── main.dart
 │   ├── app/{app.dart,loaders,providers,router}/
 │   ├── core/{commands,constants,crypto,errors,events,extensions,filters,utils}/
 │   ├── game/{camera,characters,collision,combat,components,effects,input,interaction,movement,scene,world}/
-│   ├── features/{characters,combat,dialogue,exploration,inventory,online,quests,save,settings}/
+│   ├── features/{characters,combat,dialogue,exploration,inventory,online,puzzles,quests,save,settings}/
 │   │   ├── combat/domain/combat_act_definition.dart
 │   │   └── combat/domain/status_effect.dart
-│   ├── features/{abilities,navigation_map,progression,puzzles}/ (reserved)
+│   ├── features/puzzles/{domain,application}/
+│   │   ├── domain/{direction,circuit_piece_type,placed_piece,circuit_cell,circuit_evaluation,circuit_evaluator,navigation_station_sequence,puzzle_definition,puzzle_repository}.dart
+│   │   └── application/puzzle_controller.dart
+│   ├── features/{abilities,navigation_map,progression}/ (reserved)
 │   ├── data/{database,repositories,serialization,services}/
 │   ├── services/{assets,audio}/
 │   └── ui/{overlays,screens,theme,widgets}/
@@ -77,7 +84,7 @@ Authored, non-code content. Registered folders under `flutter.assets` in
 `pubspec.yaml` include `maps/development/`, `maps/interiors/`,
 `maps/regions/pathmere/`, `game_data/characters/`, `game_data/dialogues/`,
 `game_data/enemies/`, `game_data/abilities/`, `game_data/items/`,
-`game_data/quests/`, the three protagonist body-animation folders, Aster's and
+`game_data/quests/`, `game_data/puzzles/`, the three protagonist body-animation folders, Aster's and
 Nia's idle folders, Turin's body idle/walk, reaction and portrait folders,
 `audio/music/`, `images/ui/` and `menus/`. Folders marked reserved below hold
 only a `.gitkeep` or no files at all.
@@ -92,7 +99,7 @@ assets/
 ├── maps/development/
 ├── maps/interiors/
 ├── maps/regions/pathmere/
-└── game_data/{characters,dialogues,enemies,abilities,items,quests}/
+└── game_data/{characters,dialogues,enemies,abilities,items,quests,puzzles}/
 ```
 
 | Path | Responsibility |
@@ -114,14 +121,15 @@ assets/
 | `game_data/enemies/` | JSON enemy definitions and stats |
 | `game_data/items/` | JSON item definitions (consumables and key items) |
 | `game_data/abilities/` | JSON combat ability definitions |
-| `game_data/dialogues/` | Dialogue sequences (welcome sign, `aster_intro`, `nia_intro`, `axiom_warden_intro`) |
-| `game_data/quests/` | Quest definitions (`pathmere_chapter_1`) |
-| `game_data/puzzles/` | Puzzle definitions |
+| `game_data/dialogues/` | Dialogue sequences (welcome sign, `aster_intro`, `nia_intro`, `axiom_warden_intro`, `nias_promise`) |
+| `game_data/quests/` | Quest definitions (`pathmere_chapter_1`, five steps) |
+| `game_data/puzzles/` | Circuit puzzle definitions (`pathmere_navigation_station.json`, `pathmere_navigation_relay_2.json`, `pathmere_navigation_core_3.json`, schema v2) |
 
 Register a new asset folder in `pubspec.yaml` when its first real files land, and
 keep `game_data` JSON schema-validated by its codecs
 (`WorldDefinitionJsonCodec`, `CharacterAnimationManifestJsonCodec`,
-`DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec`).
+`DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec`,
+`PuzzleDefinitionJsonCodec`).
 
 ## `lib/`
 
@@ -185,7 +193,9 @@ Everything owned by the Flame engine.
   `CharacterAnimationResourcesLoader` contract and
   `FlameCharacterAnimationAdapter`.
 - `components/` — `PlayerComponent`, `TurinComponent`, `NpcComponent`,
-  `OverworldEnemyComponent` and `ItemPickupComponent`.
+  `OverworldEnemyComponent`, `ItemPickupComponent` and
+  `PuzzleStationComponent` (the Central Navigation Station signal light with
+  live corrupted/repaired states).
 - `world/` — world bounds/geometry adapters, solid obstacles, the
   `MapImageLoader` contract and the temporary placeholder backdrop and grid.
 - `camera/` — `CameraBoundsBehavior` and its clamp.
@@ -222,8 +232,9 @@ Populated roots:
 | `settings` | `SettingsController` (dialogue font scale and key bindings) |
 | `save` | `SaveItemEntry`, `SaveQuestEntry`, `GameSaveSnapshot`, `SaveRepository`, `SaveController` and `slot_1_previous` fallback |
 | `online` | Freebuff auth sessions, cloud save sync queue, PEGI-7 content filter, community posts, `OnlineHubScreen` |
+| `puzzles` | Grid circuit routing: `Direction`, `CircuitPieceType`, `PlacedPiece`, `CircuitCell`, `CircuitEvaluation`, `CircuitEvaluator`, `PuzzleDefinition`, `navigationStationPuzzleIds`, `PuzzleRepository`, `PuzzleController` |
 
-Still reserved (`.gitkeep` only): `navigation_map`, `progression`, `puzzles`.
+Still reserved (`.gitkeep` only): `navigation_map`, `progression`.
 Combat status effects live in `combat/domain/status_effect.dart`; enemy and
 ability JSON loaders live in `data/repositories/`.
 
@@ -243,13 +254,13 @@ Shared persistence and content infrastructure.
 - `repositories/` — `AssetWorldDefinitionRepository`,
   `AssetCharacterAnimationRepository`, `AssetCharacterImageRepository`,
   `AssetDialogueRepository`, `AssetQuestRepository`, `AssetEnemyRepository`,
-  `AssetAbilityRepository`, `AssetItemRepository`, `DriftSaveRepository` and
-  `DriftOfflineSyncRepository`.
+  `AssetAbilityRepository`, `AssetItemRepository`, `AssetPuzzleRepository`,
+  `DriftSaveRepository` and `DriftOfflineSyncRepository`.
 - `serialization/` — `WorldDefinitionJsonCodec`,
   `CharacterAnimationManifestJsonCodec`, `AsepriteAtlasJsonCodec`,
   `DialogueSequenceJsonCodec`, `QuestDefinitionJsonCodec`,
-  `EnemyDefinitionJsonCodec`, `CombatAbilityJsonCodec`, `ItemJsonCodec` and the
-  shared `json_reader` helpers.
+  `EnemyDefinitionJsonCodec`, `CombatAbilityJsonCodec`, `ItemJsonCodec`,
+  `PuzzleDefinitionJsonCodec` (schema v2) and the shared `json_reader` helpers.
 - `services/` — `AssetByteSource` and `ImageDecoder`.
 
 ### `services/`
@@ -271,7 +282,8 @@ Flutter presentation shared by features.
 - `screens/` — top-level routes (`home`, `game`, `battle`, `online_hub`, `not_found`).
 - `theme/` — colors and `ThemeData`.
 - `overlays/` — `overworld_hud_overlay.dart`, `dialogue_overlay.dart`,
-  `inventory_overlay.dart`, `trader_shop_overlay.dart`, `settings_overlay.dart`
+  `inventory_overlay.dart`, `trader_shop_overlay.dart`, `puzzle_overlay.dart`
+  with `circuit_board.dart` and `circuit_piece_icon.dart`, `settings_overlay.dart`
   and `debug_qa_overlay.dart`.
 - `widgets/` — `battle_hud.dart` (HP/Stamina/Spare bars, action buttons,
   terminal banners), `attack_telegraph.dart`, `mercy_tutorial_card.dart` and
@@ -279,11 +291,11 @@ Flutter presentation shared by features.
 
 ## `test/`
 
-- `unit/` — 76 files: domain rules, codecs, repositories, controllers, buses,
+- `unit/` — 88 files: domain rules, codecs, repositories, controllers, buses,
   the Drift save repository, combat/dodge rules, boss combat and ACT rules,
   enemy placement and encounter registry, and pure game helpers, including
   `boss_combat_test.dart`.
-- `widget/` — 38 files: screens and widgets with Riverpod overrides, including
+- `widget/` — 45 files: screens and widgets with Riverpod overrides, including
   `battle_screen_test.dart`, `door_transition_test.dart`,
   `scene_transition_test.dart`, `echoes_game_enemy_test.dart`,
   `boss_encounter_test.dart` and `game_screen_encounter_test.dart`, which drive
@@ -294,9 +306,9 @@ Flutter presentation shared by features.
 - `../integration_test/` — `integration_test` package suites run on a device
   (reserved).
 
-The suite runs 734 Flutter tests across 295 formatted Dart files, plus 17
+The suite runs 851 Flutter tests across 338 formatted Dart files, plus 17
 backend tests including `backend/test/s3_sigv4_test.dart`, all passing
-(Phase 15). Drift tests open `SaveDatabase` on
+(Phase 18B). Drift tests open `SaveDatabase` on
 `NativeDatabase.memory()`, so no file or platform channel is needed. SRS
 coverage includes the attack telegraph, first-battle Mercy tutorial, settings
 font scale and keybind remapping, `slot_1_previous` fallback recovery, and the

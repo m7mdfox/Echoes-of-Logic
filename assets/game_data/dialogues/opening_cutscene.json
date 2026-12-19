@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "id": "opening_cutscene",
+  "speaker": "Protagonist",
+  "lines": [
+    {
+      "speaker": "Protagonist",
+      "expression": "worried",
+      "text": "Where... where am I?"
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "surprised",
+      "text": "Who are you? And how did I get here?"
+    },
+    {
+      "speaker": "Turin",
+      "expression": "happy",
+      "text": "Easy! You're safe. My name is Turin."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "And I'm the one who brought you here."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "surprised",
+      "text": "You brought me here?! Why?"
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "This is the World of Computing. It's made of four regions, and each one keeps a different kind of knowledge alive."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "thinking",
+      "text": "Knowledge? You mean like ideas and information?"
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "Exactly. Four Guardians protected the regions. Then a mysterious villain defeated them and began destroying the world's knowledge."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "worried",
+      "text": "Destroying it how?"
+    },
+    {
+      "speaker": "Turin",
+      "expression": "sad",
+      "text": "Erasure. Information and knowledge simply disappear."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "worried",
+      "text": "Corruption. Systems and knowledge become distorted and behave incorrectly."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "sad",
+      "text": "Forgetting. The people here gradually lose their understanding."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "worried",
+      "text": "That's terrible. Can't anyone stop it?"
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "The four regions are the Order Kingdom, the Logic Palace, the Cycle Forest, and the Creation Factory."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "Order Kingdom teaches algorithms and computational thinking. Logic Palace teaches logic and decision making."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "Cycle Forest teaches loops and repetition. Creation Factory teaches functions, variables, and data."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "thinking",
+      "text": "And the Guardians looked after those regions?"
+    },
+    {
+      "speaker": "Turin",
+      "expression": "worried",
+      "text": "Yes. Rithm, Guardian of the Order Kingdom, is being held captive in the capital. I don't know what happened to the others yet."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "thinking",
+      "text": "Then why bring me here? Why not someone from this world?"
+    },
+    {
+      "speaker": "Turin",
+      "expression": "happy",
+      "text": "I think someone from another world might see things differently. A curious mind with a fresh perspective could help."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "worried",
+      "text": "I'm not sure I can help. I don't even know what I'm supposed to do."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "We start by understanding what happened, then we help restore what was lost. You won't have to do it alone."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "neutral",
+      "text": "Okay... I'll help. I still don't really understand any of this."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "happy",
+      "text": "That's fair. We can begin at Pathmere Village, just ahead."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "neutral",
+      "text": "We can investigate there and find someone who understands the local transportation and navigation network."
+    },
+    {
+      "speaker": "Protagonist",
+      "expression": "neutral",
+      "text": "Then let's take a look."
+    },
+    {
+      "speaker": "Turin",
+      "expression": "happy",
+      "text": "Stay close. This way!"
+    }
+  ]
+}

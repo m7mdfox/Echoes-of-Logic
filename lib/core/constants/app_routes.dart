@@ -6,6 +6,9 @@ abstract final class AppRoutes {
   static const String home = '/';
   static const String homeName = 'home';
 
+  static const String openingCutscene = '/opening-cutscene';
+  static const String openingCutsceneName = 'opening-cutscene';
+
   static const String game = '/game';
   static const String gameName = 'game';
 

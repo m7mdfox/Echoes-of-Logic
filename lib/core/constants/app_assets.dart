@@ -6,6 +6,10 @@ abstract final class AppAssets {
   /// Looping animated background of the main menu.
   static const String menuVideo = 'assets/menus/menu.mp4';
 
+  /// Existing Pathmere opening background used by the opening cutscene.
+  static const String openingCutsceneBackground =
+      'assets/maps/regions/pathmere/opening.png';
+
   /// Deltarune cover art shown on the inspiration screen.
   static const String deltaruneCover = 'assets/images/ui/deltarune_cover.png';
 

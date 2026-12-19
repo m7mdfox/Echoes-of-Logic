@@ -7,6 +7,7 @@ import '../../ui/screens/game_screen.dart';
 import '../../ui/screens/home_screen.dart';
 import '../../ui/screens/not_found_screen.dart';
 import '../../ui/screens/online_hub_screen.dart';
+import '../../ui/screens/opening_cutscene_screen.dart';
 
 /// Builds the application navigation graph.
 ///
@@ -21,6 +22,11 @@ GoRouter createAppRouter() {
         path: AppRoutes.home,
         name: AppRoutes.homeName,
         builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.openingCutscene,
+        name: AppRoutes.openingCutsceneName,
+        builder: (context, state) => const OpeningCutsceneScreen(),
       ),
       GoRoute(
         path: AppRoutes.game,

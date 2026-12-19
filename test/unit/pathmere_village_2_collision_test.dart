@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:echoes_of_logic/data/serialization/world_definition_json_codec.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_definition.dart';
+import 'package:echoes_of_logic/features/exploration/domain/world_interaction_zone.dart';
 import 'package:echoes_of_logic/features/exploration/domain/world_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,6 +30,9 @@ void main() {
       ).readAsStringSync(),
     );
   });
+
+  WorldInteractionZone stationConsole() => definition.interactionZones
+      .singleWhere((zone) => zone.id == 'navigation_station_console');
 
   bool inAnySolid(double x, double y) => definition.solidAreas.any(
     (s) => x >= s.left && x < s.right && y >= s.top && y < s.bottom,
@@ -305,6 +310,7 @@ void main() {
         const WorldPoint(x: -700, y: 0), // far end of the road
         const WorldPoint(x: -90, y: -100), // Aster's talk zone
         const WorldPoint(x: 90, y: -100), // Nia's talk zone
+        stationConsole().bounds.center,
       ]) {
         expect(
           reachable(target),
@@ -322,17 +328,72 @@ void main() {
     });
   });
 
+  group('navigation station console', () {
+    test('sits at the station entrance between Aster and Nia', () {
+      final zone = stationConsole();
+      final bounds = zone.bounds;
+      expect(zone.isPuzzle, isTrue);
+      expect(zone.puzzleId, 'pathmere_navigation_station');
+      expect(zone.promptLabel, 'Repair');
+
+      final aster = definition.npcPlacements.singleWhere(
+        (npc) => npc.id == 'aster',
+      );
+      final nia = definition.npcPlacements.singleWhere(
+        (npc) => npc.id == 'nia',
+      );
+      expect(bounds.left, greaterThan(aster.position.x));
+      expect(bounds.right, lessThan(nia.position.x));
+      expect(bounds.center.x, (aster.position.x + nia.position.x) / 2);
+      expect(bounds.top, -250);
+      expect(
+        definition.solidAreas.any(
+          (solid) =>
+              solid.bottom == bounds.top &&
+              solid.left <= bounds.left &&
+              solid.right >= bounds.right,
+        ),
+        isTrue,
+        reason: 'console should touch the south edge of the station solid',
+      );
+    });
+
+    test('is clear of solids, NPC feet and enemy hitboxes', () {
+      final bounds = stationConsole().bounds;
+      final console = Rect.fromLTRB(
+        bounds.left,
+        bounds.top,
+        bounds.right,
+        bounds.bottom,
+      );
+      for (final solid in definition.solidAreas) {
+        expect(
+          console.overlaps(
+            Rect.fromLTRB(solid.left, solid.top, solid.right, solid.bottom),
+          ),
+          isFalse,
+          reason:
+              'console overlaps an authored solid, including NPC feet: $solid',
+        );
+      }
+      for (final enemy in definition.enemyPlacements) {
+        expect(console.overlaps(enemy.hitboxRect), isFalse, reason: enemy.id);
+      }
+      expect(bodyIsFree(bounds.center.x, bounds.center.y), isTrue);
+    });
+  });
+
   group('Aster and Nia', () {
     test('their talk zones overlap no solid', () {
       expect(
         definition.interactionZones
-            .where((zone) => !zone.isPickup)
+            .where((zone) => zone.dialogueId != null)
             .map((zone) => zone.id),
         <String>['aster_talk', 'nia_talk'],
       );
 
       for (final zone in definition.interactionZones.where(
-        (zone) => !zone.isPickup,
+        (zone) => zone.dialogueId != null,
       )) {
         for (final solid in definition.solidAreas) {
           final overlaps =

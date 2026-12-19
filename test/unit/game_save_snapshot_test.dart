@@ -53,6 +53,35 @@ void main() {
   });
 
   group('GameSaveSnapshot', () {
+    test('defaults solved puzzle ids to empty and copies them by value', () {
+      final legacy = snapshot();
+      expect(legacy.solvedPuzzleIds, isEmpty);
+
+      final ids = <String>[' navigation ', 'routing'];
+      final saved = legacy.copyWith(solvedPuzzleIds: ids);
+      ids.clear();
+      expect(saved.solvedPuzzleIds, ['navigation', 'routing']);
+      expect(() => saved.solvedPuzzleIds.clear(), throwsUnsupportedError);
+      expect(saved.copyWith(), saved);
+      expect(saved.copyWith().hashCode, saved.hashCode);
+      expect(saved, isNot(legacy));
+      expect(
+        saved.copyWith(solvedPuzzleIds: ['navigation', 'other']),
+        isNot(saved),
+      );
+    });
+
+    test('rejects empty and duplicate solved puzzle ids', () {
+      expect(
+        () => snapshot().copyWith(solvedPuzzleIds: [' ']),
+        throwsArgumentError,
+      );
+      expect(
+        () => snapshot().copyWith(solvedPuzzleIds: ['routing', ' routing ']),
+        throwsArgumentError,
+      );
+    });
+
     test('holds its fields and compares by value', () {
       final created = snapshot(
         items: <SaveItemEntry>[SaveItemEntry(itemId: 'herb', quantity: 2)],

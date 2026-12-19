@@ -18,7 +18,7 @@ void main() {
   setUp(() {
     database = SaveDatabase(NativeDatabase.memory());
     repository = DriftSaveRepository(database);
-    addTearDown(database.close);
+    addTearDown(() => database.close());
   });
 
   GameSaveSnapshot snapshot({
@@ -29,6 +29,7 @@ void main() {
     List<SaveItemEntry> items = const <SaveItemEntry>[],
     List<String> defeatedEnemyIds = const <String>[],
     List<String> partyMemberIds = const <String>[],
+    List<String> solvedPuzzleIds = const <String>[],
     DateTime? updatedAtUtc,
   }) {
     return GameSaveSnapshot(
@@ -40,6 +41,7 @@ void main() {
       inventoryItems: items,
       defeatedEnemyIds: defeatedEnemyIds,
       partyMemberIds: partyMemberIds,
+      solvedPuzzleIds: solvedPuzzleIds,
       updatedAtUtc: updatedAtUtc ?? DateTime.utc(2026, 12, 5, 15, 30),
     );
   }
@@ -47,12 +49,13 @@ void main() {
   Matcher storageFailure(String code) =>
       throwsA(isA<StorageFailure>().having((f) => f.code, 'code', code));
 
-  test('round-trips a snapshot including items', () async {
+  test('round-trips a snapshot including items and solved puzzles', () async {
     final saved = snapshot(
       items: <SaveItemEntry>[
         SaveItemEntry(itemId: 'herb', quantity: 2),
         SaveItemEntry(itemId: 'stone', quantity: 1),
       ],
+      solvedPuzzleIds: ['navigation', 'routing'],
     );
 
     await repository.save(saved);
@@ -170,6 +173,99 @@ void main() {
 
     expect(() => repository.load('primary'), storageFailure('save_corrupt'));
   });
+
+  Future<void> corruptSolvedPuzzles(String slotId, String json) {
+    return database.customStatement(
+      'UPDATE ${SaveDatabase.saveSlotsTable} SET solved_puzzles_json = ? '
+      'WHERE slot_id = ?',
+      [json, slotId],
+    );
+  }
+
+  test(
+    'loads solved puzzles from slot_1_previous when slot_1 is corrupt',
+    () async {
+      final saved = snapshot(slotId: 'slot_1', solvedPuzzleIds: ['navigation']);
+      await repository.save(saved);
+      await repository.save(
+        saved.copyWith(solvedPuzzleIds: ['navigation', 'routing']),
+      );
+      expect((await repository.load('slot_1'))!.solvedPuzzleIds, [
+        'navigation',
+        'routing',
+      ]);
+      await corruptSolvedPuzzles('slot_1', 'not json');
+
+      expect(
+        await repository.load('slot_1'),
+        saved.copyWith(slotId: 'slot_1_previous'),
+      );
+    },
+  );
+
+  test('reports corrupt solved puzzle JSON when no backup exists', () async {
+    await repository.save(snapshot());
+
+    for (final corrupt in ['not json', '', '{}', '[1]', '[" "]', '["a","a"]']) {
+      await corruptSolvedPuzzles('primary', corrupt);
+      await expectLater(
+        repository.load('primary'),
+        storageFailure('save_corrupt'),
+      );
+    }
+  });
+
+  for (final version in [5, 6]) {
+    test(
+      'opens a v$version save created before solved puzzle persistence',
+      () async {
+        await database.close();
+        final hasParty = version == 6;
+        database = SaveDatabase(
+          NativeDatabase.memory(
+            setup: (db) {
+              db.execute('''
+CREATE TABLE ${SaveDatabase.saveSlotsTable} (
+  slot_id TEXT PRIMARY KEY NOT NULL,
+  region_id TEXT NOT NULL,
+  player_x REAL NOT NULL,
+  player_y REAL NOT NULL,
+  items_json TEXT NOT NULL,
+  quests_json TEXT NOT NULL,
+  defeated_enemies_json TEXT NOT NULL DEFAULT '[]',
+  coins INTEGER NOT NULL DEFAULT 30,
+  collected_pickups_json TEXT NOT NULL DEFAULT '[]',
+  ${hasParty ? "party_json TEXT NOT NULL DEFAULT '[\"guardian\"]'," : ''}
+  schema_version INTEGER NOT NULL,
+  updated_at_utc INTEGER NOT NULL
+);
+PRAGMA user_version = $version;
+INSERT INTO ${SaveDatabase.saveSlotsTable}
+  (slot_id, region_id, player_x, player_y, items_json, quests_json,
+   coins, collected_pickups_json, schema_version, updated_at_utc)
+VALUES ('slot_1', 'pathmere_village_1', 1, 2, '[]', '[]',
+        42, '["pickup"]', $version, 0),
+       ('slot_1_previous', 'pathmere_village_1', 3, 4, '[]', '[]',
+        37, '[]', $version, 0);
+''');
+            },
+          ),
+        );
+        final migrated = DriftSaveRepository(database);
+
+        final saved = (await migrated.load('slot_1'))!;
+        expect(saved.schemaVersion, 6);
+        expect(saved.coins, 42);
+        expect(saved.collectedPickupIds, ['pickup']);
+        expect(saved.partyMemberIds, hasParty ? ['guardian'] : isEmpty);
+        expect(saved.solvedPuzzleIds, isEmpty);
+        final backup = (await migrated.load('slot_1_previous'))!;
+        expect(backup.schemaVersion, 6);
+        expect(backup.coins, 37);
+        expect(backup.solvedPuzzleIds, isEmpty);
+      },
+    );
+  }
 
   test('migrates a v1 database to the current revision', () async {
     final tempDir = await Directory.systemTemp.createTemp('eol_save_migration');

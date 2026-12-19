@@ -17,6 +17,7 @@ import '../features/exploration/domain/world_definition.dart';
 import '../features/exploration/domain/world_interaction_zone.dart';
 import '../features/exploration/domain/world_npc_facing.dart';
 import '../features/exploration/domain/world_point.dart';
+import '../features/puzzles/domain/navigation_station_sequence.dart';
 import 'camera/camera_bounds_behavior.dart';
 import 'characters/character_animation_resources.dart';
 import 'collision/player_collision_resolver.dart';
@@ -25,6 +26,7 @@ import 'components/item_pickup_component.dart';
 import 'components/npc_component.dart';
 import 'components/overworld_enemy_component.dart';
 import 'components/player_component.dart';
+import 'components/puzzle_station_component.dart';
 import 'components/turin_component.dart';
 import 'input/virtual_joystick.dart';
 import 'interaction/interaction_proximity_tracker.dart';
@@ -65,6 +67,7 @@ class EchoesGame extends FlameGame {
     WorldPoint? initialPlayerPosition,
     Iterable<String> initialDefeatedEnemyIds = const <String>[],
     Iterable<String> initialCollectedPickupIds = const <String>[],
+    Iterable<String> initialSolvedPuzzleIds = const <String>[],
   }) : _eventBus = eventBus,
        _commandBus = commandBus,
        _playerMovement = playerMovement,
@@ -77,6 +80,9 @@ class EchoesGame extends FlameGame {
        ),
        _worldMapImage = worldMapImage,
        _initialPlayerPosition = initialPlayerPosition,
+       _navigationStationRepaired = isNavigationStationRepaired(
+         initialSolvedPuzzleIds,
+       ),
        _sceneLoader = sceneLoader,
        _sceneLinks = List<SceneEdgeLink>.unmodifiable(sceneLinks) {
     _configureGeometry(_worldDefinition);
@@ -132,6 +138,8 @@ class EchoesGame extends FlameGame {
   final List<NpcComponent> _npcs = <NpcComponent>[];
   final List<OverworldEnemyComponent> _enemies = <OverworldEnemyComponent>[];
   final List<ItemPickupComponent> _pickups = <ItemPickupComponent>[];
+  bool _navigationStationRepaired;
+  PuzzleStationComponent? _puzzleStation;
 
   /// Pickup ids collected in this session or restored from a save.
   final Set<String> _collectedPickupIds = <String>{};
@@ -269,6 +277,7 @@ class EchoesGame extends FlameGame {
       _spawnNpcs();
       await _spawnEnemies();
       _spawnPickups();
+      _spawnPuzzleStation();
 
       camera.viewfinder.zoom = _cameraZoom;
       camera.follow(player, snap: true);
@@ -344,6 +353,7 @@ class EchoesGame extends FlameGame {
           targetRegionId: current.targetRegionId,
           promptLabel: current.promptLabel,
           itemId: current.itemId,
+          puzzleId: current.puzzleId,
         ),
       );
     } else if (previous != null) {
@@ -479,6 +489,7 @@ class EchoesGame extends FlameGame {
     _spawnNpcs();
     unawaited(_spawnEnemies());
     _spawnPickups();
+    _spawnPuzzleStation();
     _attachCameraClamp();
 
     // The player and companion components are reused, so animations and input
@@ -597,6 +608,33 @@ class EchoesGame extends FlameGame {
       );
       _pickups.add(pickup);
       world.add(pickup);
+    }
+  }
+
+  void _spawnPuzzleStation() {
+    _puzzleStation?.removeFromParent();
+    _puzzleStation = null;
+    final zone = _worldDefinition.interactionZones
+        .where((zone) => zone.id == 'navigation_station_console')
+        .firstOrNull;
+    final puzzleId = zone?.puzzleId;
+    if (zone == null || puzzleId == null) {
+      return;
+    }
+    final center = zone.bounds.center;
+    final station = PuzzleStationComponent(
+      puzzleId: puzzleId,
+      position: Vector2(center.x, center.y),
+      isRepaired: _navigationStationRepaired,
+    );
+    _puzzleStation = station;
+    world.add(station);
+  }
+
+  void _markPuzzleSolved(String puzzleId) {
+    if (puzzleId == navigationStationId) {
+      _navigationStationRepaired = true;
+      _puzzleStation?.markRepaired();
     }
   }
 
@@ -857,6 +895,10 @@ class EchoesGame extends FlameGame {
     }
     if (command is CollectItemPickup) {
       _collectPickup(command.pickupId);
+      return;
+    }
+    if (command is MarkPuzzleSolved) {
+      _markPuzzleSolved(command.puzzleId);
       return;
     }
     if (command is ResolveOverworldEnemy) {
